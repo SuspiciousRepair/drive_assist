@@ -114,12 +114,24 @@ Writing directly to `WINDOW_POS` (`322964416`) actuates the mechanical window mo
 ### Pairing PIN Override
 The factory Android 9 Bluetooth stack on the IHU629G enforces an automated background pairing sequence hardcoded to PIN `"0000"` in `/system/etc/bluetooth/btDefSetting.json`. Because standard ELM327 adapters require PIN `"1234"`, pairing attempts initiated from the stock UI fail silently with `UNBOND_REASON_AUTH_FAILED`.
 
-For the tested vLinker MC+, temporarily modifying
-`/system/etc/bluetooth/btDefSetting.json` to `"pairingCode": "1234"`, or
-dispatching `modehelper`'s privileged `BtPairReceiver` broadcast, enables
-pairing without user prompts. The system-file method is optional, global while
-active, and must be reverted immediately after bonding; it is not part of
-normal Drive Assist installation.
+The file is read by the native Bluetooth daemon `gocsdk`. For the tested
+vLinker MC+, pairing worked (2026-11-13) with the file temporarily saying
+`"pairingCode": "1234"` plus `modehelper`'s `BtPairReceiver` broadcast. The
+broadcast alone, with the factory `"0000"`, failed (2026-09-05): the platform
+answers `"0000"` first.
+
+`bt-pin-fix/apply-pin-1234.sh` no longer writes `/system`. It copies the car's
+own file to `/data/local/bt-pin/`, sets `"1234"` in the copy, labels it
+`system_file` like the original, and bind-mounts it over the original from the
+root adb shell (the global mount namespace, which `gocsdk` shares).
+`revert-pin-0000.sh` unmounts it and deletes the copy; a reboot also removes
+the mount. The change is optional, global while active, and must be reverted
+right after bonding; it is not part of normal Drive Assist installation. The
+mount is car-tested; a real pairing through the mount is not yet.
+
+`BT_PAIR` with a `pin` other than `"0000"` now does all of it in one command
+(`BtPinPair`): in Park only, mount, Bluetooth restart, bond, unmount, Bluetooth
+restart. Not car-tested with a real pairing.
 
 ### RFCOMM Socket Architecture
 Android's standard SDP-based `device.createRfcommSocketToServiceRecord(MY_UUID)` fails on this head unit due to non-standard Bluetooth middleware shims. Communication requires direct channel-1 RFCOMM socket allocation via reflection:

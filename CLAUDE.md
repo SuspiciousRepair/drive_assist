@@ -123,11 +123,17 @@ cd drivemem && ./build.sh             # compile, verify guard, publish, and inst
 
 ### 5. Bluetooth OBD2 PIN Fix
 * Optional, manual, not run by `install.sh`. `bt-pin-fix/apply-pin-1234.sh`
-  changes the factory pairing PIN in `/system/etc/bluetooth/btDefSetting.json`
-  from `"0000"` to `"1234"`, needed only to get an OBD2 dongle through initial
-  pairing.
-* **This is the one change in the project that survives an uninstall or a
-  factory reset** — it edits `/system`, not `/data`.
+  makes the car see pairing PIN `"1234"` instead of the factory `"0000"` in
+  `/system/etc/bluetooth/btDefSetting.json`, needed only to get an OBD2 dongle
+  through initial pairing.
+* **It does not write `/system`.** The script copies the car's own file to
+  `/data/local/bt-pin/`, changes the PIN in the copy, gives it the original's
+  SELinux label (`system_file`), and bind-mounts it over the original from the
+  root adb shell (global mount namespace, where the Bluetooth daemon `gocsdk`
+  runs). `revert-pin-0000.sh` unmounts it (in a loop) and deletes the copy.
+  Both print the file the car now sees.
+* **A reboot also removes the mount.**
+  Uninstalling Drive Assist does not remove it; revert or reboot does.
 * **You only need the PIN changed for the moment of pairing.** Android
   remembers a paired device by a stored bond key, not by the PIN, so the
   dongle stays paired after the PIN goes back to `0000`. Revert it right
@@ -136,11 +142,22 @@ cd drivemem && ./build.sh             # compile, verify guard, publish, and inst
   bash ./bt-pin-fix/revert-pin-0000.sh
   ```
 * Also revert it before vehicle dealer service, maintenance, or towing, in
-  case it was left changed. Re-apply afterwards if the dongle is still
-  needed:
+  case it was left on. Re-apply afterwards if the dongle is still needed:
   ```bash
   bash ./bt-pin-fix/apply-pin-1234.sh
   ```
+* Both scripts restart the Bluetooth service, as the old `/system` version
+  did (`BT_RESTART=0` skips it). The mount itself is car-tested; a real
+  pairing through the mount is not yet.
+* ModeHelper's `BT_PAIR` with a `pin` other than `0000` now does the same by
+  itself (`BtPinPair`, commands in `BtPinPolicy`): in Park only, it mounts the
+  PIN file through the local root shell, restarts Bluetooth, pairs, waits up
+  to 60 s, unmounts, and restarts Bluetooth again. A flag in its prefs makes a
+  helper that died half-way take the mount off at its next start; Cleanup
+  takes it off too. Not car-tested with a real pairing.
+* The old `BT_PAIR` (bond request only), with the factory `0000` in place,
+  failed on 2026-09-05: the platform answers `0000` first. It worked on
+  2026-11-13 only together with the PIN change.
 
 ### 6. Updates & Network Caching
 * CloudFlare caches `/local` files with a 31-day `max-age`. The `Updater` appends `?t=<timestamp>` to force edge-cache misses unless a versioned URL query is present.

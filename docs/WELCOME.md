@@ -121,11 +121,11 @@ Read the [root ADB safety notice](ADB-ROOT-SAFETY.md) before you enable ADB.
 
 ## The Bluetooth PIN change
 
-Pairing an OBD2 dongle can need a change to a system file
-(`bt-pin-fix/apply-pin-1234.sh`). It is optional, the installer never runs
-it, and it is the one change that survives an uninstall and a factory reset.
-Put it back with `bt-pin-fix/revert-pin-0000.sh` as soon as the dongle is
-paired. The [ABRP guide](ABRP-GUIDE.md) has the steps.
+Pairing an OBD2 dongle can need a different Bluetooth PIN
+(`bt-pin-fix/apply-pin-1234.sh`). It is optional and the installer never runs
+it. It mounts a changed copy of a system file over the original; nothing in
+`/system` changes, and a reboot removes it. An uninstall does not. Put it back
+with `bt-pin-fix/revert-pin-0000.sh` as soon as the dongle is paired. The [ABRP guide](ABRP-GUIDE.md) has the steps.
 
 ## More
 
