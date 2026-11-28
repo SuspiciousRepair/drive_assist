@@ -29,7 +29,7 @@ and vehicle-interface risk.
 
 ## Know what the Drive Assist installer adds
 
-A normal USB installation has four identifiable parts, plus one optional part you add yourself:
+A normal USB installation has four identifiable parts, plus two optional parts you add yourself:
 
 | Name | Android package | Why it is there |
 | :--- | :--- | :--- |
@@ -38,6 +38,7 @@ A normal USB installation has four identifiable parts, plus one optional part yo
 | Drive Assist Installer | `com.geely.installer` | Installs the two packages above, then removes itself when setup succeeds. It should not remain installed. |
 | CAN reader (`roadcastd`) | Not an Android package | A small program that ModeHelper starts as root through the car's local ADB. It reads the car's CAN bus and never sends anything to it. It is always on while Drive Assist and ModeHelper are installed: there is no switch. **Settings → System** shows its status under **Car data (CAN)**. |
 | Car app translations | Not an Android package | Only after you tap Install in **Settings → Integrations → Car app translations**. ModeHelper puts patched copies of the car's Energy, Wi-Fi and Settings apps in `/data/local/oem-i18n` and mounts them over the originals as root, through the car's local ADB. Only the apps' text differs. `/system` is not changed. Remove, or **Cleanup**, unmounts them and deletes the folder. You can check with `adb shell grep oem-i18n /proc/self/mountinfo`. |
+| Bluetooth PIN mount | Not an Android package | Only while you pair a Bluetooth device that needs a PIN other than `0000`: `bt-pin-fix/apply-pin-1234.sh`, or ModeHelper's `BT_PAIR` command. A copy of `/system/etc/bluetooth/btDefSetting.json` with the other PIN, in `/data/local/bt-pin`, is mounted over the original as root. `/system` is not changed. `BT_PAIR` takes it off after the pairing; `bt-pin-fix/revert-pin-0000.sh`, **Cleanup** or a reboot also take it off. You can check with `adb shell grep bt-pin /proc/self/mountinfo`. |
 
 The optional SysProbe engineering tool (`com.geely.sysprobe`) is not required for
 normal use and is not part of the normal owner installation. If you did not

@@ -149,9 +149,15 @@ cd drivemem && ./build.sh             # compile, verify guard, publish, and inst
 * Both scripts restart the Bluetooth service, as the old `/system` version
   did (`BT_RESTART=0` skips it). The mount itself is car-tested; a real
   pairing through the mount is not yet.
-* ModeHelper's `BT_PAIR` broadcast alone, with the factory `0000`, failed on
-  2026-09-05: the platform answers `0000` first. It worked on 2026-11-13 only
-  together with the PIN change.
+* ModeHelper's `BT_PAIR` with a `pin` other than `0000` now does the same by
+  itself (`BtPinPair`, commands in `BtPinPolicy`): in Park only, it mounts the
+  PIN file through the local root shell, restarts Bluetooth, pairs, waits up
+  to 60 s, unmounts, and restarts Bluetooth again. A flag in its prefs makes a
+  helper that died half-way take the mount off at its next start; Cleanup
+  takes it off too. Not car-tested with a real pairing.
+* The old `BT_PAIR` (bond request only), with the factory `0000` in place,
+  failed on 2026-09-05: the platform answers `0000` first. It worked on
+  2026-11-13 only together with the PIN change.
 
 ### 6. Updates & Network Caching
 * CloudFlare caches `/local` files with a 31-day `max-age`. The `Updater` appends `?t=<timestamp>` to force edge-cache misses unless a versioned URL query is present.

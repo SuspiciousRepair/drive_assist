@@ -149,10 +149,9 @@ We provide automated helper scripts in the repository (`bt-pin-fix/`):
 > does not have exactly one `"pairingCode": "0000"` line. Android keeps the
 > dongle's bond key, so restore `0000` immediately after pairing succeeds.
 
-#### Starting the pairing from adb
-With the PIN mounted (step 3), you can ask the trusted companion app
-[`modehelper`](../modehelper/README.md) to request the bond instead of using
-the car's Bluetooth screen:
+#### Method 2: One command through ModeHelper
+If you know the dongle's address, the trusted companion app
+[`modehelper`](../modehelper/README.md) can do steps 1 to 4 in one command:
 ```bash
 # Obtain the dongle's MAC address (e.g. from an Android phone scan or HCI log)
 adb shell am broadcast -a com.geely.modehelper.BT_PAIR \
@@ -160,8 +159,16 @@ adb shell am broadcast -a com.geely.modehelper.BT_PAIR \
     --es pin "1234" \
     -n com.geely.modehelper/.BtPairReceiver
 ```
-This broadcast alone, with the factory `"0000"` PIN still in place, did not
-pair the tested adapter: the car answers `"0000"` first.
+With a PIN other than `"0000"`, ModeHelper does the whole job by itself, in
+Park only: it mounts the PIN file with that PIN (the same way as the script),
+restarts Bluetooth, pairs, waits up to 60 seconds, then takes the mount off and
+restarts Bluetooth again. You do not need the scripts for this. The result is
+in `adb logcat -s ModeHelper` (lines that start with `btpair:`). A device that
+is already paired is left alone. Not car-tested with a real pairing.
+
+Older ModeHelper versions only requested the bond. That alone, with the
+factory `"0000"` PIN in place, did not pair the tested adapter: the car
+answers `"0000"` first.
 
 ---
 

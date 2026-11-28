@@ -294,15 +294,27 @@ original, and bind-mounts it over the original. It stops with no change if the
 file on the car does not have exactly one `"pairingCode": "0000"` line. It
 prints the file the car sees at the end.
 
-With the PIN mounted, start the pairing from the car's Bluetooth screen, or
-ask ModeHelper to request the bond:
+With the PIN mounted, start the pairing from the car's Bluetooth screen.
+
+#### Optional workaround — One command through ModeHelper
+
+If you know the adapter's address, ModeHelper can mount the PIN, pair, and
+take the mount off in one command:
 ```bash
 adb shell am broadcast -a com.geely.modehelper.BT_PAIR \
   --es addr "AA:BB:CC:DD:EE:FF" --es pin "1234" \
   -n com.geely.modehelper/.BtPairReceiver
 ```
-The broadcast alone, with the factory `"0000"` PIN, did not pair the tested
-adapter: the car answers `"0000"` first.
+With a PIN other than `"0000"`, ModeHelper does the whole job by itself, in
+Park only: it mounts the PIN file with that PIN (the same way as the script),
+restarts Bluetooth, pairs, waits up to 60 seconds, then takes the mount off and
+restarts Bluetooth again. You do not need the scripts for this. The result is
+in `adb logcat -s ModeHelper` (lines that start with `btpair:`). A device that
+is already paired is left alone. Not car-tested with a real pairing.
+
+Older ModeHelper versions only requested the bond. That alone, with the
+factory `"0000"` PIN, did not pair the tested adapter: the car answers
+`"0000"` first.
 
 #### Manual system-file edits
 

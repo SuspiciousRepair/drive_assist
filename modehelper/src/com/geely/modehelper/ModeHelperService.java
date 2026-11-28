@@ -40,7 +40,7 @@ public class ModeHelperService extends Service {
     private Thread poll;
     private BroadcastReceiver rx;
     private android.database.ContentObserver lockSoundWatch;
-    private int lastGear = -999;
+    private volatile int lastGear = -999;   // read by BT_PAIR on the main thread
     private long lastLog = 0;
     private final ParkedMonitorPolicy parkedMonitorPolicy = new ParkedMonitorPolicy();
     // Saved settings are written only until this time (SystemClock.elapsedRealtime);
@@ -177,7 +177,15 @@ public class ModeHelperService extends Service {
         }
         if (ACTION_BT_PAIR.equals(i != null ? i.getAction() : null)) {
             ensureBtListener();
-            pairByAddress(i.getStringExtra("addr"), i.getStringExtra("pin"));
+            final String addr = i.getStringExtra("addr"), pin = i.getStringExtra("pin");
+            if (addr != null && BtPinPolicy.needsMount(pin)) {
+                // A PIN other than 0000 needs the PIN file mount, and that
+                // restarts Bluetooth: only in Park.
+                if (lastGear != CarMode.GEAR_PARK) Log.w(TAG, "btpair: not in Park (gear " + lastGear + "), not pairing");
+                else BtPinPair.start(getApplicationContext(), addr, pin, () -> pairByAddress(addr, pin));
+            } else {
+                pairByAddress(addr, pin);
+            }
         }
         if (rx == null) {
             rx = new BroadcastReceiver() {
@@ -319,6 +327,8 @@ public class ModeHelperService extends Service {
             }, down);
             // OEM translations: a crash of a car app we patched takes its copy away.
             try { OemText.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "oem text watch: " + t); }
+            // A BT_PAIR PIN mount left by a helper that died half-way comes off.
+            try { BtPinPair.cleanStale(getApplicationContext()); } catch (Throwable t) { Log.w(TAG, "btpair clean: " + t); }
         }
         cleanupInstaller();
         if (!running) { running = true; poll = new Thread(this::pollLoop, "helper-poll"); poll.start(); }

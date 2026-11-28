@@ -20,7 +20,8 @@ import java.io.IOException;
  *   2. roadcastd is stopped and {@link CanReaderPolicy#DIR} is deleted — a
  *      reader another app started, in another dir, is never touched; the
  *      OEM translations copies are unmounted and {@link OemTextPolicy#DIR}
- *      is deleted, so the car's apps show their factory text;
+ *      is deleted, so the car's apps show their factory text; a Bluetooth
+ *      PIN mount left by BT_PAIR comes off ({@link BtPinPolicy#DIR});
  *   3. "keep ADB always on" is cleared, so nothing re-opens ADB after we go;
  *   4. ADB is left OFF ({@code close_adb} true, for a workshop visit) or ON
  *      with no auto-off (false, so the owner keeps the shell);
@@ -112,6 +113,9 @@ public class CleanupReceiver extends BroadcastReceiver {
                     .putBoolean(OemText.K_ON, false).commit();
                 out = adb.execute(OemTextPolicy.wipeCommand(java.util.Collections.<String>emptyList()));
                 if (!out.contains(OemTextPolicy.WIPED)) note = append(note, "oem text: " + out);
+                // 2c. the car's own Bluetooth PIN file back (bt-pin-fix or BT_PAIR)
+                out = adb.execute(BtPinPolicy.unmountCommand());
+                if (!out.contains(BtPinPolicy.REMOVED)) note = append(note, "bt pin: " + out);
             } else {
                 note = append(note, "could not open ADB to stop the CAN reader or remove the OEM text");
             }

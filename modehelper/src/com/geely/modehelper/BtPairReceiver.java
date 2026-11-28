@@ -5,7 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
-/** Triggers Bluetooth pairing via broadcast. Delegates to ModeHelperService.pairByAddress(). */
+/** Triggers Bluetooth pairing via broadcast. Delegates to ModeHelperService.
+ * With a PIN other than 0000 the service also mounts the PIN file for the
+ * pairing and takes it off after ({@link BtPinPair}); only in Park. */
 public class BtPairReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent intent) {
         String addr = intent.getStringExtra("addr");

@@ -129,6 +129,10 @@ the mount. The change is optional, global while active, and must be reverted
 right after bonding; it is not part of normal Drive Assist installation. The
 mount is car-tested; a real pairing through the mount is not yet.
 
+`BT_PAIR` with a `pin` other than `"0000"` now does all of it in one command
+(`BtPinPair`): in Park only, mount, Bluetooth restart, bond, unmount, Bluetooth
+restart. Not car-tested with a real pairing.
+
 ### RFCOMM Socket Architecture
 Android's standard SDP-based `device.createRfcommSocketToServiceRecord(MY_UUID)` fails on this head unit due to non-standard Bluetooth middleware shims. Communication requires direct channel-1 RFCOMM socket allocation via reflection:
 

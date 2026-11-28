@@ -29,7 +29,7 @@ a confiabilidade da central e as interfaces do veículo.
 
 ## Saiba o que o instalador do Drive Assist adiciona
 
-Uma instalação normal por USB possui quatro partes identificáveis, mais uma opcional que você mesmo adiciona:
+Uma instalação normal por USB possui quatro partes identificáveis, mais duas opcionais que você mesmo adiciona:
 
 | Nome | Pacote Android | Para que serve |
 | :--- | :--- | :--- |
@@ -38,6 +38,7 @@ Uma instalação normal por USB possui quatro partes identificáveis, mais uma o
 | Instalador do Drive Assist | `com.geely.installer` | Instala os dois pacotes acima e depois remove a si mesmo. Ele não deve permanecer instalado. |
 | Leitor CAN (`roadcastd`) | Não é um pacote Android | Um programa pequeno que o ModeHelper inicia como root pelo ADB local do carro. Ele lê o barramento CAN do carro e nunca envia nada para ele. Fica ativo enquanto **Dados do carro (CAN)** estiver ligado em **Configurações → Sistema**, e essa chave vem ligada. |
 | Tradução dos apps do carro | Não é um pacote Android | Só depois que você toca em Instalar em **Configurações → Integrações → Tradução dos apps do carro**. O ModeHelper coloca cópias corrigidas dos apps Energia, Wi-Fi e Configurações do carro em `/data/local/oem-i18n` e as monta sobre os originais como root, pelo ADB local do carro. Só o texto dos apps muda. O `/system` não é alterado. Remover, ou a **Limpeza**, desmonta as cópias e apaga a pasta. Para conferir: `adb shell grep oem-i18n /proc/self/mountinfo`. |
+| Montagem do PIN do Bluetooth | Não é um pacote Android | Só enquanto você pareia um aparelho Bluetooth que pede um PIN diferente de `0000`: `bt-pin-fix/apply-pin-1234.sh`, ou o comando `BT_PAIR` do ModeHelper. Uma cópia de `/system/etc/bluetooth/btDefSetting.json` com o outro PIN, em `/data/local/bt-pin`, é montada sobre o original como root. O `/system` não é alterado. O `BT_PAIR` desmonta depois do pareamento; `bt-pin-fix/revert-pin-0000.sh`, a **Limpeza** ou um reboot também desmontam. Para conferir: `adb shell grep bt-pin /proc/self/mountinfo`. |
 
 A ferramenta opcional de engenharia SysProbe (`com.geely.sysprobe`) não é
 necessária para o uso normal e não faz parte da instalação comum. Se você não
