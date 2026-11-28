@@ -125,9 +125,11 @@ bt-pin-fix/revert-pin-0000.sh   # right after pairing succeeds
 ```
 
 > [!WARNING]
-> **This is a persistent, system-wide change, not an installation step.** It
-> modifies `/system/etc/bluetooth/btDefSetting.json`; uninstalling Drive Assist
-> and factory-resetting the car do not undo it. While active, it changes the
+> **This is a system-wide change, not an installation step.** It mounts a
+> copy of `/system/etc/bluetooth/btDefSetting.json` (kept in
+> `/data/local/bt-pin/`) over the original. Nothing in `/system` changes, and
+> a reboot removes the mount. Uninstalling Drive Assist does not remove it:
+> run the revert script. While active, it changes the
 > automatic PIN used for simple Bluetooth pairing for every device, not only the
 > OBD2 adapter. Do it only while parked, disconnect/reconnect Bluetooth only
 > when it will not interrupt a call or media session, and restore `0000`
@@ -278,7 +280,7 @@ use a different pairing method or PIN.
 #### Root Cause
 In `/system/etc/bluetooth/btDefSetting.json`, the factory firmware hardcodes `"pairingCode": "0000"` for automated background pairing. Standard OBD2 dongles expect PIN `"1234"`. The vehicle automatically transmits `0000` without prompting the user, and the dongle immediately rejects the pairing request.
 
-#### Optional workaround A — Scripted system-file change
+#### Optional workaround — Temporary PIN mount
 
 Only use this while the car is parked and only after reading the warning above.
 It is not needed for Drive Assist, ABRP, or an adapter that pairs normally.
@@ -286,29 +288,33 @@ It is not needed for Drive Assist, ABRP, or an adapter that pairs normally.
 ./bt-pin-fix/apply-pin-1234.sh <CAR_IP>
 ```
 
-#### Manual system-file edits
+The script does not write `/system`. It copies the car's own file, changes
+`"0000"` to `"1234"` in the copy, gives the copy the same SELinux label as the
+original, and bind-mounts it over the original. It stops with no change if the
+file on the car does not have exactly one `"pairingCode": "0000"` line. It
+prints the file the car sees at the end.
 
-They are deliberately not documented as a normal alternative. A failed command
-can leave `/system` writable, and a partial or firmware-mismatched edit can
-damage the Bluetooth configuration. Use the script only for the tested firmware
-and only for the temporary workaround above.
-
-#### Optional workaround C — Headless Bluetooth Pairing via ModeHelper
-
-ModeHelper can request a bond for a specified MAC address without changing
-`/system`. It is still a privileged operation and requires the trusted
-ModeHelper package to be installed; it is not required for normal use.
+With the PIN mounted, start the pairing from the car's Bluetooth screen, or
+ask ModeHelper to request the bond:
 ```bash
 adb shell am broadcast -a com.geely.modehelper.BT_PAIR \
   --es addr "AA:BB:CC:DD:EE:FF" --es pin "1234" \
   -n com.geely.modehelper/.BtPairReceiver
 ```
+The broadcast alone, with the factory `"0000"` PIN, did not pair the tested
+adapter: the car answers `"0000"` first.
+
+#### Manual system-file edits
+
+They are deliberately not documented. A failed command can leave `/system`
+writable, and a partial edit can damage the Bluetooth configuration.
 
 #### Reverting to Factory Settings
 
 Run this **right after pairing succeeds** — the dongle stays paired via its
 own stored bond key, not the PIN, so there's no reason to leave the PIN
-changed. Also run it before dealership visits, maintenance, or towing:
+changed. It unmounts the copy and deletes it. A reboot also removes the
+mount. Also run it before dealership visits, maintenance, or towing:
 ```bash
 ./bt-pin-fix/revert-pin-0000.sh <CAR_IP>
 ```

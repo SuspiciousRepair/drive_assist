@@ -125,7 +125,7 @@ While Drive Assist works completely standalone using the car's built-in VHAL, pa
 
 An OBD2 adapter is optional. Drive Assist and ABRP work with native vehicle
 readings without one. Only if the adapter needs the workaround, pairing requires
-root ADB to override the system PIN or trigger programmatic bonding:
+root ADB to change the PIN the car uses for a few minutes:
 
 #### Method 1: Temporary Default-PIN Override
 We provide automated helper scripts in the repository (`bt-pin-fix/`):
@@ -133,25 +133,26 @@ We provide automated helper scripts in the repository (`bt-pin-fix/`):
 # From the repository, with the car parked:
 ./bt-pin-fix/apply-pin-1234.sh <CAR_IP>
 ```
-3. Once the Bluetooth service restarts with the updated PIN, plug the dongle into the OBD2 port, open the car's Bluetooth screen (or trigger pairing), and it will bond immediately without errors.
+3. The script mounts a copy of the PIN file with `"1234"` over the original
+   (nothing in `/system` is written) and restarts the Bluetooth service. Then plug the dongle into the OBD2 port, open the car's Bluetooth screen (or trigger pairing), and it will bond immediately without errors.
 4. **Right after pairing succeeds, revert the PIN:**
    ```bash
    ./bt-pin-fix/revert-pin-0000.sh
    ```
 
 > [!WARNING]
-> **This is an optional, persistent, system-wide change.** It changes the
-> automatic simple-pairing PIN for every Bluetooth device while active and
-> survives uninstall and factory reset. Do it only while parked and when it will
-> not interrupt a call or media session. The scripts replace the complete
-> configuration file captured from the tested firmware; do not apply or revert
-> them after an IHU update until the on-car file has been checked. Android keeps
-> the dongle's bond key, so restore `0000` immediately after pairing succeeds.
+> **This is an optional, system-wide change.** It changes the automatic
+> simple-pairing PIN for every Bluetooth device while active. It is a mount,
+> not a `/system` edit: a reboot removes it, and an uninstall does not. Do it
+> only while parked and when it will not interrupt a call or media session.
+> The script builds the copy from the car's own file and stops if that file
+> does not have exactly one `"pairingCode": "0000"` line. Android keeps the
+> dongle's bond key, so restore `0000` immediately after pairing succeeds.
 
-#### Method 2: Headless Command-Line Pairing via ModeHelper
-If you prefer not to modify system files, the trusted companion app
-[`modehelper`](../modehelper/README.md) can execute a direct headless bond for a
-specified MAC address. This remains an optional privileged operation:
+#### Starting the pairing from adb
+With the PIN mounted (step 3), you can ask the trusted companion app
+[`modehelper`](../modehelper/README.md) to request the bond instead of using
+the car's Bluetooth screen:
 ```bash
 # Obtain the dongle's MAC address (e.g. from an Android phone scan or HCI log)
 adb shell am broadcast -a com.geely.modehelper.BT_PAIR \
@@ -159,6 +160,8 @@ adb shell am broadcast -a com.geely.modehelper.BT_PAIR \
     --es pin "1234" \
     -n com.geely.modehelper/.BtPairReceiver
 ```
+This broadcast alone, with the factory `"0000"` PIN still in place, did not
+pair the tested adapter: the car answers `"0000"` first.
 
 ---
 

@@ -15,6 +15,10 @@
   starts to read CAN again.
 - **Trip screen: no Efficiency line under the Energy by use chart.** The
   chart already shows Wh/km. Trips with no chart keep the line.
+- **The Bluetooth PIN fix no longer writes `/system`.**
+  `bt-pin-fix/apply-pin-1234.sh` now mounts a changed copy of the PIN file
+  over the original; `revert-pin-0000.sh` takes it off. A reboot also takes
+  it off. The commands are the same. Not car-tested with a real pairing.
 
 ### Fixed
 - **CarPlay no longer shows as connected with no phone.** The app took the
