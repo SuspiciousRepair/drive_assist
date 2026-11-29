@@ -37,6 +37,7 @@ Uma instalação normal por USB possui quatro partes identificáveis, mais duas 
 | ModeHelper | `com.geely.modehelper` | Um pequeno auxiliar privilegiado para operações compatíveis do sistema e do veículo. Ele possui muito mais acesso que um aplicativo comum. |
 | Instalador do Drive Assist | `com.geely.installer` | Instala os dois pacotes acima e depois remove a si mesmo. Ele não deve permanecer instalado. |
 | Leitor CAN (`roadcastd`) | Não é um pacote Android | Um programa pequeno que o ModeHelper inicia como root pelo ADB local do carro. Ele lê o barramento CAN do carro e nunca envia nada para ele. Fica ativo enquanto **Dados do carro (CAN)** estiver ligado em **Configurações → Sistema**, e essa chave vem ligada. |
+| Leitor de gestos (`da_gestures`) | Não é um pacote Android | Só enquanto **Configurações → Gestos → Também nas telas de outros apps** estiver ligado. O ModeHelper inicia o próprio código do Drive Assist como root pelo ADB local do carro (`app_process`, com o apk instalado do Drive Assist). Ele só lê a tela de toque, para ver gestos com vários dedos nas telas de outros apps, e diz ao Drive Assist qual gesto viu. Não grava arquivo. Ele para sozinho quando o Drive Assist é atualizado, e o ModeHelper o inicia de novo. A **Limpeza** o para. Para conferir: `adb shell pidof da_gestures`. |
 | Tradução dos apps do carro | Não é um pacote Android | Só depois que você toca em Instalar em **Configurações → Integrações → Tradução dos apps do carro**. O ModeHelper coloca cópias corrigidas dos apps Energia, Wi-Fi e Configurações do carro em `/data/local/oem-i18n` e as monta sobre os originais como root, pelo ADB local do carro. Só o texto dos apps muda. O `/system` não é alterado. Remover, ou a **Limpeza**, desmonta as cópias e apaga a pasta. Para conferir: `adb shell grep oem-i18n /proc/self/mountinfo`. |
 | Montagem do PIN do Bluetooth | Não é um pacote Android | Só enquanto você pareia um aparelho Bluetooth que pede um PIN diferente de `0000`: `bt-pin-fix/apply-pin-1234.sh`, ou o comando `BT_PAIR` do ModeHelper. Uma cópia de `/system/etc/bluetooth/btDefSetting.json` com o outro PIN, em `/data/local/bt-pin`, é montada sobre o original como root. O `/system` não é alterado. O `BT_PAIR` desmonta depois do pareamento; `bt-pin-fix/revert-pin-0000.sh`, a **Limpeza** ou um reboot também desmontam. Para conferir: `adb shell grep bt-pin /proc/self/mountinfo`. |
 
@@ -64,7 +65,7 @@ do que será colocado no carro.
 3. Deixe o ADB pela rede desligado quando não estiver usando. O ModeHelper abre
    o ADB por 5 minutos depois que a central liga, mantém aberto enquanto o carro
    está no Wi-Fi que você definiu como de casa e, fora isso, fecha por tempo. O
-   Modo mais escuro e o leitor CAN também o abrem por alguns segundos para o
+   Modo mais escuro, o leitor CAN e o leitor de gestos também o abrem por alguns segundos para o
    passo como root, e fecham logo depois. **Manter o ADB sempre ligado** (Configurações → Sistema) remove esse tempo:
    deixe desligado, a não ser que outro aplicativo precise do ADB. Confirme que
    o ADB está desligado quando você espera que esteja.

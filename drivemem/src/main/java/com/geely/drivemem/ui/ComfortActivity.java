@@ -14,7 +14,6 @@ import com.geely.drivemem.car.Telemetry;
 import com.geely.drivemem.controls.KonamiView;
 import com.geely.drivemem.controls.Purge;
 import com.geely.drivemem.controls.QuickButtons;
-import com.geely.drivemem.controls.ThreeFingerSwipe;
 import com.geely.drivemem.controls.TurboMode;
 import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.hvac.ComfortRuler;
@@ -88,8 +87,6 @@ public class ComfortActivity extends Activity {
     private int dismissedHash = 0;   // hash of the dismissed card (persisted; local, no broker)
     // comfort ruler: the on-screen scale + the step logic
     private ComfortRuler comfortRuler;
-    // Three fingers: up/down = the car's temperature, right/left = its fan.
-    private final ThreeFingerSwipe acSwipe = new ThreeFingerSwipe();
     private TextView bigOutside;
     private android.widget.ImageView scaleView;
     private android.widget.ImageView recircBtn;
@@ -3803,44 +3800,7 @@ public class ComfortActivity extends Activity {
     // that wakes a dimmed screen is not passed on to the buttons under it.
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         if (extraDark.onTouch(e)) return true;
-        if (acSwipe(e)) return true;
         return super.dispatchTouchEvent(e);
-    }
-
-    // A three-finger swipe sets the car's own climate one step: up/down the
-    // temperature, right/left the fan (ThreeFingerSwipe, ComfortRuler.nudge).
-    // From the third finger on the touch is ours: the
-    // views under it get a cancel, so a finger that landed on a button or on
-    // the ruler bar does nothing there. True = the event is used up.
-    private boolean acSwipe(android.view.MotionEvent e) {
-        int n = e.getPointerCount();
-        float x = 0, y = 0;
-        for (int i = 0; i < n; i++) { x += e.getX(i); y += e.getY(i); }
-        int h = getWindow().getDecorView().getHeight();
-        switch (acSwipe.feed(e.getActionMasked(), n, x / n, y / n, h)) {
-            case ThreeFingerSwipe.CLAIM:
-                android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
-                c.setAction(android.view.MotionEvent.ACTION_CANCEL);
-                super.dispatchTouchEvent(c);
-                c.recycle();
-                return true;
-            case ThreeFingerSwipe.TEMP_UP:
-                if (comfortRuler != null) comfortRuler.nudge(+1f, 0);   // the UI follows via onChange
-                return true;
-            case ThreeFingerSwipe.TEMP_DOWN:
-                if (comfortRuler != null) comfortRuler.nudge(-1f, 0);
-                return true;
-            case ThreeFingerSwipe.FAN_UP:
-                if (comfortRuler != null) comfortRuler.nudge(0, +1);
-                return true;
-            case ThreeFingerSwipe.FAN_DOWN:
-                if (comfortRuler != null) comfortRuler.nudge(0, -1);
-                return true;
-            case ThreeFingerSwipe.SWALLOW:
-                return true;
-            default:
-                return false;
-        }
     }
 
     @Override protected void onPause() {

@@ -20,6 +20,8 @@ import com.geely.drivemem.util.Prefs;
  * {@link #holdDrive} and {@link #holdRegen}. */
 public final class HelperSync {
     static final String SET_MODE = "com.geely.modehelper.SET_MODE";
+    /** modehelper's GestureReader.PREF_ENABLED. */
+    static final String KEY_GESTURES = "gestures";
 
     private HelperSync() {}
 
@@ -28,6 +30,9 @@ public final class HelperSync {
         // "Exact energy": modehelper starts roadcastd. Always on; synced on
         // every watchdog tick, so a helper reinstalled later still learns it.
         i.putExtra(Prefs.KEY_CAN_ENERGY, true);
+        // Config's gestures "On any screen": modehelper starts the root touch
+        // reader (gesture/TouchDaemon) from this apk, or stops it.
+        i.putExtra(KEY_GESTURES, com.geely.drivemem.gesture.GestureLink.wanted(ctx));
         send(ctx, i);
     }
 

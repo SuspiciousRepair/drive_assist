@@ -209,6 +209,24 @@ public final class Prefs {
     /** Climate card: a third switch tile for the rear defroster. Off by default. */
     public static boolean getRearDefrostTile(Context ctx) { return file(ctx).getBoolean("rear_defrost_tile", false); }
     public static void setRearDefrostTile(Context ctx, boolean v) { file(ctx).edit().putBoolean("rear_defrost_tile", v).apply(); }
+
+    // --- Finger gestures (gesture/GestureActions) ---
+    /** Multi-finger gestures at all. On by default. */
+    public static boolean getGesturesOn(Context ctx) { return file(ctx).getBoolean("gestures_on", true); }
+    public static void setGesturesOn(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_on", v).apply(); }
+    /** Also on other apps' screens (the root reader, TouchDaemon). Off by default. */
+    public static boolean getGesturesAnyScreen(Context ctx) { return file(ctx).getBoolean("gestures_any_screen", false); }
+    public static void setGesturesAnyScreen(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_any_screen", v).apply(); }
+    /** What 3-finger swipes set: the car's own temperature and fan, or the ruler. */
+    public static final String GESTURES_CLIMATE_CAR = "car", GESTURES_CLIMATE_RULER = "ruler";
+    public static String getGesturesClimate(Context ctx) { return file(ctx).getString("gestures_climate", GESTURES_CLIMATE_CAR); }
+    public static void setGesturesClimate(Context ctx, String v) { file(ctx).edit().putString("gestures_climate", v).apply(); }
+    /** 4-finger sideways swipe swaps Drive Assist and CarPlay. On by default. */
+    public static boolean getGesturesCarplaySwipe(Context ctx) { return file(ctx).getBoolean("gestures_carplay_swipe", true); }
+    public static void setGesturesCarplaySwipe(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_carplay_swipe", v).apply(); }
+    /** The action of a 4- or 5-finger tap (a GestureActions id; "none" by default). */
+    public static String getGestureTap(Context ctx, int fingers) { return file(ctx).getString("gesture_tap" + fingers, "none"); }
+    public static void setGestureTap(Context ctx, int fingers, String v) { file(ctx).edit().putString("gesture_tap" + fingers, v).apply(); }
     /** Home cards drop their colour scales (temperature bar, consumption
      * tile) and draw them in the theme's text colours instead. Off by default. */
     public static boolean getCardGrayscale(Context ctx) { return file(ctx).getBoolean("card_grayscale", false); }

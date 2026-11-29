@@ -284,6 +284,11 @@ public class ModeHelperService extends Service {
                             CanReader.setEnabled(getApplicationContext(), can);
                             log.append(" can_energy=").append(can);
                         }
+                        if (it.hasExtra(GestureReader.PREF_ENABLED)) {
+                            boolean g = it.getBooleanExtra(GestureReader.PREF_ENABLED, false);
+                            GestureReader.setEnabled(getApplicationContext(), g);
+                            log.append(" gestures=").append(g);
+                        }
                         if (it.hasExtra("dashcam_limit_gb")) {
                             int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
                             e.putInt("dashcam_limit_gb", gb);
@@ -541,6 +546,7 @@ public class ModeHelperService extends Service {
                 nudgeWifiScan();
                 maybeDexopt();
                 CanReader.tick(getApplicationContext());
+                GestureReader.tick(getApplicationContext());
             } catch (Throwable t) { Log.w(TAG, "poll: " + t); }
             // Liveness heartbeat — a timestamp in SharedPreferences (survives process
             // death), so BootReceiver's watchdog can tell whether this loop is still

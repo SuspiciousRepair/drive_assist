@@ -3,11 +3,15 @@
 ## [Unreleased]
 
 ### Added
-- **Three-finger swipe for the climate.** On the home screen, swipe with
-  three fingers to set the car's own climate: up and down change the
-  temperature by 1 °C, right and left change the fan by one level. It works
-  anywhere on the screen, so you do not have to look for a button. Not
-  car-tested.
+- **Finger gestures (Config → Gestures).** Three fingers up or down change
+  the car's temperature by 1 °C; right or left change its fan by one level.
+  Four fingers sideways swap Drive Assist and CarPlay or Android Auto. A 4-finger and a
+  5-finger tap each run an action you pick, such as the rear defroster.
+  They work on every Drive Assist screen. **Also on other apps' screens**
+  (off at first) makes them work over the map, music, CarPlay and Android Auto too; that
+  app also gets your fingers. The swipes can move the comfort ruler instead
+  of the car's own climate. The 3-finger fan swipe is car-tested; the rest
+  is not car-tested yet.
 - **Optional DriveSync v1 companion sync (build your own server).** Off by
   default, configured under **Config → Integrations → DriveCompanion**. Syncs
   daily stats, trips, GPS routes, charging sessions, tolls/parking, car diary
@@ -16,8 +20,9 @@
   two-way inbox edits (`inbox.v1`). Requires building or self-hosting your own
   DriveSync v1 server. Upgrades local storage to `CarDb` v41 with an ordered
   `sync_journal` outbox.
-- **CarPlay button on the left bar.** It shows while CarPlay is connected.
-  Touch it to go to the CarPlay screen.
+- **Phone button on the left bar.** It shows while CarPlay or Android Auto
+  is connected. Touch it to go to that phone screen. Android Auto is not
+  car-tested.
 
 ### Changed
 - **A trip can be opened and edited as soon as you put the car in P.**

@@ -33,6 +33,7 @@ public final class DriveMemApplication extends Application {
             return;
         }
         AppForeground.ensureTracking(this);
+        com.geely.drivemem.gesture.GestureWindow.install(this);
         AppGraph.bootstrap(this);
     }
 

@@ -1184,4 +1184,37 @@
     <string name="companion_status_syncing">Status: Syncing now…</string>
     <string name="companion_status_ok">Last sync: %1$s — OK (%2$d changes)</string>
     <string name="companion_status_fail">Last attempt: %1$s — Failed: %2$s</string>
+    <!-- Config > Gestures (TelemetryGesturesSection) -->
+    <string name="cfg_nav_gestures">Gestures</string>
+    <string name="cfg_gestures_header">Gestures</string>
+    <string name="cfg_gestures_card">Finger gestures</string>
+    <string name="cfg_gestures_on">Multi-finger gestures</string>
+    <string name="cfg_gestures_on_hint">Three or more fingers on Drive Assist screens. One and two fingers work as always.</string>
+    <string name="cfg_gestures_any_screen">Also on other apps\' screens</string>
+    <string name="cfg_gestures_any_screen_hint">Works over the map, music and %1$s too. That app also gets your fingers.</string>
+    <string name="cfg_gestures_swipe3_card">3-finger swipe</string>
+    <string name="cfg_gestures_climate">Swipes set</string>
+    <string name="cfg_gestures_climate_car">Car climate</string>
+    <string name="cfg_gestures_climate_ruler">Comfort ruler</string>
+    <string name="cfg_gestures_climate_hint">Car climate: up/down 1 °C, right/left fan. Ruler: up warmer, down cooler.</string>
+    <string name="cfg_gestures_more_card">4 and 5 fingers</string>
+    <string name="cfg_gestures_carplay">4-finger sideways swipe: %1$s</string>
+    <string name="cfg_gestures_carplay_hint">Swaps Drive Assist and %1$s.</string>
+    <string name="cfg_gestures_tap4">4-finger tap</string>
+    <string name="cfg_gestures_tap5">5-finger tap</string>
+    <string name="cfg_gestures_tap_hint">A quick tap with all fingers at once, without moving.</string>
+    <string name="gesture_act_none">Nothing</string>
+    <string name="gesture_act_rear_defrost">Rear defroster</string>
+    <string name="gesture_act_recirc">Recirculation</string>
+    <string name="gesture_act_purge">Window purge</string>
+    <string name="gesture_act_climate_off">Climate off</string>
+    <string name="gesture_act_turbo">Turbo</string>
+    <string name="gesture_act_regen">Regen</string>
+    <string name="gesture_act_avas">AVAS mute</string>
+    <string name="gesture_act_dashcam">Dashcam clip</string>
+    <string name="gesture_act_carplay">Open %1$s</string>
+    <string name="phone_carplay">CarPlay</string>
+    <string name="phone_android_auto">Android Auto</string>
+    <string name="phone_either">CarPlay or Android Auto</string>
+    <string name="gesture_act_home">Open Drive Assist</string>
 </resources>

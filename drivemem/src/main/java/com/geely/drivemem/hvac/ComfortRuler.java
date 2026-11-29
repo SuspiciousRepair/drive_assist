@@ -174,14 +174,45 @@ public class ComfortRuler {
             if (!armed && !armOnCarThread()) { notifyUi(); return; }
             // A late re-check of our last apply() would put the old mark back.
             CarActor.get(ctx).cancelOnCarThread(verify);
-            float sp = deltaC != 0 ? car().nudgeSetpoint(deltaC) : Float.NaN;
-            int fan = deltaFan != 0 ? car().nudgeFan(deltaFan) : -1;
-            ComfortEvents.event(ctx, "swipe", ComfortEvents.snap(car(), level),
-                (deltaC != 0 ? "temp=" + sp : "fan=" + fan));
-            refit();
-            notifyUi();
+            long now = android.os.SystemClock.elapsedRealtime();
+            String what;
+            if (deltaC != 0) {
+                // The car reports the old value for a moment after a write, so
+                // a quick second swipe starts from what we just asked for.
+                float base = settling(now, spAtMs) ? spWant : car().readSetpoint();
+                if (Float.isNaN(base)) return;
+                spWant = car().setSetpoint(CarAccess.setpointTarget(base, deltaC));
+                spAtMs = now;
+                what = "temp=" + spWant;
+            } else {
+                int base = settling(now, fanAtMs) ? fanWant : car().readFan();
+                if (base < 0) return;
+                fanWant = car().setFan(base + deltaFan);
+                fanAtMs = now;
+                what = "fan=" + fanWant;
+            }
+            ComfortEvents.event(ctx, "swipe", ComfortEvents.lite(level), what);
+            // Read the car back once it has the new value, not now: read at
+            // once, the ruler saw the old settings and did not move.
+            CarActor.get(ctx).cancelOnCarThread(afterNudge);
+            CarActor.get(ctx).runOnCarThreadDelayed(afterNudge, NUDGE_SETTLE_MS);
         });
     }
+
+    /** How long the car may still report the old value after a swipe's write. */
+    static final long NUDGE_SETTLE_MS = 1500;
+    private float spWant = Float.NaN;
+    private int fanWant = -1;
+    private long spAtMs = -1, fanAtMs = -1;
+
+    static boolean settling(long now, long atMs) {
+        return atMs >= 0 && now - atMs < NUDGE_SETTLE_MS;
+    }
+
+    private final Runnable afterNudge = () -> {
+        refit();
+        notifyUi();
+    };
 
     /**
      * True when a tap should re-read the car before moving: the last tap was

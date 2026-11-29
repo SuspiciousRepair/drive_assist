@@ -38,8 +38,16 @@ import java.util.Map;
 public final class CarplayState {
     private static final String TAG = CarAccess.TAG;
     private static final String ACTION = "com.njda.carplay.broadcast";
-    /** Hub key: 1 while CarPlay is connected, else 0. */
-    public static final String HUB_KEY = "car.carplay_connected";
+    /** Hub key: 1 while CarPlay or Android Auto is connected, else 0. */
+    public static final String HUB_KEY = "car.phone_projection";
+    /** Android Auto: the same OEM app (com.njda.adapter) announces it on its
+     * own action, with the same "notification" extra (connected /
+     * disconnected), and shows it on its own screen. Read from the adapter's
+     * SX11InputManager (car, 2026-11-29). */
+    private static final String ACTION_AA = "com.njda.aauto.broadcast";
+    private static final String SCREEN_CLS_AA = "com.njda.adapter.view.AutoMainActivity";
+    private static final String STORE_AA = "aa_connected";
+    private static volatile boolean aaConnected = false;
     /** Where the last broadcast is kept across an app restart. */
     private static final String STORE = "carplay_state", STORE_CONNECTED = "connected";
     /** The car's own CarPlay screen. */
@@ -162,11 +170,28 @@ public final class CarplayState {
         return out;
     }
 
-    /** Brings the car's CarPlay screen to the front. False when it could not. */
+    /** True while Android Auto is connected (its broadcast, kept across a restart). */
+    public static boolean aaConnected() { return aaConnected; }
+
+    /** True while a phone shows its screen on the car: CarPlay or Android Auto. */
+    public static boolean phoneConnected() { return connected() || aaConnected; }
+
+    /** The phone screen's name for the UI: the one that is connected, or
+     * "CarPlay or Android Auto" when neither is (or, oddly, both). */
+    public static String phoneName(Context ctx) {
+        boolean cp = connected(), aa = aaConnected;
+        if (cp && !aa) return ctx.getString(com.geely.drivemem.R.string.phone_carplay);
+        if (aa && !cp) return ctx.getString(com.geely.drivemem.R.string.phone_android_auto);
+        return ctx.getString(com.geely.drivemem.R.string.phone_either);
+    }
+
+    /** Brings the phone's screen to the front: Android Auto's when only it is
+     * connected, else CarPlay's. False when it could not. */
     public static boolean openScreen(Context ctx) {
+        String cls = aaConnected && !connected() ? SCREEN_CLS_AA : SCREEN_CLS;
         try {
             ctx.startActivity(new Intent()
-                .setClassName(SCREEN_PKG, SCREEN_CLS)
+                .setClassName(SCREEN_PKG, cls)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (Throwable t) {
@@ -183,7 +208,21 @@ public final class CarplayState {
         Context app = appCtx;
         try {
             connected = app.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean(STORE_CONNECTED, false);
+            aaConnected = app.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean(STORE_AA, false);
         } catch (Throwable ignored) {}
+        try {
+            app.registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent intent) {
+                    String n = intent.getStringExtra("notification");
+                    if (!"connected".equals(n) && !"disconnected".equals(n)) return;
+                    aaConnected = "connected".equals(n);
+                    try {
+                        app.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putBoolean(STORE_AA, aaConnected).apply();
+                    } catch (Throwable ignored) {}
+                    Log.i(TAG, "android auto: " + n);
+                }
+            }, new IntentFilter(ACTION_AA));
+        } catch (Throwable t) { Log.w(TAG, "android auto: register: " + t); }
         Handler h = new Handler(app.getMainLooper());
         try {
             app.registerReceiver(new BroadcastReceiver() {
