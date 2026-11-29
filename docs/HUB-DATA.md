@@ -159,7 +159,9 @@ replays the trip's rows once, then adds one tick at a time.
 
 ### Events
 
-`trip.completed`, `charge.completed`, `charge.cost_updated`,
+`trip.completed` (a trip row was saved: at the shift to Park when it
+qualifies), `trip.changed` (a trip row was saved, or taken back because the
+car drove again inside the 75 s Park grace), `charge.completed`, `charge.cost_updated`,
 `charge.dismissed`, `parking.changed`, `valet.changed`, `valet.progress`,
 `diary.changed`, `toll.changed` (a toll passage or booth was found or
 edited), `parking_cost.changed` (a parking price was saved or cleared).

@@ -32,6 +32,7 @@ public final class TripEditStore {
      * that ends at lastEndMs, with all that lies between. A join it overlaps
      * is folded into the new one. */
     public static void join(Context ctx, long firstStartMs, long lastEndMs, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             try {
@@ -67,6 +68,7 @@ public final class TripEditStore {
      * at aMs (into P), the next starts at bMs (out of P). A cut that is not
      * inside the trip is not saved. */
     public static void cut(Context ctx, long tripId, long aMs, long bMs, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             try {
@@ -92,6 +94,7 @@ public final class TripEditStore {
 
     /** Undo join: the trips show one by one again. */
     public static void undoJoin(Context ctx, long joinId, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         delete(ctx, "id = ? AND kind = '" + TripEdits.KIND_JOIN + "'", String.valueOf(joinId), onDone);
     }
 
@@ -100,6 +103,7 @@ public final class TripEditStore {
      * joined with the next trip) goes too: it would no longer match whole
      * trips, stay unseen, and come back on the next split. */
     public static void undoCuts(Context ctx, long tripId, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             try {

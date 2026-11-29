@@ -27,7 +27,13 @@ import java.util.Map;
  * sample ID pointers; telemetry data is joined from telemetry_sample at
  * read time. Includes ascent/descent meters from GPS altitude (filtered for noise).
  * Implements a 75-second park debounce grace period and 100m / 45s qualification filter
- * to avoid micro-trip fragmentation. */
+ * to avoid micro-trip fragmentation.
+ *
+ * A trip that qualifies is saved at the shift to Park, not at the end of the
+ * grace, so it can be opened and edited at once (owner, 2026-11-29). It then
+ * "waits" for the grace: driving again inside it takes the saved row back
+ * and the trip goes on; a user edit (onUserEdit) or the end of the grace
+ * makes the saved row final. */
 public final class TripSession {
     static final String TAG = CarAccess.TAG;
 
@@ -44,6 +50,8 @@ public final class TripSession {
     public static final String LIVE_KEY = "trip.live";
 
     public static final long PARK_GRACE_PERIOD_MS = 75_000L;
+    /** Hub key published when a trip row is saved or taken back. */
+    public static final String CHANGED = "trip.changed";
     public static final double MIN_TRIP_DISTANCE_KM = 0.1;
     public static final long MIN_TRIP_DRIVE_DURATION_MS = 45_000L;
 
@@ -114,6 +122,10 @@ public final class TripSession {
     private static volatile long currentDriveSegmentStartMs = 0;
     private static volatile long drivingDurationMs = 0;
     private static Runnable parkGraceRunnable = null;
+    // The trip saved at the shift to Park, during the grace. Null when no
+    // trip waits. rowId is set by the DB writer once the row is in.
+    static final class Waiting { volatile long rowId = -1; }
+    private static Waiting waiting = null;
     // Driving energy of the open trip, fed one telemetry.tick at a time --
     // the same rows and the same DrivingConsumption rules the stats pages
     // use on telemetry_sample, so the live card and the finished trip agree.
@@ -149,6 +161,7 @@ public final class TripSession {
                 }
                 parkGraceRunnable = null;
             }
+            if (waiting != null) reopenWaiting(ctx);
 
             if (tripActive) {
                 currentDriveSegmentStartMs = now;
@@ -168,6 +181,7 @@ public final class TripSession {
                 if (ctx != null) {
                     CarActor.get(ctx).runOnCarThreadDelayed(parkGraceRunnable, PARK_GRACE_PERIOD_MS);
                 }
+                saveAtPark(ctx, now);
             }
         }
     }
@@ -228,6 +242,7 @@ public final class TripSession {
     private static void onTelemetryTick(Context ctx, Map<String, Object> data) {
         CarActor.assertCarThread();
         if (!tripActive) return; // only track while a trip is actually open
+        if (waiting != null) return; // saved at Park: its row holds the numbers now
         boolean backfilled = false;
         if (startOdoKm < 0 && data.containsKey("odometer")) {
             Object o = data.get("odometer");
@@ -295,6 +310,10 @@ public final class TripSession {
         }
 
         if (!tripActive) return false;
+        if (waiting != null) {
+            closeWaiting(ctx);
+            return true;
+        }
 
         if (!wasParked && currentDriveSegmentStartMs > 0) {
             drivingDurationMs += Math.max(0, now - currentDriveSegmentStartMs);
@@ -303,7 +322,35 @@ public final class TripSession {
 
         final EnergyIntegrator.TripSnapshot ts = EnergyIntegrator.endTrip();
         final double socEstimatedNetKwh = currentSocEstimatedNetKwh();
+        double distanceKm = tripDistanceKm(ctx);
+        boolean qualified = isQualified(distanceKm, drivingDurationMs);
+        final com.geely.drivemem.sensors.DriveScorer.Snapshot imuScore =
+            com.geely.drivemem.sensors.ImuHub.endTrip(distanceKm);
 
+        if (qualified) {
+            if (startSampleId >= 0) writeTrip(ctx, now, ts, socEstimatedNetKwh, imuScore, null);
+        } else {
+            // Too short to keep: its route points go too.
+            if (ctx != null) {
+                final long dropTo = now;
+                CarDb.get(ctx).write(() -> {
+                    try { CarDb.get(ctx).db().execSQL(CarDb.DROP_LOOSE_TRIP_POINTS_SQL, new Object[]{dropTo}); }
+                    catch (Throwable t) { Log.w(TAG, "trip points: " + t); }
+                });
+            }
+            Log.i(TAG, String.format(Locale.US,
+                "Trip discarded (below 100m / 45s threshold): dist=%.3f km, driving=%.1fs",
+                distanceKm, drivingDurationMs / 1000.0));
+        }
+
+        if (ctx != null) clearOpenTrip(ctx);
+        resetTripState();
+        if (ctx != null) CarActor.get(ctx).inject(LIVE_KEY, LiveTrip.NONE);
+        return qualified;
+    }
+
+    /** The odometer now: the hub, else the last sample. -1 when unknown. */
+    private static double currentOdoKm(Context ctx) {
         double currentOdoKm = -1;
         if (testCurrentOdoKm != null) {
             currentOdoKm = testCurrentOdoKm;
@@ -327,91 +374,191 @@ public final class TripSession {
             }
         }
 
-        double distanceKm = (currentOdoKm >= startOdoKm && startOdoKm >= 0) ? (currentOdoKm - startOdoKm) : 0;
-        boolean qualified = isQualified(distanceKm, drivingDurationMs);
-        final com.geely.drivemem.sensors.DriveScorer.Snapshot imuScore =
-            com.geely.drivemem.sensors.ImuHub.endTrip(distanceKm);
+        return currentOdoKm;
+    }
 
-        if (qualified) {
-            if (startSampleId >= 0 && ctx != null) {
-                final long endMs = now;
-                final long startMs0 = startMs;   // resetTripState() runs before the writer does
-                final long endSampleId = CarDb.get(ctx).latestSampleId();
-                final EnergySource tripSource = classifyTripEnergySource(ctx, startMs, endMs, ts);
-                final ContentValues v = new ContentValues();
-                v.put("start_ms", startMs);
-                v.put("end_ms", endMs);
-                v.put("start_sample_id", startSampleId);
-                v.put("end_sample_id", endSampleId);
-                v.put("ascent_m", ascentM);
-                v.put("descent_m", descentM);
-                v.put("spent_kwh", ts.spentKwh);
-                v.put("regen_kwh", ts.regenKwh);
-                v.put("net_kwh", ts.netKwh);
-                v.put("energy_source", tripSource == EnergySource.ESTIMATED ? "SOC_ESTIMATED"
-                    : tripSource == EnergySource.MIXED ? "MIXED" : "OBD_MEASURED");
-                if (tripSource == EnergySource.ESTIMATED && Double.isFinite(socEstimatedNetKwh)) {
-                    v.put("estimated_net_kwh", socEstimatedNetKwh);
-                }
-                if (!ts.splitValid) {
-                    com.geely.drivemem.sensors.CanEventLog.log(ctx, "trip without split ("
-                        + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(startMs0))
-                        + "-" + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(endMs))
-                        + "): " + ts.splitWhy);
-                }
-                if (ts.splitValid) {
-                    v.put("can_net_kwh", ts.canNetKwh);
-                    v.put("drive_spent_kwh", ts.driveSpentKwh);
-                    v.put("drive_regen_kwh", ts.driveRegenKwh);
-                    v.put("climate_raw_kwh", ts.climateRawKwh);
-                    v.put("climate_on_s", ts.climateOnSeconds);
-                    v.put("fan_kwh", ts.fanKwh);
-                }
-                if (imuScore != null) {
-                    v.put("road_score", imuScore.roadScore);
-                    v.put("driver_score", imuScore.driverScore);
-                    v.put("road_bumps", imuScore.roadBumps);
-                    v.put("hard_brakes", imuScore.hardBrakes);
-                    v.put("hard_accels", imuScore.hardAccels);
-                    v.put("hard_corners", imuScore.hardCorners);
-                }
-                CarDb.get(ctx).write(() -> {
-                    try {
-                        long tripId = CarDb.get(ctx).db().insert("trip", null, v);
-                        // Same writer, right after: the route points of this
-                        // trip get its id; older loose ones go. A failure
-                        // here keeps the trip.
-                        if (tripId > 0) try {
-                            CarDb.get(ctx).db().execSQL(CarDb.CLAIM_TRIP_POINTS_SQL,
-                                new Object[]{tripId, startMs0, endMs});
-                            CarDb.get(ctx).db().execSQL(CarDb.DROP_LOOSE_TRIP_POINTS_SQL, new Object[]{endMs});
-                            TollTracker.onTripFinalized(ctx, tripId, startMs0, endMs);
-                            com.geely.drivemem.ui.MapPreload.onTripSaved(ctx, tripId);
-                        } catch (Throwable t) { Log.w(TAG, "trip points: " + t); }
-                    } catch (Throwable t) {
-                        Log.w(TAG, "triplog: " + t);
-                    }
-                });
-                EntityBus.publish("trip.completed", CarActor.Reading.ok(v));
-            }
-        } else {
-            // Too short to keep: its route points go too.
-            if (ctx != null) {
-                final long dropTo = now;
-                CarDb.get(ctx).write(() -> {
-                    try { CarDb.get(ctx).db().execSQL(CarDb.DROP_LOOSE_TRIP_POINTS_SQL, new Object[]{dropTo}); }
-                    catch (Throwable t) { Log.w(TAG, "trip points: " + t); }
-                });
-            }
-            Log.i(TAG, String.format(Locale.US,
-                "Trip discarded (below 100m / 45s threshold): dist=%.3f km, driving=%.1fs",
-                distanceKm, drivingDurationMs / 1000.0));
+    private static double tripDistanceKm(Context ctx) {
+        double currentOdoKm = currentOdoKm(ctx);
+        return (currentOdoKm >= startOdoKm && startOdoKm >= 0) ? (currentOdoKm - startOdoKm) : 0;
+    }
+
+    /** Builds the trip row as it stands and hands it to the store (insert,
+     * or nothing to update: a waiting row is final as saved). w, when not
+     * null, gets the new row id. */
+    private static void writeTrip(Context ctx, long now, EnergyIntegrator.TripSnapshot ts,
+            double socEstimatedNetKwh, com.geely.drivemem.sensors.DriveScorer.Snapshot imuScore, Waiting w) {
+        final long endMs = now;
+        final long startMs0 = startMs;   // resetTripState() runs before the writer does
+        final EnergySource tripSource = ctx != null
+            ? classifyTripEnergySource(ctx, startMs, endMs, ts) : EnergySource.MEASURED;
+        final ContentValues v = new ContentValues();
+        v.put("start_ms", startMs);
+        v.put("end_ms", endMs);
+        v.put("start_sample_id", startSampleId);
+        v.put("ascent_m", ascentM);
+        v.put("descent_m", descentM);
+        v.put("spent_kwh", ts.spentKwh);
+        v.put("regen_kwh", ts.regenKwh);
+        v.put("net_kwh", ts.netKwh);
+        v.put("energy_source", tripSource == EnergySource.ESTIMATED ? "SOC_ESTIMATED"
+            : tripSource == EnergySource.MIXED ? "MIXED" : "OBD_MEASURED");
+        if (tripSource == EnergySource.ESTIMATED && Double.isFinite(socEstimatedNetKwh)) {
+            v.put("estimated_net_kwh", socEstimatedNetKwh);
         }
+        if (!ts.splitValid && ctx != null) {
+            com.geely.drivemem.sensors.CanEventLog.log(ctx, "trip without split ("
+                + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(startMs0))
+                + "-" + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(endMs))
+                + "): " + ts.splitWhy);
+        }
+        if (ts.splitValid) {
+            v.put("can_net_kwh", ts.canNetKwh);
+            v.put("drive_spent_kwh", ts.driveSpentKwh);
+            v.put("drive_regen_kwh", ts.driveRegenKwh);
+            v.put("climate_raw_kwh", ts.climateRawKwh);
+            v.put("climate_on_s", ts.climateOnSeconds);
+            v.put("fan_kwh", ts.fanKwh);
+        }
+        if (imuScore != null) {
+            v.put("road_score", imuScore.roadScore);
+            v.put("driver_score", imuScore.driverScore);
+            v.put("road_bumps", imuScore.roadBumps);
+            v.put("hard_brakes", imuScore.hardBrakes);
+            v.put("hard_accels", imuScore.hardAccels);
+            v.put("hard_corners", imuScore.hardCorners);
+        }
+        store.save(ctx, v, startMs0, endMs, w);
+        EntityBus.publish("trip.completed", CarActor.Reading.ok(v));
+        EntityBus.publish(CHANGED, CarActor.Reading.ok(endMs));
+    }
 
+    /** Shift to Park: saves a trip that qualifies right away, so it can be
+     * opened and edited during the grace. The numbers do not move while
+     * parked (EnergyIntegrator counts only off Park; the scorer only while
+     * moving), so the row saved now is the trip's final one unless the car
+     * drives again inside the grace. */
+    private static void saveAtPark(Context ctx, long now) {
+        if (waiting != null || startSampleId < 0) return;
+        double distanceKm = tripDistanceKm(ctx);
+        if (!isQualified(distanceKm, drivingDurationMs)) return;
+        Waiting w = new Waiting();
+        waiting = w;
+        writeTrip(ctx, now, EnergyIntegrator.currentTrip(), currentSocEstimatedNetKwh(),
+            com.geely.drivemem.sensors.ImuHub.snapshotTrip(distanceKm), w);
+        // Saved: a restart from here on keeps it saved, as the end of the
+        // grace would. Driving again writes the marker back (reopenWaiting).
+        if (ctx != null) clearOpenTrip(ctx);
+        Log.i(TAG, "trip: saved at Park, waiting " + PARK_GRACE_PERIOD_MS / 1000 + " s");
+    }
+
+    /** Driving again inside the grace: the saved row goes and the trip goes
+     * on, as if it had never been saved. Its route points and toll passages
+     * are let go, for the final save to claim again. */
+    private static void reopenWaiting(Context ctx) {
+        Waiting w = waiting;
+        waiting = null;
+        store.drop(ctx, w);
+        if (ctx != null) persistOpenTrip(ctx);
+        EntityBus.publish(CHANGED, CarActor.Reading.ok(System.currentTimeMillis()));
+        Log.i(TAG, "trip: driving again inside the grace, saved row taken back");
+    }
+
+    /** The saved row becomes final: the grace ended, or the user edited. */
+    private static void closeWaiting(Context ctx) {
+        waiting = null;
+        EnergyIntegrator.endTrip();
+        com.geely.drivemem.sensors.ImuHub.endTrip(0);
         if (ctx != null) clearOpenTrip(ctx);
         resetTripState();
         if (ctx != null) CarActor.get(ctx).inject(LIVE_KEY, LiveTrip.NONE);
-        return qualified;
+    }
+
+    /** A user edit of trip data (join, split, toll, parking cost). A trip
+     * saved at Park and still in its grace ends now: driving again starts a
+     * new trip, so the edit stays on the trip it was made on. */
+    public static void onUserEdit(Context ctx) {
+        if (ctx == null) return;
+        Context app = ctx.getApplicationContext();
+        CarActor.get(app).runOnCarThread(() -> endWaitingTrip(app));
+    }
+
+    /** Car thread: ends a trip that waits in its grace. No-op otherwise. */
+    public static void endWaitingTrip(Context ctx) {
+        CarActor.assertCarThread();
+        if (waiting == null) return;
+        Log.i(TAG, "trip: edited during the grace, ends now");
+        finalizeTrip(ctx);
+    }
+
+    /** Where trip rows go. Replaced in tests. */
+    interface Store {
+        void save(Context ctx, ContentValues v, long startMs, long endMs, Waiting w);
+        void drop(Context ctx, Waiting w);
+    }
+
+    private static final Store DB_STORE = new Store() {
+        @Override public void save(Context ctx, ContentValues v, long startMs0, long endMs, Waiting w) {
+            if (ctx == null) return;
+            CarDb.get(ctx).write(() -> {
+                try {
+                    v.put("end_sample_id", CarDb.get(ctx).latestSampleId());
+                    long tripId = CarDb.get(ctx).db().insert("trip", null, v);
+                    if (w != null) w.rowId = tripId;
+                    // Same writer, right after: the route points of this
+                    // trip get its id; older loose ones go. A failure
+                    // here keeps the trip.
+                    if (tripId > 0) try {
+                        CarDb.get(ctx).db().execSQL(CarDb.CLAIM_TRIP_POINTS_SQL,
+                            new Object[]{tripId, startMs0, endMs});
+                        CarDb.get(ctx).db().execSQL(CarDb.DROP_LOOSE_TRIP_POINTS_SQL, new Object[]{endMs});
+                        TollTracker.onTripFinalized(ctx, tripId, startMs0, endMs);
+                        com.geely.drivemem.ui.MapPreload.onTripSaved(ctx, tripId);
+                    } catch (Throwable t) { Log.w(TAG, "trip points: " + t); }
+                } catch (Throwable t) {
+                    Log.w(TAG, "triplog: " + t);
+                }
+            });
+        }
+
+        @Override public void drop(Context ctx, Waiting w) {
+            if (ctx == null) return;
+            // Same writer queue as the save, so the save has run and set rowId.
+            CarDb.get(ctx).write(() -> {
+                long id = w.rowId;
+                if (id <= 0) return;
+                try {
+                    android.database.sqlite.SQLiteDatabase db = CarDb.get(ctx).db();
+                    db.beginTransaction();
+                    try {
+                        Object[] arg = {id};
+                        db.execSQL("UPDATE trip_point SET trip_id = NULL WHERE trip_id = ?", arg);
+                        db.execSQL("UPDATE toll_passage SET trip_id = NULL WHERE trip_id = ?", arg);
+                        db.execSQL("DELETE FROM trip WHERE id = ?", arg);
+                        db.setTransactionSuccessful();
+                    } finally {
+                        db.endTransaction();
+                    }
+                    com.geely.drivemem.sensors.DailyStatsProvider.forgetDays();
+                } catch (Throwable t) {
+                    Log.w(TAG, "trip reopen: " + t);
+                }
+            });
+        }
+    };
+    static Store store = DB_STORE;
+
+    /** Test only: a store that counts. Returns {saves, drops, last saved end ms}. */
+    public static long[] countingStoreForTesting() {
+        final long[] c = new long[3];
+        store = new Store() {
+            @Override public void save(Context ctx, ContentValues v, long s0, long endMs, Waiting w) {
+                c[0]++;
+                c[2] = endMs;
+                if (w != null) w.rowId = c[0];
+            }
+            @Override public void drop(Context ctx, Waiting w) { c[1]++; }
+        };
+        return c;
     }
 
     // ---- Crash/restart recovery (see the PREF_OPEN_* fields' own comment) ----
@@ -749,7 +896,12 @@ public final class TripSession {
         } finally { c.close(); }
     }
 
-    public static boolean isTripActive() { return tripActive; }
+    /** A trip is being driven (or is in its grace, not saved yet). False
+     * while a trip saved at Park waits: its row is in car.db already. */
+    public static boolean isTripActive() { return tripActive && waiting == null; }
+    /** Any open trip, a waiting one too. */
+    public static boolean hasOpenTrip() { return tripActive; }
+    public static boolean isTripWaiting() { return waiting != null; }
     public static long getActiveTripStartMs() { return startMs; }
     public static long getActiveTripStartSampleId() { return startSampleId; }
     public static double getActiveTripAscentM() { return ascentM; }
@@ -796,6 +948,8 @@ public final class TripSession {
     }
 
     public static void resetForTesting() {
+        waiting = null;
+        store = DB_STORE;
         resetTripState();
         wasParked = true;
         CarState.setParkedForTesting(true);

@@ -380,6 +380,7 @@ public final class ParkingCost {
     /** Inserts (id 0) or updates the row on the database thread, then tells
      * the stats and diary pages. onDone runs on the main thread. */
     public static void save(Context ctx, Row r, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             try {
@@ -467,6 +468,7 @@ public final class ParkingCost {
     }
 
     public static void delete(Context ctx, long id, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             try {
