@@ -28,7 +28,7 @@ A tela inicial foi feita para uso rápido enquanto você dirige:
   de resfriar;
 - você também pode deslizar três dedos em qualquer lugar da tela inicial para
   ajustar o clima do próprio carro. Para cima e para baixo mudam a temperatura
-  em 0,5 °C. Para a direita e para a esquerda mudam o ventilador em um nível.
+  em 1 °C. Para a direita e para a esquerda mudam o ventilador em um nível.
   Não precisa procurar um botão. Comece longe das bordas da tela;
 - botões grandes fazem resfriar, aquecer, recirculação e abrir um vão nos vidros;
 - um botão do desembaçador traseiro pode ficar junto deles: ligue em Config → Elementos;

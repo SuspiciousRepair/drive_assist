@@ -2,7 +2,7 @@ package com.geely.drivemem.controls;
 
 /**
  * Three fingers swiped on the home screen set the car's own climate, one step
- * at a time: up / down = temperature up / down (0.5 C), right / left = fan up
+ * at a time: up / down = temperature up / down (1 C), right / left = fan up
  * / down (one level).
  *
  * Pure logic, no Android types, so it is unit-tested. The activity feeds it

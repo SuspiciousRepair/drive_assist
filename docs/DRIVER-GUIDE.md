@@ -26,7 +26,7 @@ The home screen is made for quick use while you drive:
   bar: touch a mark, or slide a finger along the bar and lift it. When the
   climate is off, the bar shows the 10 cooling marks.
 - You can also swipe with three fingers anywhere on the home screen to set
-  the car's own climate. Up and down change the temperature by 0.5 °C. Right
+  the car's own climate. Up and down change the temperature by 1 °C. Right
   and left change the fan by one level. You do not have to look for a
   button. Start the swipe away from the screen edges.
 - Large buttons do cooling, heating, recirculation and a window clear.
