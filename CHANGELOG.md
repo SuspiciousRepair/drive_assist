@@ -25,6 +25,11 @@
   off. Not car-tested with a real pairing.
 
 ### Fixed
+- **A charge left plugged in ends when the battery is full.** Before, the
+  charge stayed open until the cable came out: the card still said
+  "charging", and "Time at 100%" started only at unplug. Now, after 10
+  minutes at 100%, the charge ends at the time it reached 100%. Not
+  car-tested.
 - **The cluster no longer stays light at night (or dark by day) after a
   start.** When the day/night switch time passed while the car was off, the
   screen behind the wheel kept the old mode. After each car start, ModeHelper

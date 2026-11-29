@@ -414,22 +414,83 @@ public class ChargeSessionTest {
 
     @Test public void liveTickStopsCountingOnceFullForTenMinutes() {
         ChargeSession.resetForTesting();
+        final ChargeSession.Summary[] done = new ChargeSession.Summary[1];
+        ChargeSession.setProgressListener(new ChargeSession.ProgressListener() {
+            @Override public void onProgress(int a, int b, long c, long d) {}
+            @Override public void onCompleted(ChargeSession.Summary s) { done[0] = s; }
+            @Override public void onIdle() {}
+        });
         try {
-            long m = 10_000L;
-            ChargeSession.onChargingEdge(null, true, 1_000_000L, m);
+            long m = 10_000L, w = 1_000_000L;
+            ChargeSession.onChargingEdge(null, true, w, m);
             Map<String, Object> d = new HashMap<>();
             d.put("charge_a", 10.0f);
             d.put("charge_v", 240.0f);   // 2.4 kW
             d.put("battery", 100);
-            for (int i = 1; i <= 30; i++) ChargeSession.onTelemetryTick(null, d, m + i * 60_000L);
+            for (int i = 1; i <= 30; i++) {
+                ChargeSession.onTelemetryTick(null, d, m + i * 60_000L, w + i * 60_000L);
+            }
             // The first tick at 100 counts the minute before it and starts
             // the clock; then 10 more minutes count, and nothing after.
-            assertEquals(2.4 * 11 / 60.0, ChargeSession.currentKwh(), 0.01);
-
-            d.put("battery", 99);        // drops back: counting resumes
-            ChargeSession.onTelemetryTick(null, d, m + 31 * 60_000L);
-            assertEquals(2.4 * 12 / 60.0, ChargeSession.currentKwh(), 0.01);
+            assertNotNull("the charge ends once full for ten minutes", done[0]);
+            assertEquals(2.4 * 11 / 60.0, done[0].kwh, 0.01);
+            assertFalse(ChargeSession.isSessionActive());
+            assertFalse(ChargeSession.isCharging());
         } finally {
+            ChargeSession.setProgressListener(null);
+            ChargeSession.resetForTesting();
+        }
+    }
+
+    // Full at 01:00, unplugged at 04:00: the charge ends at 01:00, so its
+    // "Time at 100%" runs from 01:00. The frozen charge current keeps
+    // car.is_charging at 1 until the cable comes out; that is not a charge.
+    @Test public void chargeEndsWhenFullNotWhenUnplugged() {
+        ChargeSession.resetForTesting();
+        CarActor actor = new CarActor(null);
+        actor.putForTesting("car.is_charging", CarActor.Reading.ok(1));
+        CarActor.setInstanceForTesting(actor);
+        final ChargeSession.Summary[] done = new ChargeSession.Summary[1];
+        final int[] completed = new int[1];
+        ChargeSession.setProgressListener(new ChargeSession.ProgressListener() {
+            @Override public void onProgress(int a, int b, long c, long d) {}
+            @Override public void onCompleted(ChargeSession.Summary s) { done[0] = s; completed[0]++; }
+            @Override public void onIdle() {}
+        });
+        try {
+            long m = 10_000L, w = 1_000_000L, min = 60_000L;
+            ChargeSession.onChargingEdge(null, true, w, m);
+            ChargeSession.setSessionStateForTesting(true, true, w, 60, 60, 0, 0);
+            Map<String, Object> d = new HashMap<>();
+            d.put("charge_a", 10.0f);
+            d.put("charge_v", 240.0f);
+            int i = 0;
+            for (; i < 60; i++) {                      // an hour charging, below full
+                d.put("battery", 60 + i * 40 / 60);
+                ChargeSession.onTelemetryTick(null, d, m + (i + 1) * min, w + (i + 1) * min);
+            }
+            long fullAt = w + (i + 1) * min;
+            d.put("battery", 100);
+            for (; i < 240; i++) {                     // three hours plugged in at 100
+                ChargeSession.onTelemetryTick(null, d, m + (i + 1) * min, w + (i + 1) * min);
+            }
+            assertEquals(1, completed[0]);
+            assertEquals("ends when the battery first read 100%", fullAt, done[0].endWallMs);
+            assertEquals(100, done[0].socEnd);
+            assertFalse("no new charge on the frozen current", ChargeSession.isSessionActive());
+            assertTrue(ChargeSession.endedAtFullForTesting());
+
+            // Cable out: the flag drops, and a later plug-in is a new charge.
+            actor.putForTesting("car.is_charging", CarActor.Reading.ok(0));
+            ChargeSession.onTelemetryTick(null, d, m + 241 * min, w + 241 * min);
+            assertFalse(ChargeSession.endedAtFullForTesting());
+            assertFalse(ChargeSession.isSessionActive());
+            actor.putForTesting("car.is_charging", CarActor.Reading.ok(1));
+            ChargeSession.onTelemetryTick(null, d, m + 300 * min, w + 300 * min);
+            assertTrue(ChargeSession.isSessionActive());
+        } finally {
+            CarActor.setInstanceForTesting(null);
+            ChargeSession.setProgressListener(null);
             ChargeSession.resetForTesting();
         }
     }
