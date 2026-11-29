@@ -160,7 +160,7 @@ Full architectural documentation and reverse-engineering guides are located in t
 - [Field Catalog](docs/field-catalog.md) — Exhaustive hardware signals, probes, and VHAL references
 - [Climate & Comfort Ruler](docs/COMFORT-TABLE.md) — Thermal effort scale and HVAC state machine
 - [Cameras & EVS HAL](docs/EVS-CAMERA.md) — Extended View System architecture and binder interface
-- [Dashcam Subsystem](docs/DASHCAM.md) — Continuous recording, telemetry subtitles, and streaming
+- [Dashcam Subsystem](docs/DASHCAM.md) — Recording modes (Off, Events, Continuous), telemetry subtitles, and streaming
 - [Status Bar Icons](docs/STATUS-ICONS.md) — System overlay mechanism and icon IDs
 - [ADB Setup Guide](docs/GUIA-ADB-IHU629G.md) — Sideloading, networking, and root environment
 - [ModeHelper Companion App](modehelper/README.md) — Privileged system companion app (`android.uid.system`) for mode persistence, silent OTA, dashcam, and ADB guard
@@ -195,7 +195,7 @@ All vehicle I/O is centralized in `CarActor`, which manages a dedicated `Handler
   - `car.is_charging` (2s): Derived from `charge_a > 0.5A` rather than the charge switch read-back.
   - `telemetry.outside_temp` (15s): Outside ambient temperature.
   - `telemetry.ambient_color` & `telemetry.ambient_brightness` (4s): Cabin strip state.
-  - `car.carplay_connected` (4s): Re-publishes OEM `com.njda.carplay.broadcast` state onto `EntityBus`.
+  - `car.phone_projection` (4s): CarPlay or Android Auto link (`CarplayState`): the OEM phone app's CarPlay or Android Auto broadcast, or an Apple USB device on the cable, re-published onto `EntityBus`.
 - **Screen-Scoped Keys**: Polled only while requested by an active UI:
   - `telemetry.speed` (1s): Active during `ComfortActivity` foreground lifecycle (`onResume` → `onPause`) to drive visualizer animations.
 - **Snapshot Cadence (`telemetry.tick`)**: Published every 15 seconds unconditionally (not diffed) carrying the full vehicle snapshot. This un-diffed tick prevents heartbeat starvation for MQTT and ensures periodic sampling for internal listeners (`ChargeSession` and `OdoStats`).

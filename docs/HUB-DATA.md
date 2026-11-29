@@ -72,11 +72,13 @@ time since the last tick, but only up to 90 s
 (`ChargeSession.MAX_SAMPLE_GAP_MS`): a longer gap (the head unit slept) adds
 no energy.
 
-### CAN (`CanHub`), only with "Exact energy" on
+### CAN (`CanHub`), always on
 
-Needs: the switch on (Config > OBD2), modehelper installed, the roadcastd
-reader running. Updated every 2 s, quantized. `NOT_AVAILABLE` when the
-switch is off or the reader has not sent a heartbeat for 3 s.
+There is no switch: the reader always runs while Drive Assist and
+modehelper are installed (Config > System shows its status under **Car
+data (CAN)**). Needs: modehelper installed, the roadcastd reader running.
+Updated every 2 s, quantized. `NOT_AVAILABLE` when the reader has not sent
+a heartbeat for 3 s.
 
 | Key | What |
 |---|---|
@@ -142,15 +144,15 @@ fix; a network fix never replaces one.
 |---|---|---|
 | `imu.vert_g`, `imu.long_g`, `imu.lat_g` | largest acceleration of the last second, up/down, forward/back and left/right, in g, 0.1 g steps. From the head unit's accelerometer, turned into car axes by `ImuFilter`. 0 when the stream stops | every 1 s, on change |
 
-It needs the CAN speed (`CanEnergyReader`), so it is off without "Exact
-energy": the car's own speed can be 30 s old, and the bump detection for the
+It needs the CAN speed (`CanEnergyReader`), so it is off while the CAN
+reader is not live: the car's own speed can be 30 s old, and the bump detection for the
 diary would take a door slam at a stop light for a bump.
 
 ### Sessions (built on the hub thread from `telemetry.tick`)
 
 | Key | What | Update |
 |---|---|---|
-| `trip.live` | the open trip (`LiveTrip`): start, driving time, distance, spent / regen / net kWh, SoC start → now, energy source. `LiveTrip.NONE` when no trip is open | on each tick while a trip is open, only when a shown value changes (0.1 km, 0.01 kWh, whole minutes) |
+| `trip.live` | the open trip (`LiveTrip`): start, driving time, distance, spent / regen / net kWh, SoC start → now, energy source. `LiveTrip.NONE` when no trip is open. During the 75 s Park grace it keeps its last value (the trip row is already saved in `car.db`); it becomes `LiveTrip.NONE` when the grace ends or a trip edit ends the trip | on each tick while a trip is open, only when a shown value changes (0.1 km, 0.01 kWh, whole minutes); not during the Park grace |
 | `parking.temp_trail` | outside temperature during the stay in Park (`TempTrail`): 10-min buckets, empty while the head unit sleeps, plus the true lowest and highest reading of the stay (`min()` / `max()`) | on each tick while parked, when the trail changes |
 
 `trip.live` uses the same `DrivingConsumption` rules as the stats pages, so
@@ -214,7 +216,7 @@ except the SoC-based driving energy, which is marked "estimated".
 | `files/obd2-reading.log` | every dongle reading | while the dongle is connected (5 MB, then restarts) |
 | `files/obd2-events.log` | why the dongle gave nothing: connect failures, link lost, rounds with no answer (with the dongle's raw answer) | on each change; a repeat at most once a minute (1 MB, then restarts) |
 | `files/abrp-attempt.log` | every ABRP send and its payload | while ABRP is on (5 MB, then restarts) |
-| `files/can-events.log` | "Exact energy" (CAN): the app's link to the CAN reader, modehelper's reports (started and why, failed), and each trip with no split and why (for example "app restarted 18 min into the trip") | on each change, with "Exact energy" on; the same line at most once per 10 min (1 MB, then restarts) |
-| `files/car-events.log` | when the car was locked and unlocked (`LockEventLog`), from `car.door_lock`; ModeHelper's cluster lines (`HelperEvents`): the car's own day/night message, and the head unit's mode sent to the cluster after a car start | one line per change of the whole car; two cluster lines per start, at 15 s and 90 s (1 MB, then restarts) |
+| `files/can-events.log` | Car data (CAN): the app's link to the CAN reader, modehelper's reports (started and why, failed), and each trip with no split and why (for example "app restarted 18 min into the trip") | on each change; the same line at most once per 10 min (1 MB, then restarts) |
+| `files/car-events.log` | when the car was locked and unlocked (`LockEventLog`), from `car.door_lock`; ModeHelper's cluster lines (`HelperEvents`): the car's own day/night message, and the head unit's mode sent to the cluster after a car start | lock lines: one line per change of the whole car. Cluster lines: two at every start, at 15 s and 90 s, even when nothing changed, and one each time the car sends its day/night message (1 MB, then restarts) |
 
 `files/` is `Android/data/com.geely.drivemem/files/` on the car's storage.

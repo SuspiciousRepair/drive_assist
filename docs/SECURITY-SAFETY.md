@@ -144,6 +144,7 @@ Confirm the certificate fingerprint matches the authorized developer build key.
 ### 4. Put Your Vehicle on an Isolated IoT / Guest Wi-Fi Network
 * Configure your home Wi-Fi router to place the car on an isolated **Guest Network** or **IoT VLAN**.
 * Enable client isolation so the head unit cannot scan, communicate with, or access personal computers, NAS devices, or sensitive servers on your home network.
+* Drive Assist allows plain `http://` addresses (`usesCleartextTraffic="true"`), for example for a DriveSync server. Over plain HTTP the data and the API token are not encrypted: use `https://`.
 
 ### 5. Keep ADB Gated and Restricted
 * In Drive Assist's System settings, leave network ADB **closed** during everyday driving.

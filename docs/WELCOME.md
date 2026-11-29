@@ -15,11 +15,13 @@ no data from your car.
 | Speed, gear, odometer, range, drive mode, regen level | VHAL |
 | Doors, windows, climate settings, outside temperature | VHAL |
 | Low-tyre warning, one per wheel | VHAL. This car has no tyre pressure sensors, so there is a warning but no pressure value |
-| Battery voltage, current and power, climate power, charger power, brake pedal switch | The car's CAN bus, read-only |
+| Battery voltage, current and power, climate power, charger power, speed, brake pedal switch | The car's CAN bus, read-only |
+| For the dashcam: the ESC emergency-stop hazard, the AEB status and warning, the airbag crash output | The car's CAN bus, read-only. Only the ESC hazard can start a dashcam clip (with the brake pressed, at 15 km/h or more). The others are only written to the app's log |
 | Finer battery level, battery temperature, battery health | An OBD2 Bluetooth dongle, if you pair one |
 | Position, altitude, heading | The head unit's GPS |
 | Front and rear camera video | The car's camera service, for the dashcam |
 | The song that your phone plays through the car | The car's own music apps (Bluetooth, CarPlay, Android Auto), if you turn on **Phone music** |
+| Touches with three or more fingers on other apps' screens | The touchscreen, read as root by the gesture reader, only while **Multi-finger gestures** and **Also on other apps' screens** are both on (Config > Gestures). Drive Assist gets only the name of the gesture, not the touches |
 
 ### The CAN reader
 
@@ -51,6 +53,15 @@ System) removes it.
   front of each app; the car's own files are not changed. Remove (or a
   reboot with the integration off) gives the factory text back.
 - **Screen brightness**: Darkest mode dims the panel at night.
+- **The cluster's day or night look** (the screen behind the wheel): after
+  each car start, ModeHelper sends the head unit's day or night mode to the
+  cluster twice, 15 s and 90 s after the start.
+- **Edits from your DriveSync server**, only while **Sync with
+  DriveCompanion** is on and only if the server offers them (`inbox.v1`):
+  a charge's cost; parking costs (add, change, delete); Car Diary entries
+  (add, change, delete, add an occurrence, mark resolved); a toll booth's
+  price and on/off; a toll passage's cost; trip joins and splits (add,
+  delete); maintenance intervals.
 - **Wi-Fi and ADB** on the head unit (see below).
 - **Its own updates**: it downloads and installs new versions, only in Park.
 
@@ -71,7 +82,7 @@ Nothing leaves the car unless one of the rows below applies.
 
 | Destination | What is sent | When | How to stop it |
 | --- | --- | --- | --- |
-| Your own DriveSync v1 server (optional; build or self-host your own) | Vehicle state, trips, GPS routes, charges, tolls, parking, car diary entries, health readings, and optional incident video clips | Off by default. Only after you turn on **Sync with DriveCompanion** in Config > Integrations > DriveCompanion and enter your server URL. Drive Assist includes no server or cloud account | Turn **Sync with DriveCompanion** off, or clear the Server URL |
+| Your own DriveSync v1 server (optional; build or self-host your own) | Vehicle state, daily stats, trips, GPS routes, trip joins and splits, charges, Valet stays, tolls, parking, Car Diary entries, 12 V and battery health readings. Video: only the short clip saved with a Car Diary entry, and only when the server offers `blobs.v1` | Off by default. Only after you turn on **Sync with DriveCompanion** in Config > Integrations > DriveCompanion and enter your server URL. Then every 5 minutes, after a trip, a charge or a Car Diary change, at the shift to P, and when you tap **Sync now**, on any network the car has. Drive Assist includes no server or cloud account | Turn **Sync with DriveCompanion** off, or clear the Server URL |
 | Your own MQTT broker (Home Assistant) | Car data, position, app version | Only after you enter a broker. Every 10 seconds by default | Remove the broker, or turn the integration off |
 | A Better Routeplanner (`api.iternio.com`) | Battery level, power, speed, and position if you allow it | Only after you enter your ABRP token | Turn the integration off. Position has its own switch |
 | OpenStreetMap (`tile.openstreetmap.org`) | Requests for map pictures. A request names the map squares, so the map server can see which area your trips cover. It gets no car data | When a trip map is shown, while driving (at most once a minute) and at the end of a trip. Pictures are kept on the car and not asked for again | There is no switch for this yet |
@@ -86,7 +97,8 @@ Nothing leaves the car unless one of the rows below applies.
 The car can show a page to your phone (backups, clips, trip files). It is off
 by default and then runs only while its QR code is on the car's screen. It
 answers only in Park, only to addresses on the local network, and only to a
-phone that scanned the QR code.
+phone that scanned the QR code. In **Auto** mode it also runs while the car
+is on your home Wi-Fi, but not while **Sync with DriveCompanion** is on.
 
 ## Commands from Home Assistant
 
@@ -113,8 +125,8 @@ network. Drive Assist needs it to install itself, and ModeHelper controls it:
   (SSID)** (Config > System). That name is `car` until you change it, so set
   it to your own network.
 - The ADB switch in Config > System opens it for 15 minutes.
-- The CAN reader opens it for a few seconds when it has to start, then closes
-  it again.
+- The CAN reader and the gesture reader open it for a few seconds when they
+  have to start, then close it again.
 - **Keep ADB always on** is off by default. It exists for other apps that need
   ADB. While it is on, ADB never closes.
 
@@ -127,6 +139,10 @@ Pairing an OBD2 dongle can need a different Bluetooth PIN
 it. It mounts a changed copy of a system file over the original; nothing in
 `/system` changes, and a reboot removes it. An uninstall does not. Put it back
 with `bt-pin-fix/revert-pin-0000.sh` as soon as the dongle is paired. The [ABRP guide](ABRP-GUIDE.md) has the steps.
+
+ModeHelper's `BT_PAIR` command (sent over ADB only) does the same mount for
+one pairing, when it is given a PIN other than `0000`: only in Park, and it
+takes the mount off after the pairing, at most 60 s later.
 
 ## More
 

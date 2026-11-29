@@ -29,6 +29,8 @@ The home screen is made for quick use while you drive:
   for a button. See [Finger gestures](#finger-gestures).
 - Large buttons do cooling, heating, recirculation and a window clear.
 - A rear defroster button can join them: turn it on in Config → Elements.
+- While CarPlay or Android Auto is connected, a phone button shows on the left
+  bar. Touch it to go to the phone screen. It does not show in Valet Mode.
 - While the car charges, a charging card takes the place of the Parked card. It
   shows the time charging, the time left to 100%, the battery level, the energy
   added and the charging power. Tap the card, during or after the charge, to
@@ -39,6 +41,8 @@ The home screen is made for quick use while you drive:
   After the charge, the card stays until you add the price (zero too). Then it
   closes. **✕** closes it at once, and it also closes when the car leaves Park.
   You can still add the price in Charging stats.
+  A charge left plugged in ends 10 minutes after the battery reaches 100%. Its
+  end time is the time it reached 100%. Not car-tested.
 - Optional cards can show your garage gate, a panel sent by Home Assistant, or
   what your phone plays through the car.
 
@@ -62,7 +66,7 @@ shows on the home screen), Appearance (themes, Auto day/night, and **Driver
 side**: Left or Right, detected from the car on first start and changeable
 anytime — moving sidebars, card columns, two-pane layouts, floating controls
 and art to the driver's side for right-hand-drive cars while keeping card
-contents left-to-right), and System.
+contents left-to-right), Gestures, and System.
 
 Vehicle settings are applied through the small **ModeHelper** companion that
 installs with Drive Assist. The dashboard and the privileged helper stay
@@ -79,12 +83,17 @@ separate, for safety and reliability.
   what the charges put in, and the outside temperature (the battery's own
   too, with an OBD2 dongle);
 - **Energy by use**: where a trip's energy went — drive, climate, and other —
-  and how much regeneration brought back (measured by CAN);
+  and how much regeneration brought back (measured by CAN). On a downhill
+  trip that ended with more battery, it shows **To battery**, and the
+  efficiency is below zero;
 - efficiency by speed range, in Wh/km;
 - climbing, descending and the day's height balance;
 - a timeline of drives and charges, with parked time between them;
 - a **year of days**: every day coloured by how far you drove, with a week,
   month and year view.
+
+A trip shows in the stats as soon as you shift to P. If you drive off again
+within 75 s, it is still the same trip. Not car-tested.
 
 Tap a finished trip (in Park) to see its **route** on an OpenStreetMap map,
 coloured by speed. The map needs the internet the first time a place is shown;
@@ -234,11 +243,15 @@ battery data. See the [ABRP guide](ABRP.md).
 ### DriveSync (build your own server)
 
 Completely optional and off by default. Drive Assist can sync your trips, routes,
-charges, car diary, maintenance costs, and incident clips to a server **you build
-or self-host** implementing the open [DriveSync v1 standard](DRIVESYNC-PROTOCOL.md)
+charges, car diary, maintenance costs, Valet stays, and trimmed Car Diary clips to
+a server **you build or self-host** implementing the open [DriveSync v1 standard](DRIVESYNC-PROTOCOL.md)
 (configured in **Config → Integrations → DriveCompanion**). Drive Assist does not
 run a hosted server or include a backend in this repository; nothing leaves the car
-unless you enable it and enter your own server URL.
+unless you enable it and enter your own server URL. Your server can also send
+edits back: costs, diary entries, trip joins and splits, and service intervals.
+It syncs every 5 minutes and after trips and charges, on any network. Use an
+`https://` address. While it is on, Phone access **Auto** does not start the
+phone page on home Wi-Fi. Not car-tested.
 
 ### Music
 
@@ -282,7 +295,7 @@ With the switch off, the car sends nothing there.
 ### Dashcam
 
 The optional dashcam uses the car's own 360 cameras and saves telemetry
-subtitles (time, position, speed, and event tags) beside every clip, including
+subtitles (time, speed, gear, brake, speed limit, and event tags) beside every clip, including
 trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
 **(i)** for a quick summary):
 
@@ -290,14 +303,19 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
 - **Events**: keeps the last **6 s or 10 s** in RAM with no flash wear, and
   writes a clip (before and after) only when an event triggers — hard impact
   (tagged with Front, Rear, Left, Right, or Underbody direction), emergency
-  braking, parked motion, or a manual recording.
-- **Continuous**: records 5-minute rolling clips while driving.
+  braking, parked motion, or a manual recording. An impact counts above
+  10 km/h. Emergency braking needs 15 km/h and the brake pedal. Parked motion
+  needs Park monitoring. With Park monitoring off, Events pauses 30 s after
+  you shift to P.
+- **Continuous**: records 5-minute rolling clips all the time. An event only
+  adds a tag to the subtitles.
 
 Tap the **camera button** on the home screen's left rail (or in the floating
 panel) to start a **manual long recording** at any time — including after a
 bump before stepping out of the car. It pulls in the RAM buffer, stays
 recording in Park (up to 30 minutes), and holds every segment in **Held** so
-the rolling quota cannot overwrite it; tap again to stop. A small camera status
+the rolling quota cannot overwrite it; tap again to stop. It also stops when
+the car goes off. The button does not show in Valet Mode. A small camera status
 icon in the top status area of the left sidebar shows when the dashcam is armed
 or actively recording (red); tap it to jump straight to **Config → Dashcam**.
 **Park monitoring** records motion while parked, **only while the car is awake**
@@ -329,7 +347,7 @@ and two fingers work as always. Start a gesture away from the screen edges.
 Set them in **Config → Gestures**:
 
 - **Multi-finger gestures** turns them all on or off. They are on at first.
-- **Also on other apps' screens** makes them work over the map, the music
+- **Also on other apps' screens** makes them work over the map, the music,
   CarPlay and Android Auto too. That app also gets your fingers: a swipe on the map also
   moves the map. This needs a small reader that ModeHelper starts as root
   (see [ADB and root safety](ADB-ROOT-SAFETY.md)). After you turn it on, it
@@ -339,11 +357,15 @@ Set them in **Config → Gestures**:
   ruler** (up is one mark warmer, down is one mark cooler; right and left do
   nothing).
 - **4-finger sideways swipe** turns the swap with CarPlay or Android Auto
-  (whichever is connected) on or off.
+  (whichever is connected) on or off. On Drive Assist, the swipe opens the
+  phone screen when a phone is connected. On another app's screen, it brings
+  Drive Assist back.
 - **4-finger tap** and **5-finger tap** each run one action: the rear
   defroster, recirculation, the window purge, climate off, Turbo, Regen,
   AVAS mute, a dashcam clip, open CarPlay or Android Auto, or open Drive Assist. A tap is
-  quick, with all fingers at once, without moving.
+  quick, with all fingers at once, without moving. Turbo shows only when
+  Turbo is on in Config. Dashcam clip shows only on a car with cameras.
+  Climate off only turns the climate off.
 
 ## More you can do
 

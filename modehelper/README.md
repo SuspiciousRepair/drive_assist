@@ -129,6 +129,13 @@ Drive Assist (`drivemem`) and ModeHelper (`modehelper`) are deliberately separat
   - Import (`IMPORT_LOCK_SOUND`): from `url` (http or https, also after a redirect), else `LockChime.wav` at the root of a USB stick under `/storage`. Must be a RIFF/WAVE file of 1 MB or less; the download is capped while reading, and the old custom sound stays until a new one passes. One import at a time, and the whole import must end inside 20 s. Send it ordered: the result data is `ok`, `not_found`, `too_big`, `not_wav`, `empty`, `download`, `busy` or `error`.
   - The car's hidden USB import (folder `闭锁音效` on a stick) does not work for this: it points the setting at the USB path, which CarService cannot see.
 
+### 9. Cluster Day/Night
+- **Components**: [`ClusterDayNight.java`](src/com/geely/modehelper/ClusterDayNight.java), [`ModeHelperService.java`](src/com/geely/modehelper/ModeHelperService.java)
+- **Mechanism**:
+  - When the theme changes, the car sends `com.meizu.theme.change` and tells the cluster (the screen behind the wheel) the new mode. When the switch time passes while the car sleeps, the head unit wakes in the new mode but the cluster can keep the old one.
+  - So after each car start (and when the helper starts), `ModeHelperService` writes the head unit's day/night (`Configuration.uiMode`) to `SYNC_DAY_NIGHT_MODE_TO_IPK` (`0x2140a244`, `1` = day, `2` = night) twice: 15 s and 90 s after the start. The car can take up to a minute to switch the head unit after a wake, so the second write comes after that. Nothing is written while the car is off.
+  - The cluster cannot be read back (the property reads `0`), so each write is only logged. Each write, and each `com.meizu.theme.change` from the car, is a `cluster: …` line in Drive Assist's `car-events.log` (Drive Assist's `HelperEvents` keeps only lines that carry a PendingIntent made by ModeHelper).
+
 ---
 
 ## Inter-Process Communication (IPC) Reference

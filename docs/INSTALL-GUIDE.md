@@ -141,11 +141,13 @@ bt-pin-fix/revert-pin-0000.sh   # right after pairing succeeds
 > `0000` right after pairing succeeds, and the dongle stays paired. Don't leave
 > the PIN on `1234` any longer than that.
 >
-> The scripts replace the complete configuration file captured from the tested
-> firmware, not an isolated setting. Do not apply or revert them after an IHU
-> firmware update unless you have first checked that the on-car file matches the
-> expected version; otherwise either operation can overwrite OEM Bluetooth
-> configuration changes.
+> The scripts do not replace the file with a captured copy, and they write
+> nothing under `/system`. `apply-pin-1234.sh` copies the car's own
+> `btDefSetting.json` to `/data/local/bt-pin`, changes only the
+> `pairingCode` line in the copy, and mounts the copy over the original. It
+> stops and changes nothing if the car's file does not have exactly one
+> `"pairingCode": "0000"` line. `revert-pin-0000.sh` only takes the mount off
+> and deletes the copy; a reboot also takes the mount off.
 
 ---
 
@@ -631,7 +633,7 @@ Open a page on your phone to:
 | Mode | The page runs |
 | --- | --- |
 | **Off** (default) | Only while the QR code is on the car screen |
-| **Auto** | Also while the car is on your home Wi-Fi (the one set under *Wi-Fi & ADB*) |
+| **Auto** | Also while the car is on your home Wi-Fi (the one set under *Wi-Fi & ADB*), but not while **Sync with DriveCompanion** is on |
 | **On** | Whenever the car is on a network |
 
 In every mode it works only in **P**, and only for a phone that scanned the
