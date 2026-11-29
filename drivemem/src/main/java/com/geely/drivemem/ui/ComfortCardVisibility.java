@@ -220,4 +220,11 @@ public final class ComfortCardVisibility {
     public static boolean showDockPhone(boolean valetActive, boolean phoneConnected) {
         return !valetActive && phoneConnected;
     }
+
+    /** The floating panel over other apps: its Turbo / Regen / AVAS buttons
+     * and its dashcam button follow the home screen, so Valet Mode hides them
+     * there too. Its climate controls stay, as the Climate card does. */
+    public static boolean showOverlayQuickButtons(boolean valetActive) {
+        return !valetActive;
+    }
 }

@@ -13,6 +13,7 @@ import com.geely.drivemem.controls.TurboMode;
 import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.sensors.DashEvents;
 import com.geely.drivemem.state.CarplayState;
+import com.geely.drivemem.state.ValetSession;
 import com.geely.drivemem.ui.ComfortActivity;
 import com.geely.drivemem.util.AppForeground;
 import com.geely.drivemem.util.CarCaps;
@@ -31,6 +32,8 @@ import java.util.List;
  *   the ruler has no second axis).
  * - 4 fingers sideways: Drive Assist and CarPlay (or Android Auto) swap places.
  * - 4 / 5 fingers tapped: the action picked in Config (none by default).
+ *
+ * Valet Mode turns them all off ({@link #active}).
  *
  * Every action may be called from any thread; car I/O goes to CarActor's
  * thread.
@@ -73,10 +76,21 @@ public final class GestureActions {
         return true;
     }
 
+    /** Gestures run only while Config's switch is on and Valet Mode is off.
+     * A valet gets no gestures at all: they reach Turbo, Regen, AVAS, the
+     * dashcam and the phone, which Valet Mode hides. */
+    public static boolean active(Context ctx) {
+        return activeFor(Prefs.getGesturesOn(ctx), ValetSession.isActive(ctx));
+    }
+
+    static boolean activeFor(boolean gesturesOn, boolean valet) {
+        return gesturesOn && !valet;
+    }
+
     /** Runs a finished gesture ({@link FingerGestures} result) as the owner set it. */
     public static void run(Context ctx, int gesture) {
         final Context app = ctx.getApplicationContext();
-        if (!Prefs.getGesturesOn(app)) return;
+        if (!active(app)) return;
         boolean ruler = Prefs.GESTURES_CLIMATE_RULER.equals(Prefs.getGesturesClimate(app));
         Log.i(TAG, "gesture: " + FingerGestures.name(gesture));
         switch (gesture) {

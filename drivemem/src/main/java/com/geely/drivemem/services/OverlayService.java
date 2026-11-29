@@ -329,13 +329,18 @@ public final class OverlayService extends Service {
         // AVAS (modehelper flips it, AvasState reports it back).
         LinearLayout turboSection = new LinearLayout(this);
         turboSection.setOrientation(LinearLayout.HORIZONTAL);
-        String slots = com.geely.drivemem.ui.ComfortCardVisibility.turboCardSlots(
+        // Valet Mode: no quick buttons, as on the home screen. The panel is
+        // rebuilt each time our screens go to the background, and Valet Mode
+        // starts and ends on them, so this build-time check is enough.
+        boolean quick = com.geely.drivemem.ui.ComfortCardVisibility.showOverlayQuickButtons(
+            com.geely.drivemem.state.ValetSession.isActive(this));
+        String slots = !quick ? "" : com.geely.drivemem.ui.ComfortCardVisibility.turboCardSlots(
             Prefs.getTurboCardShows(this, Prefs.CARD_TURBO),
             Prefs.getTurboCardShows(this, Prefs.CARD_REGEN),
             Prefs.getTurboCardShows(this, Prefs.CARD_AVAS));
         turboBar = null; quickButtons.bindRegen(null); quickButtons.bindAvas(null);
         dashRecIcon = null; dashRecLabel = null;
-        boolean showDashRec = !com.geely.drivemem.util.CarCaps.blocksDashcam(com.geely.drivemem.util.CarCaps.read(this))
+        boolean showDashRec = quick && !com.geely.drivemem.util.CarCaps.blocksDashcam(com.geely.drivemem.util.CarCaps.read(this))
             && Prefs.getDashcamManualBtn(this);
         int count = 0;
         for (int i = 0; i < slots.length(); i++) {
