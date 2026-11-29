@@ -1156,4 +1156,37 @@
     <string name="companion_status_syncing">Estado: Sincronizando ahora…</string>
     <string name="companion_status_ok">Última sincronización: %1$s — OK (%2$d cambios)</string>
     <string name="companion_status_fail">Último intento: %1$s — Error: %2$s</string>
+    <!-- Config > Gestos (TelemetryGesturesSection) -->
+    <string name="cfg_nav_gestures">Gestos</string>
+    <string name="cfg_gestures_header">Gestos</string>
+    <string name="cfg_gestures_card">Gestos con los dedos</string>
+    <string name="cfg_gestures_on">Gestos con varios dedos</string>
+    <string name="cfg_gestures_on_hint">Tres o más dedos en las pantallas de Drive Assist. Uno y dos dedos funcionan como siempre.</string>
+    <string name="cfg_gestures_any_screen">También en pantallas de otras apps</string>
+    <string name="cfg_gestures_any_screen_hint">Funciona sobre el mapa, la música y %1$s. Esa app también recibe tus dedos.</string>
+    <string name="cfg_gestures_swipe3_card">Deslizar 3 dedos</string>
+    <string name="cfg_gestures_climate">Deslizar ajusta</string>
+    <string name="cfg_gestures_climate_car">Clima del auto</string>
+    <string name="cfg_gestures_climate_ruler">Regla de confort</string>
+    <string name="cfg_gestures_climate_hint">Clima del auto: arriba/abajo 1 °C, derecha/izquierda ventilador. Regla: arriba más calor, abajo más frío.</string>
+    <string name="cfg_gestures_more_card">4 y 5 dedos</string>
+    <string name="cfg_gestures_carplay">Deslizar 4 dedos al costado: %1$s</string>
+    <string name="cfg_gestures_carplay_hint">Cambia entre Drive Assist y %1$s.</string>
+    <string name="cfg_gestures_tap4">Toque con 4 dedos</string>
+    <string name="cfg_gestures_tap5">Toque con 5 dedos</string>
+    <string name="cfg_gestures_tap_hint">Un toque rápido con todos los dedos juntos, sin moverlos.</string>
+    <string name="gesture_act_none">Nada</string>
+    <string name="gesture_act_rear_defrost">Desempañador trasero</string>
+    <string name="gesture_act_recirc">Recirculación</string>
+    <string name="gesture_act_purge">Abrir los vidrios un poco</string>
+    <string name="gesture_act_climate_off">Apagar el clima</string>
+    <string name="gesture_act_turbo">Turbo</string>
+    <string name="gesture_act_regen">Regeneración</string>
+    <string name="gesture_act_avas">Silenciar AVAS</string>
+    <string name="gesture_act_dashcam">Clip de la dashcam</string>
+    <string name="gesture_act_carplay">Abrir %1$s</string>
+    <string name="phone_carplay">CarPlay</string>
+    <string name="phone_android_auto">Android Auto</string>
+    <string name="phone_either">CarPlay o Android Auto</string>
+    <string name="gesture_act_home">Abrir Drive Assist</string>
 </resources>
