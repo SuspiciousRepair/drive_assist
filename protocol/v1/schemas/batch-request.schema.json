@@ -1,0 +1,518 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://driveassist.local/protocol/v1/batch-request.schema.json",
+  "title": "DriveSync v1 Batch Commit Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "encoding",
+    "batch_id",
+    "mode",
+    "dataset_epoch",
+    "base_seq",
+    "next_seq",
+    "has_more",
+    "sent_at_ms",
+    "ack_inbox_ids",
+    "vehicle_state",
+    "changes"
+  ],
+  "properties": {
+    "protocol_version": { "type": "integer", "const": 1 },
+    "encoding": { "type": "string", "const": "plain" },
+    "batch_id": { "type": "string", "minLength": 1 },
+    "mode": { "type": "string", "enum": ["append", "replace_epoch"] },
+    "dataset_epoch": { "type": "string", "minLength": 1 },
+    "base_seq": { "type": "integer", "minimum": 0 },
+    "next_seq": { "type": "integer", "minimum": 0 },
+    "has_more": { "type": "boolean" },
+    "sent_at_ms": { "type": "integer", "minimum": 0 },
+    "ack_inbox_ids": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "vehicle_state": { "$ref": "#/$defs/vehicle_state" },
+    "changes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/change_item" }
+    }
+  },
+  "$defs": {
+    "vehicle_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vin_suffix",
+        "model",
+        "app_version",
+        "app_version_code",
+        "db_version",
+        "timezone",
+        "currency",
+        "captured_ms",
+        "live",
+        "schedule_config"
+      ],
+      "properties": {
+        "vin_suffix": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "app_version": { "type": "string", "minLength": 1 },
+        "app_version_code": { "type": "integer", "minimum": 0 },
+        "db_version": { "type": "integer", "minimum": 1 },
+        "timezone": { "type": "string", "minLength": 1 },
+        "currency": { "type": "string", "minLength": 1 },
+        "captured_ms": { "type": "integer", "minimum": 0 },
+        "live": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parked", "is_charging"],
+          "properties": {
+            "parked": { "type": "boolean" },
+            "is_charging": { "type": "boolean" },
+            "soc_pct": { "type": ["integer", "null"] },
+            "soc_raw_pct": { "type": ["number", "null"] },
+            "odo_km": { "type": ["number", "null"] },
+            "range_km": { "type": ["number", "null"] },
+            "outside_temp_c": { "type": ["number", "null"] },
+            "lat": { "type": ["number", "null"] },
+            "lon": { "type": ["number", "null"] },
+            "hv_soh_pct": { "type": ["number", "null"] },
+            "aux_12v_v": { "type": ["number", "null"] },
+            "aux_12v_phase": { "type": ["string", "null"] },
+            "aux_12v_health": { "type": ["string", "null"] },
+            "active_trip": { "type": ["object", "null"] },
+            "active_charge": { "type": ["object", "null"] },
+            "active_valet": { "type": ["object", "null"] }
+          }
+        },
+        "schedule_config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "updated_ms",
+            "balance_days",
+            "tire_pressure_days",
+            "cold_snap_enabled",
+            "tire_rotation_km",
+            "service_km",
+            "service_months",
+            "cabin_filter_km",
+            "cabin_filter_months",
+            "brake_fluid_km",
+            "brake_fluid_months",
+            "coolant_km",
+            "coolant_months",
+            "gear_oil_km",
+            "gear_oil_months",
+            "wipers_months",
+            "battery_12v_months"
+          ],
+          "properties": {
+            "updated_ms": { "type": "integer", "minimum": 0 },
+            "balance_days": { "type": "integer", "minimum": 0 },
+            "tire_pressure_days": { "type": "integer", "minimum": 0 },
+            "cold_snap_enabled": { "type": "boolean" },
+            "tire_rotation_km": { "type": "integer", "minimum": 0 },
+            "service_km": { "type": "integer", "minimum": 0 },
+            "service_months": { "type": "integer", "minimum": 0 },
+            "cabin_filter_km": { "type": "integer", "minimum": 0 },
+            "cabin_filter_months": { "type": "integer", "minimum": 0 },
+            "brake_fluid_km": { "type": "integer", "minimum": 0 },
+            "brake_fluid_months": { "type": "integer", "minimum": 0 },
+            "coolant_km": { "type": "integer", "minimum": 0 },
+            "coolant_months": { "type": "integer", "minimum": 0 },
+            "gear_oil_km": { "type": "integer", "minimum": 0 },
+            "gear_oil_months": { "type": "integer", "minimum": 0 },
+            "wipers_months": { "type": "integer", "minimum": 0 },
+            "battery_12v_months": { "type": "integer", "minimum": 0 },
+            "pickup_ms": { "type": ["integer", "null"], "minimum": 0 },
+            "pickup_km": { "type": ["number", "null"], "minimum": 0 },
+            "extras": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": ["km", "months", "days"],
+                "properties": {
+                  "km": { "type": "integer", "minimum": 0 },
+                  "months": { "type": "integer", "minimum": 0 },
+                  "days": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "change_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "collection", "uid", "op", "updated_ms"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "collection": {
+          "type": "string",
+          "enum": [
+            "daily_stat",
+            "trip",
+            "trip_route",
+            "trip_edit",
+            "charge_session",
+            "valet_session",
+            "toll_booth",
+            "toll_passage",
+            "parking_cost",
+            "diary_entry",
+            "health_reading"
+          ]
+        },
+        "uid": { "type": "string", "minLength": 1 },
+        "op": { "type": "string", "enum": ["upsert", "delete"] },
+        "updated_ms": { "type": "integer", "minimum": 0 },
+        "data": { "type": "object" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "const": "upsert" } } },
+          "then": { "required": ["data"] }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "daily_stat" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/daily_stat" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "trip" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/trip" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "trip_route" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/trip_route" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "trip_edit" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/trip_edit" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "charge_session" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/charge_session" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "valet_session" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/valet_session" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "toll_booth" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/toll_booth" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "toll_passage" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/toll_passage" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "parking_cost" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/parking_cost" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "diary_entry" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/diary_entry" } } }
+        },
+        {
+          "if": { "properties": { "op": { "const": "upsert" }, "collection": { "const": "health_reading" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/health_reading" } } }
+        }
+      ]
+    },
+    "daily_stat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "frozen", "first_odo_km", "last_odo_km", "distance_km", "trip_count", "charge_count"],
+      "properties": {
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "frozen": { "type": "boolean" },
+        "first_odo_km": { "type": "number" },
+        "last_odo_km": { "type": "number" },
+        "distance_km": { "type": "number" },
+        "first_battery_pct": { "type": ["integer", "null"] },
+        "last_battery_pct": { "type": ["integer", "null"] },
+        "min_battery_pct": { "type": ["integer", "null"] },
+        "max_battery_pct": { "type": ["integer", "null"] },
+        "avg_speed_kmh": { "type": ["number", "null"] },
+        "max_speed_kmh": { "type": ["number", "null"] },
+        "driving_minutes": { "type": ["number", "null"] },
+        "moving_minutes": { "type": ["number", "null"] },
+        "min_temp_c": { "type": ["number", "null"] },
+        "avg_temp_c": { "type": ["number", "null"] },
+        "max_temp_c": { "type": ["number", "null"] },
+        "ascent_m": { "type": "number" },
+        "descent_m": { "type": "number" },
+        "trip_count": { "type": "integer", "minimum": 0 },
+        "charge_count": { "type": "integer", "minimum": 0 },
+        "charge_kwh": { "type": "number" },
+        "charge_cost": { "type": "number" },
+        "discharge_kwh": { "type": "number" },
+        "regen_kwh": { "type": "number" },
+        "net_kwh": { "type": "number" },
+        "energy_source": { "type": ["string", "null"] },
+        "used_pct": { "type": ["number", "null"] },
+        "hourly_speed_km": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "array",
+            "items": { "type": "number" }
+          }
+        },
+        "speed_buckets": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["label", "distance_km", "kwh_per_100km"],
+            "properties": {
+              "label": { "type": "string" },
+              "distance_km": { "type": "number" },
+              "kwh_per_100km": { "type": "number" }
+            }
+          }
+        },
+        "heat": { "type": ["object", "null"] }
+      }
+    },
+    "trip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_ms", "end_ms", "duration_s", "distance_km"],
+      "properties": {
+        "start_ms": { "type": "integer", "minimum": 0 },
+        "end_ms": { "type": "integer", "minimum": 0 },
+        "duration_s": { "type": "integer", "minimum": 0 },
+        "moving_s": { "type": ["integer", "null"], "minimum": 0 },
+        "in_valet": { "type": "boolean" },
+        "distance_km": { "type": "number", "minimum": 0 },
+        "odo_start_km": { "type": ["number", "null"] },
+        "odo_end_km": { "type": ["number", "null"] },
+        "soc_start_pct": { "type": ["integer", "null"] },
+        "soc_end_pct": { "type": ["integer", "null"] },
+        "soc_raw_start_pct": { "type": ["number", "null"] },
+        "soc_raw_end_pct": { "type": ["number", "null"] },
+        "max_speed_kmh": { "type": ["number", "null"] },
+        "avg_temp_c": { "type": ["number", "null"] },
+        "ascent_m": { "type": ["number", "null"] },
+        "descent_m": { "type": ["number", "null"] },
+        "spent_kwh": { "type": ["number", "null"] },
+        "regen_kwh": { "type": ["number", "null"] },
+        "net_kwh": { "type": ["number", "null"] },
+        "estimated_net_kwh": { "type": ["number", "null"] },
+        "energy_source": { "type": ["string", "null"] },
+        "energy_segments": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["start_ms", "end_ms", "source", "net_kwh"],
+            "properties": {
+              "start_ms": { "type": "integer" },
+              "end_ms": { "type": "integer" },
+              "source": { "type": "string" },
+              "net_kwh": { "type": "number" }
+            }
+          }
+        },
+        "energy_split": { "type": ["object", "null"] },
+        "scores": { "type": ["object", "null"] }
+      }
+    },
+    "trip_route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trip_uid", "t0_ms", "columns", "points", "park_stops"],
+      "properties": {
+        "trip_uid": { "type": "string", "minLength": 1 },
+        "t0_ms": { "type": "integer", "minimum": 0 },
+        "columns": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "type": ["number", "integer", "null"] }
+          }
+        },
+        "park_stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["start_ms", "end_ms"],
+            "properties": {
+              "start_ms": { "type": "integer", "minimum": 0 },
+              "end_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "trip_edit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "start_ms", "end_ms", "created_ms"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["join", "cut"] },
+        "trip_uid": { "type": ["string", "null"] },
+        "start_ms": { "type": "integer", "minimum": 0 },
+        "end_ms": { "type": "integer", "minimum": 0 },
+        "created_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "charge_session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_ms", "end_ms", "soc_start_pct", "soc_end_pct", "kwh"],
+      "properties": {
+        "start_ms": { "type": "integer", "minimum": 0 },
+        "end_ms": { "type": "integer", "minimum": 0 },
+        "soc_start_pct": { "type": "integer" },
+        "soc_end_pct": { "type": "integer" },
+        "kwh": { "type": "number" },
+        "kwh_battery": { "type": ["number", "null"] },
+        "avg_power_kw": { "type": ["number", "null"] },
+        "max_charge_v": { "type": ["number", "null"] },
+        "is_dcfc": { "type": ["boolean", "null"] },
+        "samples": { "type": ["integer", "null"] },
+        "odo_start_km": { "type": ["number", "null"] },
+        "cost": { "type": ["number", "null"] },
+        "dismissed": { "type": "boolean" },
+        "lat": { "type": ["number", "null"] },
+        "lon": { "type": ["number", "null"] },
+        "curve": {
+          "type": ["object", "null"],
+          "properties": {
+            "t0_ms": { "type": "integer", "minimum": 0 },
+            "columns": { "type": "array", "items": { "type": "string" } },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": { "type": ["number", "integer", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "valet_session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_ms", "end_ms"],
+      "properties": {
+        "start_ms": { "type": "integer", "minimum": 0 },
+        "end_ms": { "type": "integer", "minimum": 0 },
+        "start_odo_km": { "type": ["number", "null"] },
+        "end_odo_km": { "type": ["number", "null"] },
+        "start_soc_pct": { "type": ["integer", "null"] },
+        "end_soc_pct": { "type": ["integer", "null"] },
+        "max_speed_kmh": { "type": ["number", "null"] },
+        "max_power_kw": { "type": ["number", "null"] },
+        "scores": { "type": ["object", "null"] }
+      }
+    },
+    "toll_booth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "name", "kind", "lat", "lon", "enabled", "updated_ms"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "external_id": { "type": ["string", "null"] },
+        "name": { "type": "string", "minLength": 1 },
+        "operator": { "type": ["string", "null"] },
+        "kind": { "type": "string", "minLength": 1 },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "radius_m": { "type": ["number", "null"] },
+        "bearing_deg": { "type": ["number", "null"] },
+        "bearing_tol_deg": { "type": ["number", "null"] },
+        "charge_raw": { "type": ["string", "null"] },
+        "catalog_price": { "type": ["number", "null"] },
+        "user_price": { "type": ["number", "null"] },
+        "check_date": { "type": ["string", "null"] },
+        "enabled": { "type": "boolean" },
+        "updated_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "toll_passage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ts_ms", "lat", "lon", "booth_name", "booth_kind", "dismissed", "source"],
+      "properties": {
+        "trip_uid": { "type": ["string", "null"] },
+        "booth_uid": { "type": ["string", "null"] },
+        "ts_ms": { "type": "integer", "minimum": 0 },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "speed_kmh": { "type": ["number", "null"] },
+        "booth_name": { "type": "string", "minLength": 1 },
+        "booth_kind": { "type": "string", "minLength": 1 },
+        "cost": { "type": ["number", "null"] },
+        "dismissed": { "type": "boolean" },
+        "source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "parking_cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_ms", "cost", "kind", "updated_ms"],
+      "properties": {
+        "start_ms": { "type": "integer", "minimum": 0 },
+        "end_ms": { "type": ["integer", "null"] },
+        "valet_uid": { "type": ["string", "null"] },
+        "cost": { "type": "number" },
+        "place_name": { "type": ["string", "null"] },
+        "kind": { "type": "string", "enum": ["lot", "street"] },
+        "note": { "type": ["string", "null"] },
+        "lat": { "type": ["number", "null"] },
+        "lon": { "type": ["number", "null"] },
+        "updated_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "diary_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ts_ms", "kind", "category", "status"],
+      "properties": {
+        "ts_ms": { "type": "integer", "minimum": 0 },
+        "kind": { "type": "string", "enum": ["CARE", "NOISE", "INCIDENT", "AUTO"] },
+        "category": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "enum": ["DONE", "OPEN", "RESOLVED"] },
+        "odo_km": { "type": ["number", "null"] },
+        "outside_temp_c": { "type": ["number", "null"] },
+        "lat": { "type": ["number", "null"] },
+        "lon": { "type": ["number", "null"] },
+        "cost": { "type": ["number", "null"] },
+        "title": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] },
+        "tags": { "type": ["string", "null"] },
+        "parent_uid": { "type": ["string", "null"] },
+        "clip_name": { "type": ["string", "null"] },
+        "clip_blob_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "clip_bytes": { "type": ["integer", "null"], "minimum": 0 },
+        "meta": { "type": ["object", "null"] }
+      }
+    },
+    "health_reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "ts_ms", "source"],
+      "properties": {
+        "metric": { "type": "string", "enum": ["aux_12v", "hv_soh"] },
+        "ts_ms": { "type": "integer", "minimum": 0 },
+        "odo_km": { "type": ["number", "null"] },
+        "voltage_v": { "type": ["number", "null"] },
+        "phase": { "type": ["string", "null"] },
+        "dcdc_active": { "type": ["boolean", "null"] },
+        "dcdc_amps": { "type": ["number", "null"] },
+        "outside_temp_c": { "type": ["number", "null"] },
+        "parked_hours": { "type": ["number", "null"] },
+        "soh_pct": { "type": ["number", "null"] },
+        "source": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

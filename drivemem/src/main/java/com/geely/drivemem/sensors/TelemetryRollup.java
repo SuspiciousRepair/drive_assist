@@ -2,6 +2,7 @@ package com.geely.drivemem.sensors;
 
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarDb;
+import com.geely.drivemem.car.SyncJournal;
 import com.geely.drivemem.car.Telemetry;
 import com.geely.drivemem.state.ChargeSession;
 import com.geely.drivemem.util.DbMigration;
@@ -55,24 +56,32 @@ public final class TelemetryRollup {
         return new long[]{start, cal.getTimeInMillis()};
     }
 
-    /** Freezes completed days and prunes old telemetry if not already done today. */
+    /** Freezes completed days, refreshes any dirty past days, and prunes old telemetry. */
     public static void runIfDue(Context ctx) {
         final Context app = ctx.getApplicationContext();
         final String today = DAY_FMT.get().format(new Date());
 
-        CarDb.get(app).write(() -> {
-            if (today.equals(Prefs.getRollupLastDay(app))) return;
+        CarDb.get(app).writeTx(db -> {
+            recomputeDirtyDates(db, today);
+            if (today.equals(Prefs.getRollupLastDay(app))) {
+                return;
+            }
             try {
-                SQLiteDatabase db = CarDb.get(app).db();
                 freezeCompletedDays(db, today);
                 // Before the prune: keeps each day's battery temperature and
                 // stays at 100 % past the samples' retention.
                 // Its own try: a failure here must not hold up the prune.
-                try { BatteryHeat.storeDays(db, java.time.LocalDate.parse(today)); }
-                catch (Throwable t) { Log.w(TAG, "rollup: battery heat: " + t); }
+                try {
+                    BatteryHeat.storeDays(db, java.time.LocalDate.parse(today));
+                } catch (Throwable t) {
+                    Log.w(TAG, "rollup: battery heat: " + t);
+                }
                 // The same for each day's moving time.
-                try { MovingTime.storeDays(db, java.time.LocalDate.parse(today)); }
-                catch (Throwable t) { Log.w(TAG, "rollup: moving time: " + t); }
+                try {
+                    MovingTime.storeDays(db, java.time.LocalDate.parse(today));
+                } catch (Throwable t) {
+                    Log.w(TAG, "rollup: moving time: " + t);
+                }
                 pruneOldRawRows(db);
                 Prefs.setRollupLastDay(app, today);
                 Log.i(TAG, "rollup: done for " + today);
@@ -83,6 +92,57 @@ public final class TelemetryRollup {
                 Log.w(TAG, "rollup: " + t);
             }
         });
+    }
+
+    /** Recomputes aggregate charge totals in {@code daily_stat} for past dirty dates. */
+    public static int recomputeDirtyDates(SQLiteDatabase db, String today) {
+        if (db == null || today == null) {
+            return 0;
+        }
+        List<String> dirty = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT date FROM dirty_date WHERE date < ? ORDER BY date ASC",
+                new String[]{today})) {
+            while (c.moveToNext()) {
+                dirty.add(c.getString(0));
+            }
+        } catch (Throwable t) {
+            return 0;
+        }
+        if (dirty.isEmpty()) {
+            return 0;
+        }
+        long now = System.currentTimeMillis();
+        int updated = 0;
+        for (String day : dirty) {
+            long[] bounds = dayBoundsMs(day);
+            int chargeCount = 0;
+            double chargeKwh = 0.0;
+            double chargeCost = 0.0;
+            try (Cursor cc = db.rawQuery(
+                    "SELECT COUNT(*), COALESCE(SUM(kwh), 0), COALESCE(SUM(cost), 0) "
+                        + "FROM charge_session WHERE dismissed = 0 AND start_ms >= ? AND start_ms < ?",
+                    new String[]{String.valueOf(bounds[0]), String.valueOf(bounds[1])})) {
+                if (cc.moveToFirst()) {
+                    chargeCount = cc.getInt(0);
+                    chargeKwh = cc.getDouble(1);
+                    chargeCost = cc.getDouble(2);
+                }
+            }
+            ContentValues cv = new ContentValues();
+            cv.put("charge_count", chargeCount);
+            cv.put("charge_kwh", chargeKwh);
+            cv.put("charge_cost", chargeCost);
+            cv.put("updated_ms", now);
+            int rows = db.update("daily_stat", cv, "date = ?", new String[]{day});
+            if (rows > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DAILY_STAT, day, now);
+                DailyStatsProvider.forgetDay(day);
+                updated++;
+            }
+            db.delete("dirty_date", "date = ?", new String[]{day});
+        }
+        return updated;
     }
 
     // Ascent/descent/trip_count/driving_minutes come from `trip`, and
@@ -200,8 +260,14 @@ public final class TelemetryRollup {
             v.put("energy_source", (es != null ? es.energySource : EnergySource.NO_DATA).name());
             long movingMs = MovingTime.ofDay(db, java.time.LocalDate.parse(day));
             if (movingMs >= 0) v.put("moving_ms", movingMs);
+            long now = System.currentTimeMillis();
+            v.put("updated_ms", now);
 
-            db.insertWithOnConflict("daily_stat", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+            long inserted = db.insertWithOnConflict(
+                "daily_stat", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+            if (inserted >= 0L) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DAILY_STAT, day, now);
+            }
         }
         Log.i(TAG, "rollup: froze " + days.size() + " day(s) into daily_stat");
     }

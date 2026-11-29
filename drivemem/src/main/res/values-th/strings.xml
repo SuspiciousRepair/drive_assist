@@ -1152,4 +1152,25 @@
     <string name="phone_price">ราคา (%1$s)</string>
     <string name="phone_no_parking">ยังไม่มีค่าจอดรถ ในรถ แตะบรรทัด จอด ในหน้าสถิติเพื่อเพิ่ม</string>
     <string name="phone_parking_kind">ประเภท</string>
+    <!-- DriveCompanion (ซิงค์กับเซิร์ฟเวอร์ส่วนตัว DriveSync v1 แบบเลือกเปิด) -->
+    <string name="int_companion_name">DriveCompanion</string>
+    <string name="int_companion_desc">สถิติ การเดินทาง การบำรุงรักษา และคลิปบนเซิร์ฟเวอร์ส่วนตัว</string>
+    <string name="companion_header">เซิร์ฟเวอร์ DriveCompanion</string>
+    <string name="companion_enable_label">ซิงค์กับ DriveCompanion</string>
+    <string name="companion_enable_hint">ปิดไว้เป็นค่าเริ่มต้น ส่งประวัติทั้งหมด บันทึกรถ และคลิปไปยังเซิร์ฟเวอร์ของคุณ และรับการแก้ไขกลับมา โดยจะพักโหมดอัตโนมัติของ PhoneServer ขณะเปิดใช้งาน</string>
+    <string name="companion_field_url">URL เซิร์ฟเวอร์ (เช่น http://server:4060)</string>
+    <string name="companion_field_vehicle_id">รหัสรถยนต์ (ไม่บังคับ)</string>
+    <string name="companion_vehicle_id_hint">เว้นว่างเพื่อใช้รหัสอัตโนมัติ: %1$s</string>
+    <string name="companion_field_token">โทเคน API (ไม่บังคับ)</string>
+    <string name="companion_btn_save_test">บันทึกและทดสอบ</string>
+    <string name="companion_btn_sync_now">ซิงค์ทันที</string>
+    <string name="companion_test_sending">กำลังทดสอบการเชื่อมต่อกับ DriveCompanion…</string>
+    <string name="companion_test_ok">เชื่อมต่อกับ %1$s แล้ว</string>
+    <string name="companion_test_fail">การเชื่อมต่อล้มเหลว: %1$s</string>
+    <string name="companion_status_header">สถานะ DriveSync</string>
+    <string name="companion_log_header">กิจกรรมล่าสุด</string>
+    <string name="companion_status_idle">สถานะ: รอการซิงค์ครั้งแรก</string>
+    <string name="companion_status_syncing">สถานะ: กำลังซิงค์…</string>
+    <string name="companion_status_ok">ซิงค์ล่าสุด: %1$s — สำเร็จ (%2$d รายการ)</string>
+    <string name="companion_status_fail">พยายามล่าสุด: %1$s — ล้มเหลว: %2$s</string>
 </resources>

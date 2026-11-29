@@ -3,6 +3,7 @@ package com.geely.drivemem.services;
 import com.geely.drivemem.R;
 
 import com.geely.drivemem.car.CarActor;
+import com.geely.drivemem.car.TelemetryTick;
 import com.geely.drivemem.net.MqttReporter;
 import com.geely.drivemem.sensors.GpsOwner;
 import com.geely.drivemem.sensors.LocationHub;
@@ -113,15 +114,17 @@ public class TelemetryService extends Service {
     // supposed to be (HA wants "still here, still parked at X" too, not
     // only edges). Reads CarActor's cache, never triggers a fresh car read.
     private void publishTick() {
-        if (!running) return;
+        if (!running) {
+            return;
+        }
         try {
-            CarActor.Reading r = CarActor.get(this).get("telemetry.tick");
-            if (r.status == CarActor.Reading.Status.OK) {
-                @SuppressWarnings("unchecked")
-                java.util.Map<String, Object> data = (java.util.Map<String, Object>) r.value;
-                mqtt.publish(data);
+            TelemetryTick tick = TelemetryTick.fromReading(CarActor.get(this).get("telemetry.tick"));
+            if (tick != null) {
+                mqtt.publish(tick.raw());
                 double[] loc = LocationHub.read(getApplicationContext());
-                if (loc != null) mqtt.publishLocation(loc);
+                if (loc != null) {
+                    mqtt.publishLocation(loc);
+                }
             }
         } catch (Throwable t) {
             Log.w(TAG, "tele publish error: " + t);

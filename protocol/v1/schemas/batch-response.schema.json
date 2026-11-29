@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://driveassist.local/protocol/v1/batch-response.schema.json",
+  "title": "DriveSync v1 Batch Response",
+  "oneOf": [
+    {
+      "title": "200 OK Commit Result",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["committed_seq", "dataset_epoch", "acked_inbox_ids"],
+      "properties": {
+        "committed_seq": { "type": "integer", "minimum": 0 },
+        "dataset_epoch": { "type": ["string", "null"] },
+        "acked_inbox_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    {
+      "title": "409 Conflict Cursor Mismatch",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error", "server_dataset_epoch", "committed_seq"],
+      "properties": {
+        "error": { "type": "string", "const": "cursor_mismatch" },
+        "server_dataset_epoch": { "type": ["string", "null"] },
+        "committed_seq": { "type": "integer", "minimum": 0 }
+      }
+    },
+    {
+      "title": "424 Failed Dependency Missing Blobs",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error", "missing_blobs"],
+      "properties": {
+        "error": { "type": "string", "const": "missing_blobs" },
+        "missing_blobs": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  ]
+}

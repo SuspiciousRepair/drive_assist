@@ -1148,4 +1148,25 @@
     <string name="phone_price">Preço (%1$s)</string>
     <string name="phone_no_parking">Nenhum custo de estacionamento ainda. No carro, toque numa linha Estacionado nas estatísticas para incluir.</string>
     <string name="phone_parking_kind">Tipo</string>
+    <!-- DriveCompanion (sincronização opcional para servidor próprio DriveSync v1) -->
+    <string name="int_companion_name">DriveCompanion</string>
+    <string name="int_companion_desc">Estatísticas, viagens, manutenção e clipes em servidor próprio.</string>
+    <string name="companion_header">Servidor DriveCompanion</string>
+    <string name="companion_enable_label">Sincronizar com DriveCompanion</string>
+    <string name="companion_enable_hint">Desligado por padrão. Envia histórico completo, diário e clipes ao seu servidor e recebe edições de volta. Pausa o modo Automático do PhoneServer enquanto ligado.</string>
+    <string name="companion_field_url">URL do servidor (ex.: http://servidor:4060)</string>
+    <string name="companion_field_vehicle_id">ID do veículo (opcional)</string>
+    <string name="companion_vehicle_id_hint">Deixe vazio para usar o ID automático: %1$s</string>
+    <string name="companion_field_token">Token da API (opcional)</string>
+    <string name="companion_btn_save_test">Salvar e testar</string>
+    <string name="companion_btn_sync_now">Sincronizar agora</string>
+    <string name="companion_test_sending">Testando conexão com DriveCompanion…</string>
+    <string name="companion_test_ok">Conectado a %1$s.</string>
+    <string name="companion_test_fail">Falha na conexão: %1$s</string>
+    <string name="companion_status_header">Status do DriveSync</string>
+    <string name="companion_log_header">Atividade recente</string>
+    <string name="companion_status_idle">Status: Aguardando primeira sincronização</string>
+    <string name="companion_status_syncing">Status: Sincronizando agora…</string>
+    <string name="companion_status_ok">Última sincronização: %1$s — OK (%2$d alterações)</string>
+    <string name="companion_status_fail">Última tentativa: %1$s — Falhou: %2$s</string>
 </resources>

@@ -8,6 +8,8 @@ import android.database.sqlite.SQLiteDatabase;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
+import com.geely.drivemem.car.SyncJournal;
+import com.geely.drivemem.car.SyncUids;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -54,26 +56,44 @@ public final class BatteryHealth {
 
     private static synchronized void store(Context ctx, double pct, long now) {
         try {
-            SQLiteDatabase db = CarDb.get(ctx).db();
+            SQLiteDatabase readDb = CarDb.get(ctx).db();
             if (lastMs < 0) {
-                try (Cursor c = db.rawQuery(
-                        "SELECT soh_pct, ts_ms FROM battery_health_reading ORDER BY ts_ms DESC LIMIT 1", null)) {
-                    if (c.moveToFirst()) { lastPct = c.getDouble(0); lastMs = c.getLong(1); }
+                try (Cursor c = readDb.rawQuery(
+                        "SELECT soh_pct, ts_ms FROM battery_health_reading ORDER BY ts_ms DESC LIMIT 1",
+                        null)) {
+                    if (c.moveToFirst()) {
+                        lastPct = c.getDouble(0);
+                        lastMs = c.getLong(1);
+                    }
                 }
             }
-            if (!shouldStore(lastPct, lastMs, pct, now, ZoneId.systemDefault())) return;
-            ContentValues v = new ContentValues();
-            v.put("ts_ms", now);
-            try (Cursor c = db.rawQuery(
-                    "SELECT odo_km FROM telemetry_sample WHERE odo_km IS NOT NULL ORDER BY id DESC LIMIT 1", null)) {
-                if (c.moveToFirst()) v.put("odo_km", c.getDouble(0));
+            if (!shouldStore(lastPct, lastMs, pct, now, ZoneId.systemDefault())) {
+                return;
             }
-            v.put("soh_pct", pct);
-            v.put("source", SOURCE_OBD);
-            db.insert("battery_health_reading", null, v);
             lastPct = pct;
             lastMs = now;
-        } catch (Exception ignored) { }
+            final String uid = SyncUids.newUid();
+            CarDb.get(ctx).writeTx(db -> {
+                ContentValues v = new ContentValues();
+                v.put("uid", uid);
+                v.put("updated_ms", now);
+                v.put("ts_ms", now);
+                try (Cursor c = db.rawQuery(
+                        "SELECT odo_km FROM telemetry_sample WHERE odo_km IS NOT NULL "
+                            + "ORDER BY id DESC LIMIT 1",
+                        null)) {
+                    if (c.moveToFirst()) {
+                        v.put("odo_km", c.getDouble(0));
+                    }
+                }
+                v.put("soh_pct", pct);
+                v.put("source", SOURCE_OBD);
+                db.insert("battery_health_reading", null, v);
+                SyncJournal.recordUpsert(db, SyncJournal.COL_HEALTH_READING, uid, now);
+            });
+        } catch (Exception ignored) {
+            // Best-effort OBD SoH logging must never interrupt car reads.
+        }
     }
 
     /** The newest SoH stored before `beforeMs`, or null. Off the UI thread. */

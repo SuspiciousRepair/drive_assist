@@ -7,6 +7,7 @@ import com.geely.drivemem.controls.OemTranslations;
 import com.geely.drivemem.net.AbrpUploader;
 import com.geely.drivemem.sensors.ObdHub;
 import com.geely.drivemem.services.TelemetryService;
+import com.geely.drivemem.sync.DriveSyncManager;
 import com.geely.drivemem.util.Prefs;
 
 import java.util.Arrays;
@@ -69,7 +70,9 @@ final class Integrations {
         new Integration(TelemetryActivity.SEC_OEM_TEXT, R.string.int_oem_name, R.string.int_oem_desc,
             R.drawable.ic_translate, 0xFF5E6AD2, Integrations::oemText),
         new Integration(TelemetryActivity.SEC_TOLLS, R.string.int_tolls_name, R.string.int_tolls_desc,
-            R.drawable.ic_toll, 0xFFF57C00, Integrations::tolls)
+            R.drawable.ic_toll, 0xFFF57C00, Integrations::tolls),
+        new Integration(TelemetryActivity.SEC_COMPANION, R.string.int_companion_name, R.string.int_companion_desc,
+            R.drawable.ic_drive_companion, 0xFF3949AB, Integrations::companion)
     );
 
     /** The integration whose settings page is `section`, or null. */
@@ -136,5 +139,22 @@ final class Integrations {
         return (Prefs.getOsmMapsEnabled(c) || Prefs.getTollsEnabled(c))
             ? new Status(State.OK, c.getString(R.string.int_status_on))
             : off(c);
+    }
+
+    private static Status companion(Context c) {
+        if (!Prefs.getSyncEnabled(c)) {
+            return off(c);
+        }
+        String url = Prefs.getSyncServerUrl(c);
+        if (url == null || url.trim().isEmpty()) {
+            return new Status(State.ERROR, c.getString(R.string.int_status_needs_setup));
+        }
+        if (DriveSyncManager.isSyncing()) {
+            return new Status(State.BUSY, c.getString(R.string.int_status_working));
+        }
+        if (DriveSyncManager.lastAttemptAtMs() > 0 && !DriveSyncManager.lastAttemptOk()) {
+            return new Status(State.ERROR, c.getString(R.string.int_status_failing));
+        }
+        return new Status(State.OK, c.getString(R.string.int_status_on));
     }
 }

@@ -6,6 +6,7 @@ import com.geely.drivemem.sensors.EnergySource;
 import com.geely.drivemem.sensors.OdoStats;
 import com.geely.drivemem.sensors.TelemetryRollup;
 import com.geely.drivemem.sensors.TelemetrySampler;
+import com.geely.drivemem.state.ChargeCurveCodec;
 import com.geely.drivemem.state.ChargeSession;
 import com.geely.drivemem.state.ParkSession;
 import com.geely.drivemem.state.TripSession;
@@ -17,6 +18,11 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
+import android.util.Log;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Unified database for all car telemetry, charging sessions, parking events,
  * and comfort events. Uses a single writer thread to serialize all writes
@@ -32,7 +38,27 @@ public final class CarDb extends SQLiteOpenHelper {
     // to OPEN a db newer than requested (onDowngrade, not onUpgrade), and
     // every write failed until this was bumped past 14. See the v15 entry in
     // onUpgrade below for what v15 itself actually does.
-    private static final int VERSION = 40;
+    private static final int VERSION = 41;
+
+    public static final String SYNC_META_COLUMNS_V41 = "uid TEXT, updated_ms INTEGER";
+    public static final String UPDATED_MS_COLUMN_V41 = "updated_ms INTEGER";
+    public static final String TRIP_SUMMARY_COLUMNS_V41 =
+        "distance_km REAL, duration_s INTEGER, moving_s INTEGER, "
+      + "odo_start_km REAL, odo_end_km REAL, "
+      + "soc_start_pct INTEGER, soc_end_pct INTEGER, "
+      + "soc_raw_start_pct REAL, soc_raw_end_pct REAL, "
+      + "max_speed_kmh REAL, avg_temp_c REAL";
+    public static final String CHARGE_CURVE_COLUMN_V41 = "curve_json TEXT";
+
+    /** Transactional write callback executed on CarDb's single writer thread. */
+    public interface TxWork {
+        void run(SQLiteDatabase db);
+    }
+
+    /** Synchronous transactional callback returning a value from CarDb's writer thread. */
+    public interface TxCall<T> {
+        T call(SQLiteDatabase db);
+    }
 
     /** SQL predicate for telemetry rows representing driving: gear is not Park (4),
      * or if gear is missing, car is not charging. */
@@ -141,7 +167,9 @@ public final class CarDb extends SQLiteOpenHelper {
             + "cost REAL,"
             + "dismissed INTEGER NOT NULL DEFAULT 0,"
             + "kwh_battery REAL,"
-            + "lat REAL, lon REAL)");
+            + "lat REAL, lon REAL, "
+            + SYNC_META_COLUMNS_V41 + ", "
+            + CHARGE_CURVE_COLUMN_V41 + ")");
 
         // No daily_odometer table: "odometer for day X" is just the earliest
         // telemetry_sample row that day (see OdoStats.kmSince()/readLog()),
@@ -177,7 +205,8 @@ public final class CarDb extends SQLiteOpenHelper {
             + "spent_kwh REAL,"
             + "net_kwh REAL,"
             + "energy_source TEXT, estimated_net_kwh REAL,"
-            + TRIP_SPLIT_COLUMNS + ", " + TRIP_SCORE_COLUMNS_V37 + ")");
+            + TRIP_SPLIT_COLUMNS + ", " + TRIP_SCORE_COLUMNS_V37 + ", "
+            + TRIP_SUMMARY_COLUMNS_V41 + ", " + SYNC_META_COLUMNS_V41 + ")");
         createTripEnergySegment(db);
         createTripPoint(db);
 
@@ -194,7 +223,8 @@ public final class CarDb extends SQLiteOpenHelper {
             + "ts_ms INTEGER NOT NULL,"
             + "odo_km REAL,"
             + "soh_pct REAL NOT NULL,"
-            + "source TEXT NOT NULL)");
+            + "source TEXT NOT NULL, "
+            + SYNC_META_COLUMNS_V41 + ")");
 
         createValetSession(db);
         createChargeStopEvent(db);
@@ -205,6 +235,7 @@ public final class CarDb extends SQLiteOpenHelper {
         createTripEdit(db);
 
         createDailyStat(db);
+        createSyncTablesAndIndexes(db);
     }
 
     // The permanent half of the 90-day-raw/infinite-daily split: one row per
@@ -234,7 +265,7 @@ public final class CarDb extends SQLiteOpenHelper {
             + "net_kwh REAL NOT NULL DEFAULT 0,"
             + "energy_source TEXT, "
             + HEAT_COLUMNS_V32 + ", " + LOW_COLUMNS_V33 + ", " + OUT_COLUMNS_V34 + ", "
-            + MOVING_COLUMN_V35 + ")");
+            + MOVING_COLUMN_V35 + ", " + UPDATED_MS_COLUMN_V41 + ")");
     }
 
     /** Immutable source-specific portions of a trip; never merge estimated and measured energy. */
@@ -375,7 +406,8 @@ public final class CarDb extends SQLiteOpenHelper {
         + "trip_id INTEGER,"
         + "start_ms INTEGER NOT NULL,"
         + "end_ms INTEGER NOT NULL,"
-        + "created_ms INTEGER NOT NULL)";
+        + "created_ms INTEGER NOT NULL, "
+        + SYNC_META_COLUMNS_V41 + ")";
 
     private static void createTripEdit(SQLiteDatabase db) {
         db.execSQL(TRIP_EDIT_DDL);
@@ -408,7 +440,8 @@ public final class CarDb extends SQLiteOpenHelper {
             + "start_odo_km REAL, end_odo_km REAL,"
             + "start_soc INTEGER, end_soc INTEGER,"
             + "max_speed_kmh REAL, max_power_kw REAL, "
-            + VALET_SCORE_COLUMNS_V37 + ")");
+            + VALET_SCORE_COLUMNS_V37 + ", "
+            + SYNC_META_COLUMNS_V41 + ")");
     }
 
     private static void createChargeStopEvent(SQLiteDatabase db) {
@@ -438,7 +471,8 @@ public final class CarDb extends SQLiteOpenHelper {
         + "tags TEXT,"
         + "clip_name TEXT,"
         + "parent_id INTEGER,"
-        + "meta_json TEXT)";
+        + "meta_json TEXT, "
+        + UPDATED_MS_COLUMN_V41 + ")";
 
     /** Compact 12V auxiliary battery readings (wake, resting, DC-DC active,
      * warning) for multi-month health trend tracking. */
@@ -453,7 +487,8 @@ public final class CarDb extends SQLiteOpenHelper {
         + "dcdc_amps REAL,"
         + "outside_temp_c REAL,"
         + "parked_hours REAL,"
-        + "source TEXT NOT NULL)";
+        + "source TEXT NOT NULL, "
+        + SYNC_META_COLUMNS_V41 + ")";
 
     private static void createDiaryEvent(SQLiteDatabase db) {
         db.execSQL(DIARY_EVENT_DDL);
@@ -748,6 +783,126 @@ public final class CarDb extends SQLiteOpenHelper {
         // v40: the climate log also saves where the air goes and the rear
         // window defogger. NULL = not read (and every row before v40).
         if (oldVersion < 40) addColumnsIfMissing(db, "comfort_event", COMFORT_COLUMNS_V40);
+        if (oldVersion < 41) {
+            upgradeToV41(db);
+        }
+    }
+
+    private static void createSyncTablesAndIndexes(SQLiteDatabase db) {
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_trip_uid ON trip(uid) WHERE uid IS NOT NULL");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_charge_session_uid "
+            + "ON charge_session(uid) WHERE uid IS NOT NULL");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_valet_session_uid "
+            + "ON valet_session(uid) WHERE uid IS NOT NULL");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_trip_edit_uid "
+            + "ON trip_edit(uid) WHERE uid IS NOT NULL");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_battery_health_uid "
+            + "ON battery_health_reading(uid) WHERE uid IS NOT NULL");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_aux_12v_uid "
+            + "ON aux_12v_reading(uid) WHERE uid IS NOT NULL");
+        db.execSQL(SyncJournal.SYNC_CHANGE_DDL);
+        db.execSQL(SyncJournal.SYNC_CHANGE_IDX_DDL);
+        db.execSQL(SyncJournal.DIRTY_DATE_DDL);
+        db.execSQL(SyncJournal.DOMAIN_CONFIG_DDL);
+    }
+
+    private static void upgradeToV41(SQLiteDatabase db) {
+        addColumnsIfMissing(db, "trip", TRIP_SUMMARY_COLUMNS_V41 + ", " + SYNC_META_COLUMNS_V41);
+        addColumnsIfMissing(db, "charge_session",
+            SYNC_META_COLUMNS_V41 + ", " + CHARGE_CURVE_COLUMN_V41);
+        addColumnsIfMissing(db, "valet_session", SYNC_META_COLUMNS_V41);
+        addColumnsIfMissing(db, "trip_edit", SYNC_META_COLUMNS_V41);
+        addColumnsIfMissing(db, "battery_health_reading", SYNC_META_COLUMNS_V41);
+        addColumnsIfMissing(db, "aux_12v_reading", SYNC_META_COLUMNS_V41);
+        addColumnsIfMissing(db, "diary_event", UPDATED_MS_COLUMN_V41);
+        addColumnsIfMissing(db, "daily_stat", UPDATED_MS_COLUMN_V41);
+        createSyncTablesAndIndexes(db);
+        SyncUids.backfillMissingUids(db);
+        backfillV41TripAndChargeSnapshots(db);
+    }
+
+    private static void backfillV41TripAndChargeSnapshots(SQLiteDatabase db) {
+        java.util.List<long[]> trips = new java.util.ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT id, start_ms, end_ms, COALESCE(start_sample_id, -1), "
+                    + "COALESCE(end_sample_id, -1) FROM trip "
+                    + "WHERE distance_km IS NULL AND end_ms IS NOT NULL", null)) {
+            while (c.moveToNext()) {
+                trips.add(new long[]{
+                    c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4)
+                });
+            }
+        }
+        android.content.ContentValues cv = new android.content.ContentValues();
+        for (long[] t : trips) {
+            cv.clear();
+            cv.put("duration_s", Math.max(0L, (t[2] - t[1]) / 1000L));
+            if (t[3] >= 0L && t[4] >= t[3]) {
+                try (Cursor s = db.rawQuery(
+                        "SELECT s1.odo_km, s2.odo_km, s1.battery_pct, s2.battery_pct, "
+                            + "s1.battery_raw_pct, s2.battery_raw_pct, "
+                            + "(SELECT MAX(ts.speed_kmh) FROM telemetry_sample ts WHERE ts.id BETWEEN ? AND ?), "
+                            + "(SELECT AVG(ts.outside_temp_c) FROM telemetry_sample ts "
+                            + "WHERE ts.id BETWEEN ? AND ? AND ts.outside_temp_c IS NOT NULL) "
+                            + "FROM telemetry_sample s1 LEFT JOIN telemetry_sample s2 ON s2.id = ? "
+                            + "WHERE s1.id = ?",
+                        new String[]{
+                            String.valueOf(t[3]), String.valueOf(t[4]),
+                            String.valueOf(t[3]), String.valueOf(t[4]),
+                            String.valueOf(t[4]), String.valueOf(t[3])
+                        })) {
+                    if (s.moveToFirst()) {
+                        Double odo1 = s.isNull(0) ? null : s.getDouble(0);
+                        Double odo2 = s.isNull(1) ? null : s.getDouble(1);
+                        if (odo1 != null && odo1 > 0.0) {
+                            cv.put("odo_start_km", odo1);
+                        }
+                        if (odo2 != null && odo2 > 0.0) {
+                            cv.put("odo_end_km", odo2);
+                        }
+                        if (odo1 != null && odo1 > 0.0 && odo2 != null && odo2 >= odo1) {
+                            cv.put("distance_km", odo2 - odo1);
+                        }
+                        if (!s.isNull(2)) {
+                            cv.put("soc_start_pct", s.getInt(2));
+                        }
+                        if (!s.isNull(3)) {
+                            cv.put("soc_end_pct", s.getInt(3));
+                        }
+                        if (!s.isNull(4)) {
+                            cv.put("soc_raw_start_pct", s.getDouble(4));
+                        }
+                        if (!s.isNull(5)) {
+                            cv.put("soc_raw_end_pct", s.getDouble(5));
+                        }
+                        if (!s.isNull(6)) {
+                            cv.put("max_speed_kmh", s.getDouble(6));
+                        }
+                        if (!s.isNull(7)) {
+                            cv.put("avg_temp_c", s.getDouble(7));
+                        }
+                    }
+                }
+            }
+            db.update("trip", cv, "id = ?", new String[]{String.valueOf(t[0])});
+        }
+
+        java.util.List<long[]> charges = new java.util.ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT id, start_ms, end_ms FROM charge_session WHERE curve_json IS NULL",
+                null)) {
+            while (c.moveToNext()) {
+                charges.add(new long[]{c.getLong(0), c.getLong(1), c.getLong(2)});
+            }
+        }
+        for (long[] ch : charges) {
+            String curve = ChargeCurveCodec.buildFromDb(db, ch[1], ch[2]);
+            if (curve != null) {
+                cv.clear();
+                cv.put("curve_json", curve);
+                db.update("charge_session", cv, "id = ?", new String[]{String.valueOf(ch[0])});
+            }
+        }
     }
 
     /** comfort_event, v40: air direction (EffortTable.DIR_*) and the rear
@@ -961,6 +1116,87 @@ public final class CarDb extends SQLiteOpenHelper {
      * should call getWritableDatabase() or db() itself; this method only
      * serializes access, ensuring no concurrent writes. */
     public void write(Runnable r) { handler().post(r); }
+
+    /** Executes {@code work} inside a SQLite transaction on the single writer thread. */
+    public void writeTx(final TxWork work) {
+        writeTx(work, null);
+    }
+
+    /** Executes {@code work} in a transaction and invokes {@code afterCommit} on the writer thread if committed. */
+    public void writeTx(final TxWork work, final Runnable afterCommit) {
+        if (work == null) {
+            return;
+        }
+        write(() -> {
+            if (runInTransaction(db(), work) && afterCommit != null) {
+                afterCommit.run();
+            }
+        });
+    }
+
+    /** Executes {@code work} synchronously inside a SQLite transaction on the writer thread. */
+    public <T> T writeTxSync(final TxCall<T> work) {
+        if (work == null) {
+            return null;
+        }
+        Handler h = handler();
+        if (Looper.myLooper() == h.getLooper()) {
+            return callInTransaction(db(), work);
+        }
+        final AtomicReference<T> result = new AtomicReference<>();
+        final AtomicReference<RuntimeException> err = new AtomicReference<>();
+        final CountDownLatch latch = new CountDownLatch(1);
+        h.post(() -> {
+            try {
+                result.set(callInTransaction(db(), work));
+            } catch (RuntimeException e) {
+                err.set(e);
+            } catch (Throwable t) {
+                err.set(new RuntimeException(t));
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for CarDb transaction", e);
+        }
+        if (err.get() != null) {
+            throw err.get();
+        }
+        return result.get();
+    }
+
+    private static boolean runInTransaction(SQLiteDatabase db, TxWork work) {
+        db.beginTransaction();
+        try {
+            work.run(db);
+            db.setTransactionSuccessful();
+            return true;
+        } catch (Throwable t) {
+            Log.w("CarDb", "writeTx failed: " + t);
+            return false;
+        } finally {
+            if (db.inTransaction()) {
+                db.endTransaction();
+            }
+        }
+    }
+
+    private static <T> T callInTransaction(SQLiteDatabase db, TxCall<T> work) {
+        db.beginTransaction();
+        try {
+            T out = work.call(db);
+            db.setTransactionSuccessful();
+            return out;
+        } finally {
+            if (db.inTransaction()) {
+                db.endTransaction();
+            }
+        }
+    }
 
     /** Returns the writable database instance. Reads are synchronous and
      * thread-safe; calls can be made from any thread. */

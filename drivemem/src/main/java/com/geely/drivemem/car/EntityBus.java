@@ -3,6 +3,7 @@ package com.geely.drivemem.car;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 
 /** Multi-subscriber event bus for car state changes. CarActor publishes
  * updates via publish(); subscribers register listeners via subscribe().
@@ -14,7 +15,59 @@ public final class EntityBus {
     /** Listener interface for entity state changes. */
     public interface Listener { void onChange(String key, CarActor.Reading reading); }
 
+    /** Typed topic identifier for compile-time safe bus subscriptions. */
+    public static final class Topic<T> {
+        public final String key;
+        public final Class<T> type;
+        final Function<Object, T> adapter;
+
+        public Topic(String key, Class<T> type) {
+            this(key, type, null);
+        }
+
+        public Topic(String key, Class<T> type, Function<Object, T> adapter) {
+            this.key = key;
+            this.type = type;
+            this.adapter = adapter;
+        }
+    }
+
+    /** Typed listener callback invoked with cast/converted topic values. */
+    public interface TypedListener<T> {
+        void onEvent(T value);
+    }
+
     private static final Map<String, CopyOnWriteArrayList<Listener>> subs = new ConcurrentHashMap<>();
+
+    /** Registers a typed listener and returns the backing handle for {@link #unsubscribe}. */
+    public static <T> Listener subscribe(Topic<T> topic, TypedListener<T> listener) {
+        if (topic == null || topic.key == null || listener == null) {
+            return null;
+        }
+        Listener wrapper = (key, reading) -> {
+            if (reading == null || reading.status != CarActor.Reading.Status.OK) {
+                return;
+            }
+            if (topic.adapter != null) {
+                T converted = topic.adapter.apply(reading.value);
+                if (converted != null) {
+                    listener.onEvent(converted);
+                }
+            } else if (topic.type.isInstance(reading.value)) {
+                listener.onEvent(topic.type.cast(reading.value));
+            }
+        };
+        subscribe(topic.key, wrapper);
+        return wrapper;
+    }
+
+    /** Publishes a typed value onto {@link Topic}. */
+    public static <T> void publish(Topic<T> topic, T value) {
+        if (topic == null || topic.key == null || value == null) {
+            return;
+        }
+        publish(topic.key, CarActor.Reading.ok(value));
+    }
 
     /** Registers a listener for changes to a key.
      *

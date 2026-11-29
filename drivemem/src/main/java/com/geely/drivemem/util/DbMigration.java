@@ -53,7 +53,11 @@ public final class DbMigration {
         db.beginTransaction();
         try {
             for (ChargeSession.Summary s : rows) {
+                long now = System.currentTimeMillis();
+                String uid = com.geely.drivemem.car.SyncUids.newUid();
                 ContentValues v = new ContentValues();
+                v.put("uid", uid);
+                v.put("updated_ms", now);
                 v.put("start_ms", s.startWallMs);
                 v.put("end_ms", s.endWallMs);
                 v.put("soc_start", s.socStart);
@@ -65,6 +69,8 @@ public final class DbMigration {
                 // start_sample_id/end_sample_id left NULL — there is no
                 // sample history to point at for anything migrated in.
                 db.insert("charge_session", null, v);
+                com.geely.drivemem.car.SyncJournal.recordUpsert(
+                    db, com.geely.drivemem.car.SyncJournal.COL_CHARGE_SESSION, uid, now);
             }
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
