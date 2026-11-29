@@ -219,6 +219,10 @@ public final class ChargeSession {
     // comes out. Counted, that added ~9 kWh to a night charge left plugged
     // in for two hours after 100% (2026-09-22 and -23). So stop counting
     // once the battery has read 100% for this long.
+    // At that point the charge is also over: it ends at the time the battery
+    // first read 100%, not when the cable comes out. Without that, a charge
+    // full at 01:00 and unplugged at 04:00 showed "charging" until 04:00,
+    // and its "Time at 100%" started only at 04:00 (2026-11-29).
     public static final long FULL_TAIL_MS = 10 * 60_000L;
 
     // The longest time one tick's power may stand for: three tick periods
@@ -233,6 +237,11 @@ public final class ChargeSession {
     // loop thread / CarActor's serialized HandlerThread.
     private static long startWallMs = 0, pauseWallMs = 0, lastSampleMonoMs = 0, startSampleId = -1;
     private static long fullSinceMonoMs = 0;   // when the battery first read 100%, 0 if not full
+    private static long fullSinceWallMs = 0;   // the same moment, wall clock
+    // The charge ended at full (FULL_TAIL_MS) but car.is_charging still reads
+    // 1 on the frozen current. Until it reads 0 (the cable comes out), that 1
+    // is not a new charge. Not in resetSessionState: it outlives the session.
+    private static boolean endedAtFull = false;
     private static int socStart = -1, socEnd = -1;
     private static double whAccum = 0;   // running energy, Wh
     // Battery side of the same charge, from measured pack V x I (CAN, or the
@@ -361,6 +370,11 @@ public final class ChargeSession {
 
     public static void onChargingEdge(Context ctx, boolean charging, long nowWallMs, long nowMonoMs) {
         CarActor.assertCarThread();
+        if (endedAtFull) {
+            if (charging) return;              // the frozen current, not a charge
+            endedAtFull = false;               // cable out: the next 1 is a new charge
+            Log.i(TAG, "chargesession: charging flag cleared after a charge that ended at full");
+        }
         if (charging == wasCharging) return;   // no edge, nothing to do
         if (charging) {
             // 0 -> 1
@@ -391,6 +405,7 @@ public final class ChargeSession {
                 battWhAccum = 0;
                 battSamples = 0;
                 fullSinceMonoMs = 0;
+                fullSinceWallMs = 0;
                 maxChargeV = Double.NaN;
                 lastPowerKw = Double.NaN;
                 clearCurvePoints();
@@ -437,6 +452,32 @@ public final class ChargeSession {
             }
             Log.i(TAG, "chargesession: charge stopped, 180s grace period started");
         }
+    }
+
+    /** The battery has read 100% for FULL_TAIL_MS: the charge is over. It ends
+     * when the battery first read 100%. A session that began already full
+     * (the app restarted on the frozen current) is no charge: dropped. */
+    private static void endAtFull(Context ctx) {
+        long endWallMs = Math.max(startWallMs, fullSinceWallMs);
+        boolean keep = socStart < 100
+            && isQualified(whAccum / 1000.0, Math.max(0, endWallMs - startWallMs));
+        Log.i(TAG, "chargesession: full for " + FULL_TAIL_MS / 60_000 + " min, charge ends at "
+            + FMT.get().format(new Date(endWallMs)) + (keep ? "" : " (dropped: began full)"));
+        if (chargeGraceRunnable != null && ctx != null) {
+            CarActor.get(ctx).cancelOnCarThread(chargeGraceRunnable);
+        }
+        chargeGraceRunnable = null;
+        wasCharging = false;
+        pauseWallMs = endWallMs;
+        if (keep) {
+            commitOrUpdateSession(ctx, endWallMs);
+        } else {
+            ProgressListener pl = progressListener;
+            if (pl != null) pl.onIdle();
+        }
+        if (ctx != null) clearOpenSession(ctx);
+        resetSessionState();
+        endedAtFull = true;
     }
 
     /** Battery-side kWh of the open charge, or null if CAN never read it. */
@@ -594,6 +635,7 @@ public final class ChargeSession {
         battWhAccum = 0;
         battSamples = 0;
         fullSinceMonoMs = 0;
+        fullSinceWallMs = 0;
         maxChargeV = Double.NaN;
         lastPowerKw = Double.NaN;
         clearCurvePoints();
@@ -614,7 +656,10 @@ public final class ChargeSession {
         sampleCount = samples;
     }
 
+    public static boolean endedAtFullForTesting() { return endedAtFull; }
+
     public static void resetForTesting() {
+        endedAtFull = false;
         resetSessionState();
     }
 
@@ -630,12 +675,16 @@ public final class ChargeSession {
     }
 
     public static void onTelemetryTick(Context ctx, Map<String, Object> data, long nowMono) {
+        onTelemetryTick(ctx, data, nowMono, System.currentTimeMillis());
+    }
+
+    public static void onTelemetryTick(Context ctx, Map<String, Object> data, long nowMono, long nowWall) {
         CarActor.assertCarThread();
         CarActor actor = (ctx != null) ? CarActor.get(ctx) : CarActor.get();
         if (actor != null) {
             Boolean cachedCharging = CarActor.chargingFrom(actor.get("car.is_charging"));
-            if (cachedCharging != null && cachedCharging != wasCharging) {
-                onChargingEdge(ctx, cachedCharging);
+            if (cachedCharging != null && (cachedCharging != wasCharging || (endedAtFull && !cachedCharging))) {
+                onChargingEdge(ctx, cachedCharging, nowWall, nowMono);
             }
         }
         if (!wasCharging) return;
@@ -646,11 +695,16 @@ public final class ChargeSession {
 
         if (soc != null) socEnd = soc;
         if (soc != null && soc >= 100) {
-            if (fullSinceMonoMs == 0) fullSinceMonoMs = nowMono;
+            if (fullSinceMonoMs == 0) { fullSinceMonoMs = nowMono; fullSinceWallMs = nowWall; }
         } else if (soc != null) {
             fullSinceMonoMs = 0;
+            fullSinceWallMs = 0;
         }
         boolean frozenTail = fullSinceMonoMs != 0 && nowMono - fullSinceMonoMs > FULL_TAIL_MS;
+        if (frozenTail) {
+            endAtFull(ctx);
+            return;
+        }
         if (odoStart < 0 && odo != null) odoStart = odo;
         if (v != null && v > 0 && (Double.isNaN(maxChargeV) || v > maxChargeV)) maxChargeV = v;
         if (a != null && v != null && a >= 0 && v > 0 && !frozenTail) {
