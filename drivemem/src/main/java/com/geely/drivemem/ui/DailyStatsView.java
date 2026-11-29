@@ -734,7 +734,7 @@ public class DailyStatsView extends LinearLayout {
             return;
         }
 
-        CharSequence heroVal = ov.efficiencyKwh100km > 0
+        CharSequence heroVal = ov.efficiencyKwh100km != 0
             ? withEnergySourceMark(valueWithUnit(EnergyUnits.number(ov.efficiencyKwh100km),
                 null, EnergyUnits.WH_PER_KM, HERO_UNIT_SCALE), ov.energySource)
             : "—";
@@ -2111,7 +2111,7 @@ public class DailyStatsView extends LinearLayout {
         if (t.isJoined()) title.addView(tripsChip(c, t.members.size()), Math.max(0, title.getChildCount() - 1));
         card.addView(title);
 
-        CharSequence eff = t.efficiencyKwh100km > 0
+        CharSequence eff = t.efficiencyKwh100km != 0
             ? valueWithUnit(EnergyUnits.number(t.efficiencyKwh100km), null, EnergyUnits.WH_PER_KM, ROW_UNIT_SCALE)
             : "—";
         CharSequence splitNote = null;

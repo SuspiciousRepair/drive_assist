@@ -52,4 +52,10 @@ public class EfficiencyBadgeViewTest {
         assertEquals(EfficiencyBadgeView.colorFor(16), c[c.length / 2]);
         for (int g : EfficiencyBadgeView.barColors(true, 0xFF808080)) assertEquals(0xFF808080, g);
     }
+
+    // A downhill trip: below zero is shown, but never as "-0".
+    @Test public void numberTextBelowZero() {
+        assertEquals("-5", EfficiencyBadgeView.numberText(-0.53, false, java.util.Locale.US));
+        assertEquals("0", EfficiencyBadgeView.numberText(-0.03, false, java.util.Locale.US));
+    }
 }

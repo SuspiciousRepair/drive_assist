@@ -25,6 +25,12 @@ import java.util.Locale;
  * sources: Used = battery + regen. Drive is the motor's whole energy out,
  * so the two sides add up: drive + climate + other = battery + regen.
  *
+ * When regen gave back more than the drive used (a downhill trip), the
+ * battery ended fuller: it is no longer a source but a destination, drawn
+ * on the right after Other ("To battery"), and Regen is the only source.
+ * The two sides still add up: regen = drive + climate + other + to battery.
+ * It was clamped to "Battery 0" before, so the right side came up short.
+ *
  * Regen here is the MOTOR's number, not the battery's (the trip's
  * regen_kwh). The motor sends back more than the battery gets: part of it
  * never reaches the battery. With the battery's number, Drive would have
@@ -43,7 +49,10 @@ import java.util.Locale;
  * the next unit. The choice is kept (Prefs) and is the same on the trip
  * screen and the stats page. */
 final class EnergySankeyView extends View {
-    private double used, battery, regen, drive, climate, other, km;
+    private double used, battery, batteryIn, regen, km;
+    /** The right-hand parts: drive, climate, other and, when the battery
+     * ended fuller, what went into it. */
+    private double[] parts = new double[3];
     private boolean hasData;
 
     static final int UNIT_KWH = 0, UNIT_WH_KM = 1, UNIT_PCT = 2;
@@ -57,7 +66,7 @@ final class EnergySankeyView extends View {
     private final Paint dim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint name = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
-    private final String sUsed, sBattery, sRegen;
+    private final String sUsed, sBattery, sRegen, sBatteryIn;
     private final String[] partNames;
 
     // Layout, in px (dp = px on this panel, see CLAUDE.md).
@@ -80,6 +89,7 @@ final class EnergySankeyView extends View {
         sUsed = c.getString(R.string.sankey_used);
         sBattery = c.getString(R.string.sankey_battery);
         sRegen = c.getString(R.string.sankey_regen);
+        sBatteryIn = c.getString(R.string.sankey_battery_in);
         partNames = new String[]{c.getString(R.string.stats_part_drive),
             c.getString(R.string.stats_part_climate), c.getString(R.string.stats_part_other)};
         unit = com.geely.drivemem.util.Prefs.file(c).getInt(PREF_UNIT, UNIT_KWH);
@@ -123,14 +133,24 @@ final class EnergySankeyView extends View {
 
     /** kWh for each node, and the km the trips covered (for Wh/km).
      * battery + regen must equal drive + climate + other (EnergySplit's
-     * batteryKwh, motorRegenKwh and motorOutKwh do). */
+     * batteryKwh, motorRegenKwh and motorOutKwh do). A negative battery is
+     * energy that went into it (see the class comment). */
     void setData(double battery, double regen, double drive, double climate, double other, double km) {
-        this.battery = Math.max(0, battery); this.regen = Math.max(0, regen);
+        this.battery = Math.max(0, battery); this.batteryIn = Math.max(0, -battery);
+        this.regen = Math.max(0, regen);
         this.used = this.battery + this.regen;
-        this.drive = drive; this.climate = climate; this.other = other; this.km = km;
+        this.parts = rightParts(drive, climate, other, battery);
+        this.km = km;
         hasData = used > 0;
         requestLayout();
         invalidate();
+    }
+
+    /** The right-hand parts: drive, climate, other, and a fourth, what went
+     * into the battery, only when the battery ended fuller. */
+    static double[] rightParts(double drive, double climate, double other, double battery) {
+        return battery < 0 ? new double[]{drive, climate, other, -battery}
+            : new double[]{drive, climate, other};
     }
 
     /** kWh with the decimals the chart's total needs: two below 10 kWh,
@@ -161,26 +181,33 @@ final class EnergySankeyView extends View {
     private float yLeft() { return top; }
     private float hBattery() { return (float) (battery * k()); }
     private float hRegen() { return (float) (regen * k()); }
-    private float yRegen() { return yLeft() + hBattery() + midGap; }
+    /** The battery is drawn on the left unless it ended fuller. */
+    private boolean batteryLeft() { return !(batteryIn > 0); }
+    private float yRegen() { return batteryLeft() ? yLeft() + hBattery() + midGap : yLeft(); }
 
     private float[] partHeights() {
         float k = k();
-        return new float[]{(float) Math.max(0, drive) * k, (float) Math.max(0, climate) * k, (float) Math.max(0, other) * k};
+        float[] h = new float[parts.length];
+        for (int i = 0; i < parts.length; i++) h[i] = (float) Math.max(0, parts[i]) * k;
+        return h;
     }
 
     private float[] partCentres() {
         float[] h = partHeights();
         float y = top;
-        float[] c = new float[3];
-        for (int i = 0; i < 3; i++) { c[i] = y + h[i] / 2; y += h[i] + rightGap; }
+        float[] c = new float[h.length];
+        for (int i = 0; i < h.length; i++) { c[i] = y + h[i] / 2; y += h[i] + rightGap; }
         return c;
     }
 
-    // Two-line labels (name, then number) beside battery and regen.
+    // Two-line labels (name, then number) beside battery and regen: one
+    // per left node, battery first.
     private float[] leftLabelYs() {
+        float cReg = yRegen() + hRegen() / 2;
+        if (!batteryLeft()) return new float[]{cReg};
         float cBat = yLeft() + hBattery() / 2;
         if (!(hRegen() > 0)) return new float[]{cBat};
-        return labelYs(new float[]{cBat, yRegen() + hRegen() / 2}, labelGap);
+        return labelYs(new float[]{cBat, cReg}, labelGap);
     }
 
     // Two-line labels, like the left ones. The first stays clear of Used's
@@ -197,8 +224,9 @@ final class EnergySankeyView extends View {
             float[] ls = leftLabelYs();
             float leftBottom = Math.max(hRegen() > 0 ? yRegen() + hRegen() : yLeft() + hBattery(),
                 ls[ls.length - 1] + Style.dp(getContext(), 24));
-            float rightBottom = top + chartH + 2 * rightGap;
-            h = (int) Math.ceil(Math.max(Math.max(leftBottom, rightBottom), ys[2] + Style.dp(getContext(), 24)));
+            float rightBottom = top + chartH + (parts.length - 1) * rightGap;
+            h = (int) Math.ceil(Math.max(Math.max(leftBottom, rightBottom),
+                ys[ys.length - 1] + Style.dp(getContext(), 24)));
         }
         setMeasuredDimension(w, h);
     }
@@ -265,18 +293,20 @@ final class EnergySankeyView extends View {
     @Override protected void onDraw(Canvas cv) {
         if (!hasData) return;
         float w = getWidth();
-        boolean hasRegen = hRegen() > 0;
-        float leftW = twoLineWidth(sBattery, battery);
+        boolean hasRegen = hRegen() > 0, batLeft = batteryLeft();
+        float leftW = batLeft ? twoLineWidth(sBattery, battery) : 0;
         if (hasRegen) leftW = Math.max(leftW, twoLineWidth(sRegen, regen));
         float pad = Style.dp(getContext(), 8);
-        double[] v = {drive, climate, other};
+        double[] v = parts;
+        int n = v.length;
+        String[] names = n > 3 ? new String[]{partNames[0], partNames[1], partNames[2], sBatteryIn} : partNames;
         float rightW = 0;
-        for (int i = 0; i < 3; i++) rightW = Math.max(rightW, twoLineWidth(partNames[i], v[i]));
+        for (int i = 0; i < n; i++) rightW = Math.max(rightW, twoLineWidth(names[i], v[i]));
         float xLeft = Math.round(leftW + pad), xRight = Math.round(w - rightW - pad - nodeW);
         float xMid = Math.round((xLeft + xRight) / 2f);
         float hBat = hBattery(), hReg = hRegen();
         float yBat = yLeft(), yReg = yRegen();
-        int[] colors = {Style.ACCENT, Style.HEAT, Style.TEXT_DIM};
+        int[] colors = {Style.ACCENT, Style.HEAT, Style.TEXT_DIM, Style.GOOD};
         bold.setColor(Style.TEXT);
         dim.setColor(Style.TEXT_DIM);
         float labelUp = Style.dp(getContext(), 10);
@@ -284,19 +314,23 @@ final class EnergySankeyView extends View {
         // Battery and regen, into Used: battery on top, regen under it.
         // Battery is green (the app's battery colour), regen purple (as on
         // the energy balance chart), Used neutral: it is only the total.
-        float[] lc = {yBat + hBat / 2, yReg + hReg / 2};
+        // A battery that ended fuller is drawn on the right instead.
+        float cReg = yReg + hReg / 2;
         float[] ly = leftLabelYs();
-        node(cv, xLeft, yBat, hBat, Style.GOOD);
-        band(cv, xLeft + nodeW, yBat, xMid, top, hBat, Style.GOOD);
-        twoLineLabel(cv, sBattery, battery, xLeft - pad, ly[0], true);
+        int li = 0;
+        if (batLeft) {
+            node(cv, xLeft, yBat, hBat, Style.GOOD);
+            band(cv, xLeft + nodeW, yBat, xMid, top, hBat, Style.GOOD);
+            twoLineLabel(cv, sBattery, battery, xLeft - pad, ly[li++], true);
+        }
         if (hasRegen) {
             node(cv, xLeft, yReg, hReg, Style.PURPLE);
             band(cv, xLeft + nodeW, yReg, xMid, top + hBat, hReg, Style.PURPLE);
-            if (Math.abs(ly[1] - lc[1]) > 1) {
+            if (Math.abs(ly[li] - cReg) > 1) {
                 line.setColor(Style.PURPLE);
-                cv.drawLine(xLeft, lc[1], xLeft - pad + 3, ly[1], line);
+                cv.drawLine(xLeft, cReg, xLeft - pad + 3, ly[li], line);
             }
-            twoLineLabel(cv, sRegen, regen, xLeft - pad, ly[1], true);
+            twoLineLabel(cv, sRegen, regen, xLeft - pad, ly[li], true);
         }
 
         node(cv, xMid, top, chartH, Style.TEXT_DIM);
@@ -304,11 +338,11 @@ final class EnergySankeyView extends View {
         float usedW = name.measureText(sUsed + " ") + valueWidth(used);
         label(cv, sUsed, used, xMid + nodeW / 2 - usedW / 2, top - labelUp, Style.TEXT);
 
-        // Drive, climate, other from Used.
+        // Drive, climate, other (and to battery) from Used.
         float[] h = partHeights();
         float ySrc = top, yDst = top;
-        float[] centres = new float[3];
-        for (int i = 0; i < 3; i++) {
+        float[] centres = new float[n];
+        for (int i = 0; i < n; i++) {
             band(cv, xMid + nodeW, ySrc, xRight, yDst, h[i], colors[i]);
             node(cv, xRight, yDst, h[i], colors[i]);
             centres[i] = yDst + h[i] / 2;
@@ -317,12 +351,12 @@ final class EnergySankeyView extends View {
         }
         float[] ry = partLabelYs();
         float lx = xRight + nodeW + pad;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < n; i++) {
             if (Math.abs(ry[i] - centres[i]) > 1) {
                 line.setColor(colors[i]);
                 cv.drawLine(xRight + nodeW, centres[i], lx - 3, ry[i], line);
             }
-            twoLineLabel(cv, partNames[i], v[i], lx, ry[i], false);
+            twoLineLabel(cv, names[i], v[i], lx, ry[i], false);
         }
     }
 }

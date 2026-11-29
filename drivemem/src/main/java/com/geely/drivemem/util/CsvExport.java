@@ -330,7 +330,7 @@ public final class CsvExport {
                 noEnergy ? "" : num(t.energyKwh, 2),
                 noEnergy ? "" : num(t.spentKwh, 2),
                 noEnergy ? "" : num(t.regenKwh, 2),
-                noEnergy || t.efficiencyKwh100km <= 0 ? "" : num(EnergyUnits.whPerKm(t.efficiencyKwh100km), 0),
+                noEnergy || t.efficiencyKwh100km == 0 ? "" : num(EnergyUnits.whPerKm(t.efficiencyKwh100km), 0),
                 t.energySource == null ? "" : t.energySource.name().toLowerCase(Locale.US),
                 num(t.ascentDPlusM, 0),
                 num(t.descentDMinusM, 0),
