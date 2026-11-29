@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://driveassist.local/protocol/v1/sync-response.schema.json",
+  "title": "DriveSync v1 Handshake Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "encoding",
+    "server_id",
+    "server_time_ms",
+    "capabilities",
+    "dataset_epoch",
+    "committed_seq",
+    "max_batch_records",
+    "max_batch_bytes",
+    "inbox"
+  ],
+  "properties": {
+    "protocol_version": { "type": "integer", "const": 1 },
+    "encoding": { "type": "string", "const": "plain" },
+    "server_id": { "type": "string", "minLength": 1 },
+    "server_time_ms": { "type": "integer", "minimum": 0 },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "dataset_epoch": { "type": ["string", "null"], "minLength": 1 },
+    "committed_seq": { "type": "integer", "minimum": 0 },
+    "max_batch_records": { "type": "integer", "minimum": 1 },
+    "max_batch_bytes": { "type": "integer", "minimum": 1024 },
+    "inbox": {
+      "type": "array",
+      "items": { "$ref": "inbox-mutation.schema.json" }
+    }
+  }
+}

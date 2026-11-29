@@ -50,6 +50,13 @@ public final class ImuHub {
     public static final float JOLT_MIN_SPEED_KMH = 10.0f;
     public static final float JOLT_PEAK_Z_G = 0.85f;
     public static final float JOLT_PEAK_HORIZ_G = 0.75f;
+    /** Emergency braking thresholds (IMU + CAN brake pedal): above normal hard
+     * braking (~0.36 g on EX2). */
+    public static final float EMERG_BRAKE_MIN_SPEED_KMH = 15.0f;
+    public static final float EMERG_BRAKE_PEAK_X_G = -0.55f;
+    public static final float EMERG_BRAKE_MEAN_X_G = -0.45f;
+    private static final long EMERG_BRAKE_COOLDOWN_MS = 10_000L;
+    private static long lastEmergBrakeMs;
 
     /** Jolt sensitivity presets stored in Prefs ("off", "low", "medium", "high"). */
     public static final String JOLT_OFF = "off";
@@ -175,6 +182,11 @@ public final class ImuHub {
     public static DriveScorer.Snapshot endTrip(double distanceKm) {
         resetRouteSegment();
         return TRIP_SCORER.finish(distanceKm, DriveScorer.TRIP_MIN_MOVING_S);
+    }
+
+    /** Non-destructive checkpoint of the open trip's score (null if too short). */
+    public static DriveScorer.Snapshot snapshotTrip(double distanceKm) {
+        return TRIP_SCORER.snapshot(distanceKm, DriveScorer.TRIP_MIN_MOVING_S);
     }
 
     /** Resets the Valet interval's Driver score accumulator. */
@@ -304,15 +316,42 @@ public final class ImuHub {
             float yG = s.peakY / ImuFilter.G;
             float rmsZG = s.rmsZ / ImuFilter.G;
             float jerkZGs = s.peakJerkZ / ImuFilter.G;
+            String dir = ImuFilter.classifyImpactDirection(s);
+            float maxG = Math.max(Math.abs(zG), Math.max(Math.abs(xG), Math.abs(yG)));
             Log.i(TAG, String.format(java.util.Locale.US,
-                "imu: jolt detected z=%.2fg jerkZ=%.1fg/s rmsZ=%.2fg x=%.2fg y=%.2fg speed=%.0fkm/h",
-                zG, jerkZGs, rmsZG, xG, yG, speedKmh));
+                "imu: jolt detected dir=%s z=%.2fg jerkZ=%.1fg/s rmsZ=%.2fg x=%.2fg y=%.2fg speed=%.0fkm/h",
+                dir, zG, jerkZGs, rmsZG, xG, yG, speedKmh));
             CarDiary.recordPendingJolt(
                 nowMs, zG, xG, yG, rmsZG, jerkZGs, speedKmh,
                 CarDiary.latestOdometerKm(c),
                 fix != null ? fix.lat : null,
-                fix != null ? fix.lon : null);
+                fix != null ? fix.lon : null,
+                dir);
+            String cue = "bump".equals(dir)
+                ? String.format(java.util.Locale.US, "BUMP %.1fg", maxG)
+                : String.format(java.util.Locale.US, "IMPACT %s %.1fg", dir.toUpperCase(java.util.Locale.US), maxG);
+            DashEvents.triggerEvent(c, "jolt_" + dir, cue, nowMs);
+        } else if (com.geely.drivemem.util.Prefs.getDashcamBrakeTrigger(c)
+                && shouldTriggerEmergencyBrake(s, speedKmh, brake)
+                && nowMs - lastEmergBrakeMs >= EMERG_BRAKE_COOLDOWN_MS) {
+            lastEmergBrakeMs = nowMs;
+            float brakeG = Math.abs(s.peakX / ImuFilter.G);
+            Log.i(TAG, String.format(java.util.Locale.US,
+                "imu: emergency brake detected peakX=%.2fg meanX=%.2fg speed=%.0fkm/h",
+                s.peakX / ImuFilter.G, s.meanX / ImuFilter.G, speedKmh));
+            DashEvents.triggerEvent(c, "brake",
+                String.format(java.util.Locale.US, "EMERGENCY BRAKE %.1fg", brakeG), nowMs);
         }
+    }
+
+    /** Pure emergency-braking detector: requires calibrated horizontal axis,
+     * speed >= 15 km/h, CAN brake pedal pressed, and strong deceleration. */
+    public static boolean shouldTriggerEmergencyBrake(ImuFilter.Summary s, Float speedKmh, Integer brake) {
+        if (s == null || !s.calZ || !s.calXy) return false;
+        if (speedKmh == null || !Float.isFinite(speedKmh) || speedKmh < EMERG_BRAKE_MIN_SPEED_KMH) return false;
+        if (brake == null || brake != 1) return false;
+        return (s.peakX / ImuFilter.G) <= EMERG_BRAKE_PEAK_X_G
+            || (s.meanX / ImuFilter.G) <= EMERG_BRAKE_MEAN_X_G;
     }
 
     /** Pure jolt detector for Car Diary pending incident queue (default medium sensitivity). */

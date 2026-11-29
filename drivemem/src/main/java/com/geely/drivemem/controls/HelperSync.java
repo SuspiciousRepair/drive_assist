@@ -20,14 +20,19 @@ import com.geely.drivemem.util.Prefs;
  * {@link #holdDrive} and {@link #holdRegen}. */
 public final class HelperSync {
     static final String SET_MODE = "com.geely.modehelper.SET_MODE";
+    /** modehelper's GestureReader.PREF_ENABLED. */
+    static final String KEY_GESTURES = "gestures";
 
     private HelperSync() {}
 
     public static void push(Context ctx) {
         Intent i = base();
-        // "Exact energy": modehelper starts/stops roadcastd. Synced on every
-        // watchdog tick, so a helper reinstalled later still learns it.
-        i.putExtra(Prefs.KEY_CAN_ENERGY, Prefs.getCanEnergyEnabled(ctx));
+        // "Exact energy": modehelper starts roadcastd. Always on; synced on
+        // every watchdog tick, so a helper reinstalled later still learns it.
+        i.putExtra(Prefs.KEY_CAN_ENERGY, true);
+        // Config's gestures "On any screen": modehelper starts the root touch
+        // reader (gesture/TouchDaemon) from this apk, or stops it.
+        i.putExtra(KEY_GESTURES, com.geely.drivemem.gesture.GestureLink.wanted(ctx));
         send(ctx, i);
     }
 
@@ -84,7 +89,7 @@ public final class HelperSync {
     public static void pushRestored(Context ctx, java.util.Map<String, Object> s) {
         Intent i = base();
         boolean any = false;
-        for (String k : new String[]{"drive", "regen", "dashcam_limit_gb"}) {
+        for (String k : new String[]{"drive", "regen", "dashcam_limit_gb", Prefs.KEY_DASHCAM_BUFFER_S}) {
             Object v = s.get(k);
             if (v instanceof Integer) { i.putExtra(k, (int) (Integer) v); any = true; }
         }
@@ -95,11 +100,21 @@ public final class HelperSync {
                 .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.ParkedMonitoringReceiver")
                 .putExtra("on", (Boolean) parked ? 1 : 0));
         }
-        Object dash = s.get(Prefs.KEY_DASHCAM_ON);
-        if (dash instanceof Boolean) {
+        Object dashMode = s.get(Prefs.KEY_DASHCAM_MODE);
+        if (dashMode instanceof String) {
+            String m = (String) dashMode;
+            int on = "off".equals(m) ? 0 : "events".equals(m) ? 2 : 1;
             send(ctx, new Intent("com.geely.modehelper.DASHCAM")
                 .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.DashReceiver")
-                .putExtra("on", (Boolean) dash ? 1 : 0));
+                .putExtra("mode", m)
+                .putExtra("on", on));
+        } else {
+            Object dash = s.get(Prefs.KEY_DASHCAM_ON);
+            if (dash instanceof Boolean) {
+                send(ctx, new Intent("com.geely.modehelper.DASHCAM")
+                    .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.DashReceiver")
+                    .putExtra("on", (Boolean) dash ? 1 : 0));
+            }
         }
     }
 

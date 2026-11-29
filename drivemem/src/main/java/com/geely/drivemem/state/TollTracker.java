@@ -11,8 +11,10 @@ import android.util.Log;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
+import com.geely.drivemem.car.SyncJournal;
 import com.geely.drivemem.sensors.LocationHub;
 import com.geely.drivemem.sensors.TollMatcher;
+import com.geely.drivemem.util.AppExecutors;
 import com.geely.drivemem.util.Prefs;
 
 import java.io.BufferedReader;
@@ -33,8 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Privacy-first, offline-capable automatic toll tracker and historical trip
@@ -66,11 +67,7 @@ public final class TollTracker {
     private static volatile int lastGoodEndpoint = 0;
 
     private static volatile boolean subscribed;
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "toll-sync");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final Executor WORKER = AppExecutors.newSerialExecutor(AppExecutors.io());
     private static final AtomicBoolean SCANNING = new AtomicBoolean(false);
     private static volatile int scanDone = 0;
     private static volatile int scanTotal = 0;
@@ -523,8 +520,9 @@ public final class TollTracker {
             }
         }
         if (TollMatcher.isDuplicate(h, saved)) return false;
+        String passageUid = UUID.randomUUID().toString();
         ContentValues v = new ContentValues();
-        v.put("uuid", UUID.randomUUID().toString());
+        v.put("uuid", passageUid);
         if (tripId != null) v.put("trip_id", tripId);
         if (h.booth.id > 0) v.put("booth_id", h.booth.id);
         v.put("ts_ms", h.tsMs);
@@ -536,7 +534,11 @@ public final class TollTracker {
         if (h.cost != null) v.put("cost", h.cost);
         v.put("dismissed", 0);
         v.put("source", source);
-        return db.insert("toll_passage", null, v) > 0;
+        boolean ok = db.insert("toll_passage", null, v) > 0;
+        if (ok) {
+            SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_PASSAGE, passageUid, h.tsMs);
+        }
+        return ok;
     }
 
     public static void reloadIndex(Context ctx) {
@@ -620,23 +622,47 @@ public final class TollTracker {
 
     public static void updatePassageCost(Context ctx, long passageId, Long boothId,
                                          double cost, boolean rememberForBooth, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            SQLiteDatabase db = CarDb.get(app).db();
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
             ContentValues v = new ContentValues();
             v.put("cost", cost);
-            db.update("toll_passage", v, "id = ?", new String[]{String.valueOf(passageId)});
+            int rows = db.update("toll_passage", v, "id = ?",
+                new String[]{String.valueOf(passageId)});
+            if (rows > 0) {
+                String pUid = rowUuid(db, "toll_passage", passageId);
+                SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_PASSAGE, pUid, now);
+            }
             if (rememberForBooth && boothId != null && boothId > 0) {
                 ContentValues bv = new ContentValues();
                 bv.put("user_price", cost);
-                db.update("toll_booth", bv, "id = ?", new String[]{String.valueOf(boothId)});
-                // Also fill any earlier unpriced passages at the same booth.
-                db.execSQL("UPDATE toll_passage SET cost = ? WHERE booth_id = ? AND cost IS NULL AND dismissed = 0",
-                    new Object[]{cost, boothId});
+                bv.put("updated_ms", now);
+                if (db.update("toll_booth", bv, "id = ?",
+                        new String[]{String.valueOf(boothId)}) > 0) {
+                    String bUid = rowUuid(db, "toll_booth", boothId);
+                    SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_BOOTH, bUid, now);
+                }
+                List<String> updatedUids = new ArrayList<>();
+                try (Cursor uc = db.rawQuery(
+                        "SELECT uuid FROM toll_passage WHERE booth_id = ? AND cost IS NULL "
+                            + "AND dismissed = 0",
+                        new String[]{String.valueOf(boothId)})) {
+                    while (uc.moveToNext()) {
+                        updatedUids.add(uc.getString(0));
+                    }
+                }
+                db.execSQL("UPDATE toll_passage SET cost = ? WHERE booth_id = ? "
+                    + "AND cost IS NULL AND dismissed = 0", new Object[]{cost, boothId});
+                for (String u : updatedUids) {
+                    SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_PASSAGE, u, now);
+                }
                 reloadIndex(app);
             }
             EntityBus.publish("toll.changed", CarActor.Reading.ok(passageId));
-            if (onDone != null) onDone.run();
+            if (onDone != null) {
+                onDone.run();
+            }
         });
     }
 
@@ -649,6 +675,7 @@ public final class TollTracker {
     public static void addUserToll(Context ctx, long tripId, long tsMs, double lat, double lon,
                                    Double speedKmh, Double bearingDeg, String name, String kind,
                                    double price, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         final boolean ff = TollMatcher.KIND_FREE_FLOW.equals(kind);
         final String k = ff ? TollMatcher.KIND_FREE_FLOW : TollMatcher.KIND_PLAZA;
@@ -656,44 +683,60 @@ public final class TollTracker {
             ? app.getString(ff ? com.geely.drivemem.R.string.toll_kind_free_flow
                                : com.geely.drivemem.R.string.toll_kind_plaza)
             : name.trim();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                long now = System.currentTimeMillis();
-                ContentValues b = new ContentValues();
-                b.put("uuid", UUID.randomUUID().toString());
-                b.put("source", "user");
-                b.put("name", n);
-                b.put("kind", k);
-                b.put("lat", lat);
-                b.put("lon", lon);
-                b.put("radius_m", ff ? TollMatcher.FREE_FLOW_RADIUS_M : TollMatcher.PLAZA_RADIUS_M);
-                if (bearingDeg != null) b.put("bearing_deg", bearingDeg);
-                b.put("bearing_tol_deg", 45.0);
-                if (price > 0) b.put("user_price", price);
-                b.put("enabled", 1);
-                b.put("updated_ms", now);
-                long boothId = db.insert("toll_booth", null, b);
-                ContentValues v = new ContentValues();
-                v.put("uuid", UUID.randomUUID().toString());
-                if (tripId > 0) v.put("trip_id", tripId);
-                if (boothId > 0) v.put("booth_id", boothId);
-                v.put("ts_ms", tsMs);
-                v.put("lat", lat);
-                v.put("lon", lon);
-                if (speedKmh != null) v.put("speed_kmh", speedKmh);
-                v.put("booth_name", n);
-                v.put("booth_kind", k);
-                if (price > 0) v.put("cost", price);
-                v.put("dismissed", 0);
-                v.put("source", "user");
-                db.insert("toll_passage", null, v);
-                reloadIndex(app);
-            } catch (Throwable t) {
-                Log.w(TAG, "tolls: addUserToll: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            String boothUid = UUID.randomUUID().toString();
+            ContentValues b = new ContentValues();
+            b.put("uuid", boothUid);
+            b.put("source", "user");
+            b.put("name", n);
+            b.put("kind", k);
+            b.put("lat", lat);
+            b.put("lon", lon);
+            b.put("radius_m", ff ? TollMatcher.FREE_FLOW_RADIUS_M : TollMatcher.PLAZA_RADIUS_M);
+            if (bearingDeg != null) {
+                b.put("bearing_deg", bearingDeg);
             }
+            b.put("bearing_tol_deg", 45.0);
+            if (price > 0) {
+                b.put("user_price", price);
+            }
+            b.put("enabled", 1);
+            b.put("updated_ms", now);
+            long boothId = db.insert("toll_booth", null, b);
+            if (boothId > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_BOOTH, boothUid, now);
+            }
+            String passageUid = UUID.randomUUID().toString();
+            ContentValues v = new ContentValues();
+            v.put("uuid", passageUid);
+            if (tripId > 0) {
+                v.put("trip_id", tripId);
+            }
+            if (boothId > 0) {
+                v.put("booth_id", boothId);
+            }
+            v.put("ts_ms", tsMs);
+            v.put("lat", lat);
+            v.put("lon", lon);
+            if (speedKmh != null) {
+                v.put("speed_kmh", speedKmh);
+            }
+            v.put("booth_name", n);
+            v.put("booth_kind", k);
+            if (price > 0) {
+                v.put("cost", price);
+            }
+            v.put("dismissed", 0);
+            v.put("source", "user");
+            if (db.insert("toll_passage", null, v) > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_PASSAGE, passageUid, now);
+            }
+            reloadIndex(app);
             EntityBus.publish("toll.changed", CarActor.Reading.ok(System.currentTimeMillis()));
-            if (onDone != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(onDone);
+            if (onDone != null) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(onDone);
+            }
         });
     }
 
@@ -757,26 +800,45 @@ public final class TollTracker {
     public static void updateBooth(Context ctx, long boothId, Double userPrice,
                                    boolean anyDirection, boolean enabled, Runnable onDone) {
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                ContentValues v = new ContentValues();
-                if (userPrice != null && userPrice > 0) v.put("user_price", userPrice); else v.putNull("user_price");
-                if (anyDirection) v.putNull("bearing_deg");
-                v.put("enabled", enabled ? 1 : 0);
-                v.put("updated_ms", System.currentTimeMillis());
-                SQLiteDatabase db = CarDb.get(app).db();
-                db.update("toll_booth", v, "id = ?", new String[]{String.valueOf(boothId)});
-                // Same as "Remember for this booth": earlier unpriced passages take the price.
-                if (userPrice != null && userPrice > 0) {
-                    db.execSQL("UPDATE toll_passage SET cost = ? WHERE booth_id = ? AND cost IS NULL AND dismissed = 0",
-                        new Object[]{userPrice, boothId});
-                }
-                reloadIndex(app);
-            } catch (Throwable t) {
-                Log.w(TAG, "tolls: updateBooth: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            ContentValues v = new ContentValues();
+            if (userPrice != null && userPrice > 0) {
+                v.put("user_price", userPrice);
+            } else {
+                v.putNull("user_price");
             }
+            if (anyDirection) {
+                v.putNull("bearing_deg");
+            }
+            v.put("enabled", enabled ? 1 : 0);
+            v.put("updated_ms", now);
+            if (db.update("toll_booth", v, "id = ?",
+                    new String[]{String.valueOf(boothId)}) > 0) {
+                String bUid = rowUuid(db, "toll_booth", boothId);
+                SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_BOOTH, bUid, now);
+            }
+            if (userPrice != null && userPrice > 0) {
+                List<String> updatedUids = new ArrayList<>();
+                try (Cursor uc = db.rawQuery(
+                        "SELECT uuid FROM toll_passage WHERE booth_id = ? AND cost IS NULL "
+                            + "AND dismissed = 0",
+                        new String[]{String.valueOf(boothId)})) {
+                    while (uc.moveToNext()) {
+                        updatedUids.add(uc.getString(0));
+                    }
+                }
+                db.execSQL("UPDATE toll_passage SET cost = ? WHERE booth_id = ? "
+                    + "AND cost IS NULL AND dismissed = 0", new Object[]{userPrice, boothId});
+                for (String u : updatedUids) {
+                    SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_PASSAGE, u, now);
+                }
+            }
+            reloadIndex(app);
             EntityBus.publish("toll.changed", CarActor.Reading.ok(System.currentTimeMillis()));
-            if (onDone != null) onDone.run();
+            if (onDone != null) {
+                onDone.run();
+            }
         });
     }
 
@@ -786,14 +848,31 @@ public final class TollTracker {
     }
 
     public static void dismissPassage(Context ctx, long passageId, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
             ContentValues v = new ContentValues();
             v.put("dismissed", 1);
-            CarDb.get(app).db().update("toll_passage", v, "id = ?", new String[]{String.valueOf(passageId)});
+            if (db.update("toll_passage", v, "id = ?",
+                    new String[]{String.valueOf(passageId)}) > 0) {
+                String pUid = rowUuid(db, "toll_passage", passageId);
+                SyncJournal.recordUpsert(db, SyncJournal.COL_TOLL_PASSAGE, pUid, now);
+            }
             EntityBus.publish("toll.changed", CarActor.Reading.ok(passageId));
-            if (onDone != null) onDone.run();
+            if (onDone != null) {
+                onDone.run();
+            }
         });
+    }
+
+    private static String rowUuid(SQLiteDatabase db, String table, long id) {
+        try (Cursor c = db.rawQuery("SELECT uuid FROM " + table + " WHERE id = ?",
+                new String[]{String.valueOf(id)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     /** Returns {boothCount, activePassageCount, tileCount}. */

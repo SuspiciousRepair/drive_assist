@@ -48,6 +48,49 @@ public final class Prefs {
     public static boolean getAdbAlwaysOn(Context ctx) { return file(ctx).getBoolean(KEY_ADB_ALWAYS_ON, false); }
     public static void setAdbAlwaysOn(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_ADB_ALWAYS_ON, v).apply(); }
 
+    // --- DriveCompanion Sync (opt-in companion server replication) ---
+    public static final String KEY_SYNC_ENABLED = "sync_enabled";
+    public static final String KEY_SYNC_SERVER_URL = "sync_server_url";
+    public static final String KEY_SYNC_API_TOKEN = "sync_api_token";
+    public static final String KEY_SYNC_VEHICLE_ID = "sync_vehicle_id";
+    public static boolean getSyncEnabled(Context ctx) {
+        return file(ctx).getBoolean(KEY_SYNC_ENABLED, false);
+    }
+
+    public static void setSyncEnabled(Context ctx, boolean v) {
+        file(ctx).edit().putBoolean(KEY_SYNC_ENABLED, v).apply();
+    }
+
+    public static String getSyncServerUrl(Context ctx) {
+        return file(ctx).getString(KEY_SYNC_SERVER_URL, "");
+    }
+
+    public static void setSyncServerUrl(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_SYNC_SERVER_URL, v == null ? "" : v.trim()).apply();
+    }
+
+    public static String getSyncApiToken(Context ctx) {
+        return file(ctx).getString(KEY_SYNC_API_TOKEN, "");
+    }
+    public static void setSyncApiToken(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_SYNC_API_TOKEN, v == null ? "" : v.trim()).apply();
+    }
+
+    public static String getSyncVehicleId(Context ctx) {
+        return file(ctx).getString(KEY_SYNC_VEHICLE_ID, "");
+    }
+
+    public static void setSyncVehicleId(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_SYNC_VEHICLE_ID, v == null ? "" : v.trim()).apply();
+    }
+    public static boolean isDriveCompanionEnabled(Context ctx) {
+        if (ctx == null || !getSyncEnabled(ctx)) {
+            return false;
+        }
+        String url = getSyncServerUrl(ctx);
+        return url != null && !url.trim().isEmpty();
+    }
+
     // --- Phone access (web/PhoneAccess.java) ---
     // Mode: "off" (only while the QR code is shown), "auto" (also on the home
     // Wi-Fi) or "on". The token is what a phone proves it scanned the QR code
@@ -90,11 +133,47 @@ public final class Prefs {
     // --- Dashcam ---
     public static int getDashcamLimitGb(Context ctx) { return file(ctx).getInt("dashcam_limit_gb", 10); }
     public static void setDashcamLimitGb(Context ctx, int v) { file(ctx).edit().putInt("dashcam_limit_gb", v).apply(); }
-    /** The owner's Record switch. modehelper owns the recorder and keeps its
-     * own copy; this one is here so a backup can give it back. Absent until
-     * the owner first touches the switch. */
+    /** Legacy Record switch key; kept for backup compatibility with older builds. */
     public static final String KEY_DASHCAM_ON = "dashcam_on";
     public static void setDashcamOn(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_DASHCAM_ON, v).apply(); }
+    /** Dashcam mode: "off", "events", or "continuous". Migrates from dashcam_on when absent. */
+    public static final String KEY_DASHCAM_MODE = "dashcam_mode";
+    public static String getDashcamMode(Context ctx) {
+        String m = file(ctx).getString(KEY_DASHCAM_MODE, null);
+        if ("off".equals(m) || "events".equals(m) || "continuous".equals(m)) return m;
+        return file(ctx).getBoolean(KEY_DASHCAM_ON, true) ? "continuous" : "off";
+    }
+    public static void setDashcamMode(Context ctx, String mode) {
+        String m = ("off".equals(mode) || "events".equals(mode) || "continuous".equals(mode)) ? mode : "continuous";
+        file(ctx).edit()
+            .putString(KEY_DASHCAM_MODE, m)
+            .putBoolean(KEY_DASHCAM_ON, !"off".equals(m))
+            .apply();
+    }
+    /** Symmetric pre/post clip buffer in Events mode: hardcoded presets 6 s or 10 s. */
+    public static final String KEY_DASHCAM_BUFFER_S = "dashcam_buffer_s";
+    public static int getDashcamBufferSec(Context ctx) {
+        return file(ctx).getInt(KEY_DASHCAM_BUFFER_S, 6) >= 10 ? 10 : 6;
+    }
+    public static void setDashcamBufferSec(Context ctx, int sec) {
+        file(ctx).edit().putInt(KEY_DASHCAM_BUFFER_S, sec >= 10 ? 10 : 6).apply();
+    }
+    /** Emergency braking event trigger (IMU + CAN brake / ESC hazard). On by default. */
+    public static final String KEY_DASHCAM_BRAKE_TRIGGER = "dashcam_brake_trigger";
+    public static boolean getDashcamBrakeTrigger(Context ctx) {
+        return file(ctx).getBoolean(KEY_DASHCAM_BRAKE_TRIGGER, true);
+    }
+    public static void setDashcamBrakeTrigger(Context ctx, boolean v) {
+        file(ctx).edit().putBoolean(KEY_DASHCAM_BRAKE_TRIGGER, v).apply();
+    }
+    /** Manual record button on the left dock rail & floating panel. On by default. */
+    public static final String KEY_DASHCAM_MANUAL_BTN = "dashcam_manual_btn";
+    public static boolean getDashcamManualBtn(Context ctx) {
+        return file(ctx).getBoolean(KEY_DASHCAM_MANUAL_BTN, true);
+    }
+    public static void setDashcamManualBtn(Context ctx, boolean v) {
+        file(ctx).edit().putBoolean(KEY_DASHCAM_MANUAL_BTN, v).apply();
+    }
 
     // --- Drive mode / regen / turbo ---
     public static int getDriveMode(Context ctx, int def) { return file(ctx).getInt("drive", def); }
@@ -130,6 +209,24 @@ public final class Prefs {
     /** Climate card: a third switch tile for the rear defroster. Off by default. */
     public static boolean getRearDefrostTile(Context ctx) { return file(ctx).getBoolean("rear_defrost_tile", false); }
     public static void setRearDefrostTile(Context ctx, boolean v) { file(ctx).edit().putBoolean("rear_defrost_tile", v).apply(); }
+
+    // --- Finger gestures (gesture/GestureActions) ---
+    /** Multi-finger gestures at all. On by default. */
+    public static boolean getGesturesOn(Context ctx) { return file(ctx).getBoolean("gestures_on", true); }
+    public static void setGesturesOn(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_on", v).apply(); }
+    /** Also on other apps' screens (the root reader, TouchDaemon). Off by default. */
+    public static boolean getGesturesAnyScreen(Context ctx) { return file(ctx).getBoolean("gestures_any_screen", false); }
+    public static void setGesturesAnyScreen(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_any_screen", v).apply(); }
+    /** What 3-finger swipes set: the car's own temperature and fan, or the ruler. */
+    public static final String GESTURES_CLIMATE_CAR = "car", GESTURES_CLIMATE_RULER = "ruler";
+    public static String getGesturesClimate(Context ctx) { return file(ctx).getString("gestures_climate", GESTURES_CLIMATE_CAR); }
+    public static void setGesturesClimate(Context ctx, String v) { file(ctx).edit().putString("gestures_climate", v).apply(); }
+    /** 4-finger sideways swipe swaps Drive Assist and CarPlay. On by default. */
+    public static boolean getGesturesCarplaySwipe(Context ctx) { return file(ctx).getBoolean("gestures_carplay_swipe", true); }
+    public static void setGesturesCarplaySwipe(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_carplay_swipe", v).apply(); }
+    /** The action of a 4- or 5-finger tap (a GestureActions id; "none" by default). */
+    public static String getGestureTap(Context ctx, int fingers) { return file(ctx).getString("gesture_tap" + fingers, "none"); }
+    public static void setGestureTap(Context ctx, int fingers, String v) { file(ctx).edit().putString("gesture_tap" + fingers, v).apply(); }
     /** Home cards drop their colour scales (temperature bar, consumption
      * tile) and draw them in the theme's text colours instead. Off by default. */
     public static boolean getCardGrayscale(Context ctx) { return file(ctx).getBoolean("card_grayscale", false); }
@@ -147,11 +244,10 @@ public final class Prefs {
     public static void setObd2Enabled(Context ctx, boolean v) { file(ctx).edit().putBoolean("obd2_enabled", v).apply(); }
 
     // --- Exact energy from CAN (roadcastd, sensors/CanEnergyReader) ---
-    // On by default: CAN is the car's own data, not something the owner sets
-    // up. Only an explicit "off" in System keeps it off.
+    // Always on: CAN is the car's own data, not something the owner sets
+    // up, so there is no switch and no saved value. The key is only the
+    // name of the extra that tells modehelper to run the reader.
     public static final String KEY_CAN_ENERGY = "can_energy";
-    public static boolean getCanEnergyEnabled(Context ctx) { return file(ctx).getBoolean(KEY_CAN_ENERGY, true); }
-    public static void setCanEnergyEnabled(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_CAN_ENERGY, v).apply(); }
 
     // --- Status bar icons ---
     public static boolean getOutTempOn(Context ctx) { return file(ctx).getBoolean("outtemp_on", false); }
@@ -515,6 +611,7 @@ public final class Prefs {
         KEY_SECURITY_PIN_HASH, KEY_SECURITY_PIN_SALT,
         KEY_SECURITY_HOME_LAT, KEY_SECURITY_HOME_LON,
         KEY_SECURITY_LOCKOUT_UNTIL,
+        KEY_SYNC_API_TOKEN,
         KEY_TOLL_LAST_SCANNED_TRIP,
         "can_explore_until"));                   // CAN explorer timer (tools)
     private static final String[] NOT_BACKED_UP_PREFIXES = {
@@ -556,6 +653,7 @@ public final class Prefs {
         "adb_",
         "phone_access_",
         "security_",
+        "sync_",
     };
 
     /** True when a restore that comes from a phone may set this key: a key a

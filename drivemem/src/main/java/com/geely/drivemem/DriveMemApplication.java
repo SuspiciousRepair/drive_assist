@@ -1,23 +1,6 @@
 package com.geely.drivemem;
 
-import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.controls.HelperSync;
-import com.geely.drivemem.hvac.ComfortHub;
-import com.geely.drivemem.net.AbrpUploader;
-import com.geely.drivemem.sensors.CanEnergyReader;
-import com.geely.drivemem.sensors.EnergyIntegrator;
-import com.geely.drivemem.sensors.Obd2Reader;
-import com.geely.drivemem.sensors.TelemetryRollup;
-import com.geely.drivemem.sensors.TelemetrySampler;
-import com.geely.drivemem.state.CarState;
-import com.geely.drivemem.state.CarplayState;
-import com.geely.drivemem.state.ChargeSession;
-import com.geely.drivemem.state.ParkSession;
-import com.geely.drivemem.state.ParkingState;
-import com.geely.drivemem.state.TripSession;
-import com.geely.drivemem.state.ValetSession;
 import com.geely.drivemem.util.AppForeground;
-import com.geely.drivemem.util.DbMigration;
 
 import android.app.Application;
 
@@ -46,46 +29,12 @@ public final class DriveMemApplication extends Application {
         // without this guard that process started a SECOND CarActor, trip and
         // charge state machines, sampler, ABRP and OBD2 reader — double rows in
         // car.db and two readers fighting for the dongle. Recovery needs none of it.
-        if (!isMainProcess(Application.getProcessName(), getPackageName())) return;
+        if (!isMainProcess(Application.getProcessName(), getPackageName())) {
+            return;
+        }
         AppForeground.ensureTracking(this);
-
-        ComfortHub.get(this);
-        CarActor.get(this);
-        // modehelper reports AVAS only when it changes or when asked, so a
-        // fresh process asks once: the hub then knows it before any screen
-        // (Config -> Drive's switch, the Home AVAS button) needs it.
-        HelperSync.queryAvas(this);
-        DbMigration.runOnce(this);
-        // The Spotify sign-in was removed: its stored tokens go. Writes only
-        // the first time; after that it finds nothing.
-        com.geely.drivemem.util.Prefs.dropRemoved(this);
-        TelemetryRollup.runIfDue(this);
-        CarState.ensureSubscribed();
-        ChargeSession.ensureSubscribed(this);
-        TelemetrySampler.ensureSubscribed(this);
-        TripSession.ensureSubscribed(this);
-        ParkSession.ensureSubscribed(this);
-        ParkingState.ensureSubscribed(this);
-        ValetSession.ensureSubscribed(this);
-        EnergyIntegrator.ensureSubscribed(this);
-        // Battery power/V/A from the best measured source (CAN, else OBD2),
-        // derived in the hub: CLAUDE.md rule 7.
-        com.geely.drivemem.sensors.EnergyHub.register(CarActor.get(this));
-        com.geely.drivemem.sensors.LocationHub.register(this, CarActor.get(this));
-        // Keeps the GPS producing fixes for that key, MQTT or not.
-        com.geely.drivemem.sensors.GpsOwner.ensure(this);
-        Obd2Reader.ensureStarted(this);   // no-ops unless obd2_enabled is set
-        com.geely.drivemem.sensors.BatteryHealth.ensureSubscribed(this);   // keeps obd.soh
-        com.geely.drivemem.state.CarDiary.ensureSubscribed(this);          // auto iTPMS diary events
-        com.geely.drivemem.sensors.Aux12vMonitor.ensureSubscribed(this);   // keeps car.aux_12v_v history
-        CanEnergyReader.ensureStarted(this);   // no-ops unless can_energy is set
-        com.geely.drivemem.sensors.ImuHub.ensureStarted(this);
-        // The brake pedal (can.brake) for the dashcam's subtitle line.
-        com.geely.drivemem.sensors.DashBrake.ensureSubscribed(this);
-        AbrpUploader.ensureSubscribed(this);
-        CarplayState.ensureSubscribed(this);
-        com.geely.drivemem.util.SecurityLock.ensureSubscribed(this);
-        com.geely.drivemem.state.TollTracker.ensureSubscribed(this);
+        com.geely.drivemem.gesture.GestureWindow.install(this);
+        AppGraph.bootstrap(this);
     }
 
     /** True for the app's main process (no ":suffix"). An unknown name counts

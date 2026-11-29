@@ -1,6 +1,6 @@
 # Hardware Dashcam Architecture
 
-Technical specification for the continuous multi-camera hardware dashcam subsystem, including video pipeline architecture, WebVTT telemetry sidecar generation, crash resilience mechanisms, storage lifecycle, and Home Assistant integration.
+Technical specification for the multi-camera hardware dashcam subsystem (modes **Off**, **Events** and **Continuous**), including video pipeline architecture, WebVTT telemetry sidecar generation, crash resilience mechanisms, storage lifecycle, and Home Assistant integration.
 
 ---
 
@@ -45,11 +45,14 @@ The dashcam is implemented as a headless, privileged background service running 
 The recorder is controlled via explicit broadcast intents:
 
 ```bash
-# Start recording
-am broadcast -a com.geely.modehelper.DASHCAM --ei on 1
+# Start continuous recording
+am broadcast -a com.geely.modehelper.DASHCAM --es mode continuous --ei on 1
+
+# Events-only mode (RAM pre-roll, writes only on triggers)
+am broadcast -a com.geely.modehelper.DASHCAM --es mode events --ei on 2
 
 # Stop recording
-am broadcast -a com.geely.modehelper.DASHCAM --ei on 0
+am broadcast -a com.geely.modehelper.DASHCAM --es mode off --ei on 0
 ```
 
 ### Cars It Runs On
@@ -91,15 +94,26 @@ car has confirmed what the values mean.
 ### Operational Lifecycle
 
 1. **Auto-Start**: Triggers once on system boot after the first successful vehicle property read. Only on a car that reports the 360 cameras (see above).
-2. **Continuous Operation**: Records continuously across all vehicle states, including `PARK`, with one exception: **Park monitoring**.
-   - With the Park monitoring switch on, after 30 uninterrupted seconds in `PARK` the recorder writes nothing until something moves. The encoder keeps running; a hardware decoder turns one key frame a second back into a picture (`KeyframeMotion`), and `MotionGate` compares it with the scene it has learned. The last 6 s of video wait in memory (`PreRoll`).
+2. **Recording Modes (`Off` · `Events` · `Continuous`)**:
+   - **Off**: cameras and recorder are stopped (`state=stopped`). Nothing is buffered or saved.
+   - **Continuous**: Records continuously in 5-minute segments across all vehicle states, except when **Park monitoring** is on. An automatic event does not make a separate clip: it only adds a cue to the open clip's subtitles (see section 3).
+   - **Events**: Keeps the last **6 s or 10 s** (`dashcam_buffer_s`, configurable in Config → Dashcam) in RAM (`PreRoll`) with **zero continuous flash writes** (`state=standby`). A clip is written only on a trigger: the pre-roll, then the same 6 s or 10 s after the trigger (plus 1 s), with synchronized `.vtt` subtitles. The triggers:
+     - **Impact**, at 10 km/h or more, with its side in the car's frame: front, rear, left, right, or a bump from below (`ImuHub`, the same detector as the Car Diary's jolts).
+     - **Emergency braking**, at 15 km/h or more with the brake pedal pressed: a hard deceleration on the accelerometer, or the ESC emergency-stop hazard signal on CAN (`ESC_HAZActive`). It has its own switch in Config → Dashcam (on by default).
+     - **Parked motion**, only with **Park monitoring** on (below).
+     - The **camera button** (side rail or floating panel): a manual recording.
+     In Park with Park monitoring off, Events mode pauses EVS + encoder after 30 s (`state=paused_park`) and resumes automatically when leaving Park.
+   - **Manual recording** (the camera button, also in Park): records until you tap again, for at most 30 minutes, or until the car goes off (`state=manual`, `manual_since`). Its clip (`_manual`) is held in `keep/`. Clips from automatic events are not held: they stay in the ring buffer like any other clip.
+   - The CAN airbag crash output (`ACU_CrashOutputSts`) and the radar's AEB status and warning (`FRS_AEB_Status`, `FRS_AEB_WarningType`) are only logged (`CanSafetyMonitor`, logcat `can safety:`): nothing triggers on them yet.
+   - Not car-tested: real impacts and real emergency braking.
+   - **Park monitoring** (works **only while the car is awake** — car on, charging, or Parking Mode; cameras power off when the car sleeps): after 30 uninterrupted seconds in `PARK` the recorder writes nothing until something moves. The encoder keeps running; a hardware decoder turns one key frame a second back into a picture (`KeyframeMotion`), and `MotionGate` compares it with the scene it has learned. The last `N` s of video wait in memory (`PreRoll`).
    - On motion a clip named `dash_<time>_park` opens with that pre-roll and closes when it has been quiet for about 14 s. These are ordinary ring-buffer clips; nothing is held.
-   - When the car leaves `PARK` the watch ends (within about 5 s: the helper reads the gear every 4 s) and the pre-roll opens the ordinary clip that follows, so a drive starts a few seconds before the shift. A parked clip still open then is closed, and the drive gets its own clip.
+   - When the car leaves `PARK` the watch ends (within about 5 s: the helper reads the gear every 4 s) and in Continuous mode the pre-roll opens the ordinary clip that follows, so a drive starts a few seconds before the shift. A parked clip still open then is closed, and the drive gets its own clip.
    - The pre-roll never spans a sleep: frames more than 2 s apart are not one piece of video, and what was kept before is dropped.
    - If the decoder cannot start, or analyses none of 15 key frames in a row (`MotionStall`), the watch is given up until the car leaves `PARK` and the recorder writes continuously. A dead detector must never mean no recording.
 3. **Close Before Sleep**: The unit suspends rather than shutting down. When the car goes off it first broadcasts `ACTION_SHUTDOWN_HU` (vendor) and the cameras stop at that moment; the screen goes off about three seconds later. On the first of these, or on CarPowerManager `SUSPEND_ENTER`, the open segment closes at once (a fragmented MP4 needs no key frame to end), and the next one starts at the first key frame when pictures return. `SHUTDOWN_ENTER` stops the recorder cleanly.
 4. **Self-Restart**: If the recording loop stops on its own (EVS not ready, a codec error), ModeHelper restarts it while recording is wanted: at once, then after 30 s, 1, 2, 4, 8 and at most 10 minutes. Turning the dashcam off is never undone.
-5. **Status File**: `dashcam/recorder.state` holds `state`, the open segment's `stem`, a `beat` refreshed every 5 s, and the last `error`. Drive Assist reads it to show the live segment as recording and to refuse recovering it.
+5. **Status File**: `dashcam/recorder.state` holds `state` (`recording`, `watching`, `standby`, `manual`, `paused_park` or `stopped`), the open segment's `stem`, a `beat` refreshed every 5 s, the last `error`, the recording `mode` (`off`, `events`, `continuous`), and `manual_since` (wall-clock ms) while a manual recording runs. Drive Assist reads it to show the live segment as recording and to refuse recovering it.
 6. **Graceful Teardown**: Intercepts `Intent.ACTION_SHUTDOWN` to write the last fragment and the segment index before the process dies. `adb reboot` bypasses the framework shutdown, so it never sends this broadcast and always leaves the active segment as an orphan.
 
 ---
@@ -179,8 +193,9 @@ WEBVTT
 | **Speed** | VHAL | `291504647` (`PERF_VEHICLE_SPEED`, km/h) |
 | **Speed change** | from the speed | `↑` rising or `↓` falling by 2 km/h a second or more; doubled (`↑↑`, `↓↓`) at 10 km/h a second or more, about 0.28 g. Nothing when steady |
 | **Gear** | VHAL | `289408001` (`GEAR_SELECTION`: 1=N, 2=R, 4=P, 8=D) |
-| **Brake pedal** | CAN, through Drive Assist | `BRAKE` while the pedal switch is pressed (the hub's `can.brake`, `ESC_BrakePedalSwitchStatus`). Only with the CAN reader on |
+| **Brake pedal** | CAN, through Drive Assist | `BRAKE` while the pedal switch is pressed (the hub's `can.brake`, `ESC_BrakePedalSwitchStatus`). Only while the CAN reader is live |
 | **Speed limit** | VHAL | camera sign, then navigation limit, then navigation speed; only plausible values (5-200) |
+| **Event cue** | Drive Assist / the recorder | for about 2.5 s after an event, the line ends with the event: `IMPACT FRONT 1.2g` (`FRONT`, `REAR`, `LEFT`, `RIGHT`), `BUMP 0.9g`, `EMERGENCY BRAKE 0.6g`, `EMERGENCY BRAKE (ESC)`, or `MANUAL` when a manual recording starts |
 
 The arrow is the change of the speed, not a pedal. So `↓` also shows a
 lift-off that slows the car by regeneration. There is no accelerator signal.
@@ -191,7 +206,7 @@ on with a broadcast (`DashBrake` to `BrakeSignal`): once when the pedal
 changes, and again every 2 s while it is pressed. The helper believes
 "pressed" for 5 s after it last heard it, so the line cannot go on saying
 `BRAKE` if Drive Assist stops. A tap shorter than a second still reaches one
-line. With the CAN reader off (Config > System; it is on by default) there
+line. While the CAN reader is down (its status is in Config > System) there
 is no `BRAKE` at all: the line cannot tell "not pressed" from "not known".
 
 The outside temperature and the compass heading are no longer written, and

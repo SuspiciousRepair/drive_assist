@@ -55,4 +55,20 @@ public class EnergySankeyViewTest {
         assertEquals("<1", EnergySankeyView.value(0.005, EnergySankeyView.UNIT_PCT, 1.41, 4.2));
         assertEquals("—", EnergySankeyView.value(0.52, EnergySankeyView.UNIT_WH_KM, 1.41, 0));
     }
+
+    // The 2026-11-29 09:54 downhill trip: the battery ended 0.008 kWh
+    // fuller. It goes on the right as a fourth part, so the two sides add
+    // up (regen = drive + climate + other + to battery); it was a clamped
+    // "Battery 0" on the left, and the right came up 0.008 short.
+    @Test public void aBatteryThatEndedFullerIsAPartOnTheRight() {
+        double[] p = EnergySankeyView.rightParts(0.1451, 0.03, 0.0385, -0.0079);
+        assertEquals(4, p.length);
+        assertEquals(0.0079, p[3], 1e-12);
+        assertEquals(0.2215, p[0] + p[1] + p[2] + p[3], 1e-9);
+    }
+
+    @Test public void aBatteryThatGaveIsNotAPart() {
+        assertEquals(3, EnergySankeyView.rightParts(1.0, 0.2, 0.1, 1.1).length);
+        assertEquals(3, EnergySankeyView.rightParts(1.0, 0.2, 0.1, 0).length);
+    }
 }

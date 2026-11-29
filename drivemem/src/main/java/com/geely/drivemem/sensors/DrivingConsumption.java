@@ -150,9 +150,13 @@ public final class DrivingConsumption {
     }
 
     /** Headline efficiency (kWh/100km) for a drive: net energy (spent minus
-     * regen) when it's a positive load, falling back to gross energy spent
-     * when net isn't (a regen-heavy trip shouldn't read as "0" consumption).
-     * 0 below the 200m qualifying-distance floor.
+     * regen) over the distance. Below zero when regen gave back more than
+     * the drive spent (a downhill trip): the battery ended fuller, and the
+     * number says so, the same as the trip's net energy and its split.
+     * It used to fall back to the gross energy spent there, so a trip with
+     * -0.0 kWh net read 121 Wh/km beside a split that added up to -6.
+     * 0 means "no value": below the 200m qualifying-distance floor, or no
+     * energy at all. Displays test != 0, not > 0.
      *
      * The one formula behind the day overview, every completed trip row, the
      * still-driving trip on the daily stats page, and the live journey card
@@ -166,9 +170,8 @@ public final class DrivingConsumption {
      */
     public static double efficiencyKwh100km(double distanceKm, double spentKwh, double regenKwh) {
         if (distanceKm <= 0.2) return 0;
-        double netKwh = spentKwh - regenKwh;
-        if (netKwh > 0) return netKwh / distanceKm * 100.0;
-        return spentKwh > 0 ? spentKwh / distanceKm * 100.0 : 0;
+        if (!(spentKwh > 0) && !(regenKwh > 0)) return 0;
+        return (spentKwh - regenKwh) / distanceKm * 100.0;
     }
 
     /** Nameplate pack energy, same value ChargeSession uses for time-to-full. */

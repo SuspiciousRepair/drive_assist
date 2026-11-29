@@ -40,6 +40,7 @@
         android:label="Drive Assist"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:usesCleartextTraffic="true"
         android:allowBackup="false">
 
         <activity android:name=".ui.ComfortActivity" android:exported="true"

@@ -131,6 +131,7 @@ public final class DbMerge {
             }
         }
         // 3. The backup's rows go in with their ids unchanged.
+        Map<String, Long> skipped = new LinkedHashMap<>();
         for (String t : tables) {
             String cl = commonColumns(db, t);
             if ("diary_event".equals(t) && db.columns("main", t).contains("uuid")
@@ -141,14 +142,37 @@ public final class DbMerge {
             if (("toll_booth".equals(t) || "toll_passage".equals(t) || "parking_cost".equals(t))
                     && db.columns("main", t).contains("uuid")
                     && db.columns("old", t).contains("uuid")) {
-                mergeUniqueUuid(db, t, cl, r);
+                mergeUniqueUuid(db, t, cl, r, skipped);
+                continue;
+            }
+            if (("trip".equals(t) || "charge_session".equals(t) || "valet_session".equals(t)
+                    || "trip_edit".equals(t) || "battery_health_reading".equals(t)
+                    || "aux_12v_reading".equals(t))
+                    && db.columns("main", t).contains("uid")
+                    && db.columns("old", t).contains("uid")) {
+                mergeUniqueUuid(db, t, cl, r, skipped);
                 continue;
             }
             db.exec("INSERT INTO main." + t + " (" + cl + ") SELECT " + cl + " FROM old." + t);
         }
+        // 3b. Child rows imported from the backup whose parent was skipped as a duplicate
+        //     must repoint from old.<parent>.id to the surviving main.<parent>.id.
+        remapChildRefsForDuplicates(db, tables, "trip_energy_segment", "trip_id", "trip", "uid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "trip_point", "trip_id", "trip", "uid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "trip_edit", "trip_id", "trip", "uid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "toll_passage", "trip_id", "trip", "uid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "charge_stop_event", "session_id", "charge_session", "uid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "parking_cost", "valet_id", "valet_session", "uid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "toll_passage", "booth_id", "toll_booth", "uuid", r, skipped);
         if (!db.columns("main", "daily_stat").isEmpty() && !db.columns("old", "daily_stat").isEmpty()) {
             String cl = commonColumns(db, "daily_stat");
             db.exec("INSERT OR IGNORE INTO main.daily_stat (" + cl + ") SELECT " + cl + " FROM old.daily_stat");
+        }
+        if (!db.columns("main", "domain_config").isEmpty()
+                && !db.columns("old", "domain_config").isEmpty()) {
+            String cl = commonColumns(db, "domain_config");
+            db.exec("INSERT OR IGNORE INTO main.domain_config (" + cl
+                + ") SELECT " + cl + " FROM old.domain_config");
         }
         // 4. AUTOINCREMENT must hand out ids above everything now present.
         for (String t : tables) {
@@ -190,14 +214,49 @@ public final class DbMerge {
             + liveUuids + ")", off, off, off);
     }
 
-    /** Tables with UNIQUE(uuid) (and optional UNIQUE(source, external_id) on toll_booth):
-     * keep the live row on conflict so user prices, dismissed flags and
-     * parking edits survive restores. */
-    private static void mergeUniqueUuid(Sql db, String table, String cl, Result r) throws Exception {
+    /** Tables with UNIQUE(uuid)/UNIQUE(uid): keep the live row on conflict so user edits
+     * survive restores, and track how many backup rows were skipped for FK remapping. */
+    private static void mergeUniqueUuid(Sql db, String table, String cl, Result r,
+                                        Map<String, Long> skipped) throws Exception {
         long beforeCount = db.queryLong("SELECT COUNT(*) FROM main." + table);
         db.exec("INSERT OR IGNORE INTO main." + table + " (" + cl + ") SELECT " + cl + " FROM old." + table);
         long afterCount = db.queryLong("SELECT COUNT(*) FROM main." + table);
-        r.added.put(table, afterCount - beforeCount);
+        long inserted = afterCount - beforeCount;
+        long dup = r.added.get(table) - inserted;
+        if (dup > 0) {
+            skipped.put(table, dup);
+        }
+        r.added.put(table, inserted);
+    }
+
+    private static void remapChildRefsForDuplicates(
+            Sql db, List<String> tables, String child, String fkCol, String parent,
+            String uidCol, Result r, Map<String, Long> skipped) throws Exception {
+        Long dupCount = skipped.get(parent);
+        if (dupCount == null || dupCount <= 0) {
+            return;
+        }
+        if (!tables.contains(child) || !tables.contains(parent)) {
+            return;
+        }
+        Long childOff = r.offsets.get(child);
+        Long parentOff = r.offsets.get(parent);
+        if (childOff == null || childOff <= 0 || parentOff == null || parentOff <= 0) {
+            return;
+        }
+        if (!db.columns("main", parent).contains(uidCol)
+                || !db.columns("old", parent).contains(uidCol)
+                || !db.columns("main", child).contains(fkCol)) {
+            return;
+        }
+        db.exec("UPDATE main." + child + " SET " + fkCol + " = ("
+            + "SELECT m.id FROM old." + parent + " o "
+            + "JOIN main." + parent + " m ON m." + uidCol + " = o." + uidCol + " AND m.id > ? "
+            + "WHERE o.id = main." + child + "." + fkCol + ") "
+            + "WHERE id <= ? AND " + fkCol + " IN ("
+            + "SELECT o.id FROM old." + parent + " o WHERE o." + uidCol + " IN ("
+            + "SELECT " + uidCol + " FROM main." + parent + " WHERE id > ? AND " + uidCol + " IS NOT NULL))",
+            parentOff, childOff, parentOff);
     }
 
     private static String commonColumns(Sql db, String t) throws Exception {

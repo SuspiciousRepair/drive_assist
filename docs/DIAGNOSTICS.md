@@ -35,8 +35,8 @@ not from any Settings UI) write a plain-text file to
 | `obd2-reading.log` | `Obd2Reader` | Capped at 5 MB — deletes and restarts itself once exceeded. |
 | `obd2-events.log` | `Obd2Reader` — why there is no reading: connect failures, link lost, rounds the car did not answer, with the raw answer | Capped at 1 MB, same self-rotation. |
 | `abrp-attempt.log` | `AbrpUploader` | Capped at 5 MB, same self-rotation. |
-| `can-events.log` | `CanEventLog` — "Exact energy" (CAN): the app's connection to the CAN reader, modehelper's reports on it (started and why, failed), and each trip that ended with no split, and why | Capped at 1 MB, same self-rotation. Only changes are written. |
-| `car-events.log` | `LockEventLog` — when the car was locked and unlocked | Capped at 1 MB, same self-rotation. Only changes are written. |
+| `can-events.log` | `CanEventLog` — Car data (CAN): the app's connection to the CAN reader, modehelper's reports on it (started and why, failed), and each trip that ended with no split, and why | Capped at 1 MB, same self-rotation. Only changes are written. |
+| `car-events.log` | `LockEventLog` — when the car was locked and unlocked; `HelperEvents` — ModeHelper's lines: the car's own day/night message to the cluster, and what ModeHelper sent the cluster after each car start (`cluster: …`) | Capped at 1 MB, same self-rotation. Lock lines: only changes are written. Cluster lines: two at every car start (15 s and 90 s), even when nothing changed, and one each time the car sends its day/night message. |
 
 All are read with `adb pull` after reproducing whatever is being diagnosed;
 neither uploads anywhere.

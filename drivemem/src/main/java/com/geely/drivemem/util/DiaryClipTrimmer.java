@@ -53,11 +53,14 @@ public final class DiaryClipTrimmer {
         if (clipName.contains("/") || clipName.contains("\\") || clipName.contains("..")) return;
         File f = new File(dir(ctx), clipName);
         if (f.exists()) f.delete();
+        File vtt = new File(dir(ctx), Clips.name(f) + ".vtt");
+        if (vtt.exists()) vtt.delete();
     }
 
     /** Finds the closed dashcam clip covering targetWallMs and extracts a lossless
-     * 5-second slice into diary_clips/. Returns null while the covering segment is
-     * still recording; the caller retries once it is closed.
+     * 5-second slice into diary_clips/ along with its time-shifted .vtt telemetry
+     * sidecar. Returns null while the covering segment is still recording; the
+     * caller retries once it is closed.
      * Must be called off the UI thread. Returns the saved basename, or null on failure. */
     public static String captureFiveSecondClip(Context ctx, long targetWallMs, String uuid) {
         List<Clips.Clip> all = Clips.list(ctx);
@@ -74,10 +77,15 @@ public final class DiaryClipTrimmer {
         long startUs = Math.max(0L, (offsetMs - PRE_MS) * 1000L);
         long endUs = (offsetMs + POST_MS) * 1000L;
 
-        String outName = "incident_" + uuid.substring(0, Math.min(8, uuid.length())) + ".mp4";
+        String stem = "incident_" + uuid.substring(0, Math.min(8, uuid.length()));
+        String outName = stem + ".mp4";
         File outFile = new File(dir(ctx), outName);
-        boolean ok = trimMp4(match.mp4, outFile, startUs, endUs);
-        if (ok && outFile.exists() && outFile.length() > 1024) {
+        long basePtsUs = trimMp4(match.mp4, outFile, startUs, endUs);
+        if (basePtsUs >= 0L && outFile.exists() && outFile.length() > 1024) {
+            if (match.vtt != null && match.vtt.exists()) {
+                File outVtt = new File(dir(ctx), stem + ".vtt");
+                trimVtt(match.vtt, outVtt, basePtsUs, endUs);
+            }
             Log.i(CarAccess.TAG, "diary clip: saved " + outName + " (" + (outFile.length() / 1024)
                 + " KB) from " + match.mp4.getName() + " offset=" + (offsetMs / 1000L) + "s");
             return outName;
@@ -138,7 +146,10 @@ public final class DiaryClipTrimmer {
         return rel;
     }
 
-    private static boolean trimMp4(File src, File dst, long startUs, long endUs) {
+    /** Trims video from startUs..endUs and returns the first written sample's
+     * original PTS (basePtsUs >= 0) so the .vtt sidecar can be time-shifted to
+     * match the exact sync frame, or -1 on failure. */
+    private static long trimMp4(File src, File dst, long startUs, long endUs) {
         MediaExtractor extractor = new MediaExtractor();
         MediaMuxer muxer = null;
         boolean started = false;
@@ -155,7 +166,7 @@ public final class DiaryClipTrimmer {
                     break;
                 }
             }
-            if (videoTrack < 0) return false;
+            if (videoTrack < 0) return -1L;
             extractor.selectTrack(videoTrack);
             extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
 
@@ -196,10 +207,10 @@ public final class DiaryClipTrimmer {
                 frames++;
                 extractor.advance();
             }
-            return frames > 0;
+            return frames > 0 ? basePts : -1L;
         } catch (Throwable t) {
             Log.w(CarAccess.TAG, "diary clip trim failed: " + t);
-            return false;
+            return -1L;
         } finally {
             try { extractor.release(); } catch (Throwable ignored) {}
             if (muxer != null) {
@@ -207,5 +218,81 @@ public final class DiaryClipTrimmer {
                 try { muxer.release(); } catch (Throwable ignored) {}
             }
         }
+    }
+
+    /** Slices a WebVTT telemetry sidecar to [basePtsUs, endUs] and shifts cue
+     * timestamps by -basePtsUs so subtitles stay in sync with the trimmed MP4.
+     * Pure Java (unit-tested on desktop JVM). */
+    static boolean trimVtt(File srcVtt, File dstVtt, long basePtsUs, long endUs) {
+        if (srcVtt == null || !srcVtt.isFile() || dstVtt == null || basePtsUs < 0L) return false;
+        int written = 0;
+        StringBuilder out = new StringBuilder("WEBVTT\n\n");
+        try (java.io.BufferedReader r = new java.io.BufferedReader(
+                new java.io.InputStreamReader(new java.io.FileInputStream(srcVtt), java.nio.charset.StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                int arrow = line.indexOf(" --> ");
+                if (arrow < 0) continue;
+                long fromUs = parseVttUs(line.substring(0, arrow).trim());
+                long toUs = parseVttUs(line.substring(arrow + 5).trim());
+                StringBuilder text = new StringBuilder();
+                String body;
+                while ((body = r.readLine()) != null && !body.trim().isEmpty()) {
+                    if (text.length() > 0) text.append('\n');
+                    text.append(body);
+                }
+                if (fromUs < 0 || toUs <= fromUs || text.length() == 0) continue;
+                if (toUs <= basePtsUs || fromUs > endUs) continue;
+                long relFrom = Math.max(0L, fromUs - basePtsUs);
+                long relTo = Math.max(relFrom + 1_000L, Math.min(toUs, endUs) - basePtsUs);
+                out.append(formatVttUs(relFrom)).append(" --> ").append(formatVttUs(relTo))
+                   .append('\n').append(text).append("\n\n");
+                written++;
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+        if (written == 0) return false;
+        try (java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(
+                new java.io.FileOutputStream(dstVtt), java.nio.charset.StandardCharsets.UTF_8)) {
+            w.write(out.toString());
+            return true;
+        } catch (Throwable t) {
+            if (dstVtt.exists()) dstVtt.delete();
+            return false;
+        }
+    }
+
+    static long parseVttUs(String ts) {
+        if (ts == null) return -1L;
+        int space = ts.indexOf(' ');
+        if (space >= 0) ts = ts.substring(0, space);
+        String[] parts = ts.split(":");
+        if (parts.length < 2 || parts.length > 3) return -1L;
+        try {
+            long h = parts.length == 3 ? Long.parseLong(parts[0]) : 0L;
+            long m = Long.parseLong(parts[parts.length - 2]);
+            String secStr = parts[parts.length - 1];
+            int dot = secStr.indexOf('.');
+            long s = dot < 0 ? Long.parseLong(secStr) : Long.parseLong(secStr.substring(0, dot));
+            long ms = 0L;
+            if (dot >= 0) {
+                String frac = secStr.substring(dot + 1);
+                while (frac.length() < 3) frac += "0";
+                ms = Long.parseLong(frac.substring(0, 3));
+            }
+            return ((h * 3600L + m * 60L + s) * 1000L + ms) * 1000L;
+        } catch (NumberFormatException e) {
+            return -1L;
+        }
+    }
+
+    static String formatVttUs(long us) {
+        long ms = Math.max(0L, us / 1000L);
+        long h = ms / 3_600_000L;
+        long m = (ms / 60_000L) % 60L;
+        long s = (ms / 1_000L) % 60L;
+        long f = ms % 1_000L;
+        return String.format(java.util.Locale.US, "%02d:%02d:%02d.%03d", h, m, s, f);
     }
 }

@@ -76,10 +76,11 @@ public class TelemetryActivity extends Activity {
     // open section survives a theme change as an intent extra and renumbering
     // would land somebody on the wrong page.
     private static final int SEC_DOORS = 4;
+    public static final String EXTRA_SECTION = "section";
     // The dashcam's recordings. A SECTION and not its own screen, so the sidebar
     // is always there to leave by — which is why this one needs no back button
     // while a standalone Activity did.
-    private static final int SEC_CLIPS = 5;
+    public static final int SEC_CLIPS = 5;
     // 6 and 7 were Charging and Stats. Both moved to the main screen's dock
     // and their sections were removed — the numbers stay retired, never
     // reused, by the same "never renumbered" rule.
@@ -103,6 +104,10 @@ public class TelemetryActivity extends Activity {
     private static final int SEC_SECURITY = 17;
     // Automatic OSM tolls integration (TelemetryTollsSection). Appended.
     static final int SEC_TOLLS = 18;
+    // Self-hosted DriveCompanion sync integration (TelemetryCompanionSection). Appended.
+    static final int SEC_COMPANION = 19;
+    // Multi-finger gestures (TelemetryGesturesSection). Appended.
+    static final int SEC_GESTURES = 20;
 
     private final List<TextView> navItems = new ArrayList<>();
     private TextView status;                  // recreated by each panel that needs it
@@ -114,6 +119,7 @@ public class TelemetryActivity extends Activity {
     private TelemetryDriveSection driveSection;
     private TelemetryObdSection obdSection;
     private TelemetryAbrpSection abrpSection;
+    private TelemetryCompanionSection companionSection;
     private TelemetryIntegrationsSection integrationsSection;
     private TelemetrySystemSection systemSection;
     private TelemetryBarSection barSection;
@@ -203,6 +209,7 @@ public class TelemetryActivity extends Activity {
         nav.addView(sideGroupLabel(getString(R.string.cfg_group_car)));
         nav.addView(navItem(getString(R.string.cfg_nav_drive), SEC_DRIVE));
         nav.addView(navItem(getString(R.string.cfg_nav_doors), SEC_DOORS));
+        nav.addView(navItem(getString(R.string.cfg_nav_gestures), SEC_GESTURES));
         nav.addView(navItem(getString(R.string.cfg_nav_diary), SEC_DIARY));
         nav.addView(navItem(getString(R.string.cfg_nav_clips), SEC_CLIPS));
 
@@ -340,11 +347,13 @@ public class TelemetryActivity extends Activity {
         // A section that is replaced must not act later (its Record switch
         // re-check). removeAllViews() detaches it; this also covers a section
         // that was never attached to a window.
+        if (idx != SEC_CLIPS && content != null) content.removeCallbacks(clipsRecheck);
         if (clipsSection != null) { clipsSection.cancelPending(); clipsSection = null; }
         content.removeAllViews();
         integrationsSection = null;
         obdSection = null;
         abrpSection = null;
+        companionSection = null;
         Integrations.Integration integration = Integrations.forSection(idx);
         if (integration != null) content.addView(integrationHeader(integration));
         switch (idx) {
@@ -355,6 +364,7 @@ public class TelemetryActivity extends Activity {
                 content.addView(mqttSection);
                 break;
             case SEC_DOORS: content.addView(new TelemetryDoorsSection(this)); break;
+            case SEC_GESTURES: content.addView(new TelemetryGesturesSection(this)); break;
             case SEC_CLIPS:
                 clipsSection = new TelemetryClipsSection(this, () -> selectSection(SEC_CLIPS));
                 content.addView(clipsSection);
@@ -371,8 +381,12 @@ public class TelemetryActivity extends Activity {
                 abrpSection = new TelemetryAbrpSection(this);
                 content.addView(abrpSection);
                 break;
+            case SEC_COMPANION:
+                companionSection = new TelemetryCompanionSection(this);
+                content.addView(companionSection);
+                break;
             case SEC_MUSIC: content.addView(new TelemetryMusicSection(this)); break;
-            case SEC_DIARY: content.addView(new TelemetryDiarySection(this)); break;
+            case SEC_DIARY: content.addView(new TelemetryDiarySection(this, () -> selectSection(SEC_CLIPS))); break;
             case SEC_OEM_TEXT: content.addView(new TelemetryOemTextSection(this)); break;
             case SEC_TOLLS: content.addView(new TelemetryTollsSection(this)); break;
             case SEC_SECURITY: content.addView(new TelemetrySecuritySection(this)); break;
@@ -412,6 +426,7 @@ public class TelemetryActivity extends Activity {
         return k.toArray(new String[0]);
     }
     private AbrpUploader.Listener abrpDebugListener;
+    private com.geely.drivemem.sync.DriveSyncManager.Listener syncDebugListener;
 
     // Subscribe listeners for the OBD section — UI building happens in
     // TelemetryObdSection.constructor. Listeners are unsubscribed in onDestroy().
@@ -421,13 +436,23 @@ public class TelemetryActivity extends Activity {
             for (String k : energyPanelKeys()) com.geely.drivemem.car.EntityBus.unsubscribe(k, energyHubListener);
         }
         if (abrpDebugListener != null) AbrpUploader.unsubscribe(abrpDebugListener);
+        if (syncDebugListener != null) {
+            com.geely.drivemem.sync.DriveSyncManager.unsubscribe(syncDebugListener);
+        }
         energyHubListener = null; abrpDebugListener = null;
+        syncDebugListener = null;
 
         if (abrpSection != null) {
             final TelemetryAbrpSection sec = abrpSection;
             abrpDebugListener = () -> runOnUiThread(sec::updateAbrpDisplay);
             AbrpUploader.subscribe(abrpDebugListener);
             sec.updateAbrpDisplay();
+        }
+        if (companionSection != null) {
+            final TelemetryCompanionSection sec = companionSection;
+            syncDebugListener = () -> runOnUiThread(sec::updateSyncDisplay);
+            com.geely.drivemem.sync.DriveSyncManager.subscribe(syncDebugListener);
+            sec.updateSyncDisplay();
         }
         if (obdSection == null) return;
         final TelemetryObdSection obd = obdSection;
@@ -631,8 +656,22 @@ public class TelemetryActivity extends Activity {
         if (integrationsSection != null) integrationsSection.refresh();
     }
 
+    private final Runnable clipsRecheck = () -> {
+        if (section == SEC_CLIPS && !isFinishing() && !isDestroyed()) {
+            selectSection(SEC_CLIPS);
+        }
+    };
+
+    /** Schedules one live re-check of recorder.state after a mode tap (survives refresh). */
+    void scheduleClipsRecheck() {
+        if (content == null) return;
+        content.removeCallbacks(clipsRecheck);
+        content.postDelayed(clipsRecheck, com.geely.drivemem.util.Clips.RECHECK_MS);
+    }
+
     @Override protected void onDestroy() {
         super.onDestroy();
+        if (content != null) content.removeCallbacks(clipsRecheck);
         if (clipsSection != null) { clipsSection.cancelPending(); clipsSection = null; }
         if (carActorSubscribed) {
             EntityBus.unsubscribe("car.drive_mode", driveListener);
@@ -642,5 +681,8 @@ public class TelemetryActivity extends Activity {
             for (String k : energyPanelKeys()) com.geely.drivemem.car.EntityBus.unsubscribe(k, energyHubListener);
         }
         if (abrpDebugListener != null) AbrpUploader.unsubscribe(abrpDebugListener);
+        if (syncDebugListener != null) {
+            com.geely.drivemem.sync.DriveSyncManager.unsubscribe(syncDebugListener);
+        }
     }
 }

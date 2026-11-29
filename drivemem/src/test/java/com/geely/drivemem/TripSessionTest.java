@@ -124,6 +124,81 @@ public class TripSessionTest {
         assertFalse(TripSession.isParkGraceScheduled());
     }
 
+    // Owner, 2026-11-29: a trip is saved at the shift to Park, so it can be
+    // opened and edited during the 75 s grace. Driving again inside the
+    // grace takes the saved row back and the same trip goes on.
+    @Test
+    public void tripIsSavedAtParkAndTakenBackWhenDrivingResumes() {
+        long[] c = TripSession.countingStoreForTesting();
+        long t0 = 100_000L;
+        shiftFromPark(Modes.DRIVE_COMFORT, t0);
+        TripSession.setTestCurrentOdoKm(1002.0);
+        TripSession.setTripStateForTesting(true, t0, 1000.0, 0L, 1L);
+
+        long t1 = t0 + 300_000L;
+        TripSession.onGear(null, Modes.GEAR_PARK_ADAPTED, t1);
+        assertEquals("saved at the shift to Park", 1, c[0]);
+        assertEquals("it ends at the shift to Park", t1, c[2]);
+        assertTrue(TripSession.isTripWaiting());
+        assertFalse("its row is in car.db: not an open trip for the readers", TripSession.isTripActive());
+        assertTrue(TripSession.hasOpenTrip());
+        assertTrue(TripSession.isParkGraceScheduled());
+
+        long t2 = t1 + 20_000L;
+        shiftFromPark(Modes.DRIVE_SPORT, t2);
+        assertEquals("the saved row is taken back", 1, c[1]);
+        assertFalse(TripSession.isTripWaiting());
+        assertTrue(TripSession.isTripActive());
+        assertEquals("same trip goes on", t0, TripSession.getActiveTripStartMs());
+
+        long t3 = t2 + 60_000L;
+        TripSession.onGear(null, Modes.GEAR_PARK_ADAPTED, t3);
+        assertEquals(2, c[0]);
+        assertEquals(t3, c[2]);
+
+        assertTrue(TripSession.finalizeTrip(null, t3 + TripSession.PARK_GRACE_PERIOD_MS));
+        assertEquals("the end of the grace writes nothing new", 2, c[0]);
+        assertFalse(TripSession.hasOpenTrip());
+        assertFalse(TripSession.isTripWaiting());
+    }
+
+    // An edit during the grace ends the trip: driving again is a new trip.
+    @Test
+    public void editDuringGraceEndsTheTrip() {
+        long[] c = TripSession.countingStoreForTesting();
+        long t0 = 100_000L;
+        shiftFromPark(Modes.DRIVE_COMFORT, t0);
+        TripSession.setTestCurrentOdoKm(1002.0);
+        TripSession.setTripStateForTesting(true, t0, 1000.0, 0L, 1L);
+        long t1 = t0 + 300_000L;
+        TripSession.onGear(null, Modes.GEAR_PARK_ADAPTED, t1);
+        assertTrue(TripSession.isTripWaiting());
+
+        TripSession.endWaitingTrip(null);
+        assertFalse(TripSession.hasOpenTrip());
+        assertFalse(TripSession.isParkGraceScheduled());
+
+        long t2 = t1 + 10_000L;
+        shiftFromPark(Modes.DRIVE_SPORT, t2);
+        assertEquals("the edited row stays", 0, c[1]);
+        assertEquals(1, c[0]);
+        assertEquals("a new trip", t2, TripSession.getActiveTripStartMs());
+    }
+
+    // A move too short to keep is not saved at Park: the grace decides, as before.
+    @Test
+    public void shortMoveIsNotSavedAtPark() {
+        long[] c = TripSession.countingStoreForTesting();
+        long t0 = 100_000L;
+        shiftFromPark(Modes.DRIVE_COMFORT, t0);
+        TripSession.setTestCurrentOdoKm(1000.0);
+        TripSession.setTripStateForTesting(true, t0, 1000.0, 0L, 1L);
+        TripSession.onGear(null, Modes.GEAR_PARK_ADAPTED, t0 + 8_000L);
+        assertEquals(0, c[0]);
+        assertFalse(TripSession.isTripWaiting());
+        assertTrue(TripSession.isTripActive());
+    }
+
     @Test
     public void testSplitTripDuringParkGraceStartsFreshNextTripOnNextEdge() {
         // Guards the fix for a real bug: Valet turned on while parked, then

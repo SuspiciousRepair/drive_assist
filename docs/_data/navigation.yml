@@ -28,6 +28,8 @@
       url: /INSTALL-GUIDE.html
     - title: MQTT protocol reference
       url: /MQTT-GUIDE.html
+    - title: DriveSync v1 protocol
+      url: /DRIVESYNC-PROTOCOL.html
     - title: ABRP and OBD2 reference
       url: /ABRP-GUIDE.html
     - title: Statistics calculations

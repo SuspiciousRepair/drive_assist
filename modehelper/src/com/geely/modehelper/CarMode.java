@@ -110,6 +110,11 @@ public class CarMode {
         try { cpm.setBooleanProperty(prop, area, val); return true; }
         catch (Throwable t) { Log.w(TAG, "writeBoolProp " + prop + "@" + area + ": " + t); return false; }
     }
+    // Generic int writer, same rule as writeBoolProp: hardcoded properties only.
+    boolean writeIntProp(int prop, int area, int val) {
+        try { cpm.setIntProperty(prop, area, val); return true; }
+        catch (Throwable t) { Log.w(TAG, "writeIntProp " + prop + "@" + area + ": " + t); return false; }
+    }
     Float readFloatProp(int prop, int area) {
         try { return cpm.getFloatProperty(prop, area); } catch (Throwable t) { return null; }
     }

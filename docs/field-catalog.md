@@ -290,6 +290,7 @@ picked. Related OEM ids: `SETTING_FUNC_TRANSITION_MODE` `705102080`,
 | `557883700` | `int` | 0 | RW | Front wiper auto speed reduction when parking: `1` = ON, `0` = OFF | ✅ |
 | `557850823` | `boolean` | 0 | RW | Center console Qi wireless phone charger: `true` = ON, `false` = OFF | ✅ |
 | `557875221` | `int` | 0 | RW | Display theme mode: `0x20150101` = Light, `0x20150102` = Dark, `0x20150105` = AUTO | ✅ |
+| `557883972` | `int` | 0 | W | `SYNC_DAY_NIGHT_MODE_TO_IPK` (`0x2140a244`): the cluster's day/night, `1` = day, `2` = night. Write-only: every read gives `0`. The cluster followed it on the car on 2026-11-25. ModeHelper writes the head unit's mode at 15 s and 90 s after each car start (`ClusterDayNight`) | ✅ (write only) |
 
 ---
 

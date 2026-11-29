@@ -157,16 +157,28 @@ public class CarAccess {
     // current setpoint of the driver zone (area 1); NaN on failure
     public float readSetpoint() { return readHvacTempArea(1); }
 
-    // moves the setpoint by a delta (in C, steps of 0.5). applies it to both zones.
+    // moves the setpoint by a delta (in C, whole degrees). applies it to both zones.
     // returns the new target, or NaN if the current one could not be read.
     public float nudgeSetpoint(float deltaC) {
         float cur = readHvacTempArea(1);
         if (Float.isNaN(cur)) return Float.NaN;
-        float target = Math.round((cur + deltaC) * 2f) / 2f; // snap to 0.5
-        if (target < 17f) target = 17f; if (target > 32f) target = 32f;
+        return setSetpoint(setpointTarget(cur, deltaC));
+    }
+
+    // sets the setpoint (whole degrees, 17..32) in both zones; returns what was written.
+    public float setSetpoint(float c) {
+        float target = setpointTarget(c, 0f);
         writeHvacTemp(target, 1);
         writeHvacTemp(target, 4); // ghost zone, harmless
         return target;
+    }
+
+    // The setpoint the car will keep: whole degrees, 17..32. The car takes a
+    // half degree and cuts it down (24.5 is kept as 24, 23.5 as 23; car test
+    // 2026-11-29), so a +0.5 step did nothing and a -0.5 step went down 1.
+    public static float setpointTarget(float cur, float deltaC) {
+        float target = Math.round(cur + deltaC);
+        return Math.max(17f, Math.min(32f, target));
     }
 
     // fan: reads the current level (1..7) or -1
@@ -181,7 +193,12 @@ public class CarAccess {
     public int nudgeFan(int delta) {
         int cur = readFan();
         if (cur < 0) return -1;
-        int target = Math.max(Modes.FAN_MIN, Math.min(Modes.FAN_MAX, cur + delta));
+        return setFan(cur + delta);
+    }
+
+    // sets the fan level, clamped to the car's range. returns the new level or -1
+    public int setFan(int level) {
+        int target = Math.max(Modes.FAN_MIN, Math.min(Modes.FAN_MAX, level));
         for (int a : Modes.FAN_AREAS) {
             try { cpm.setIntProperty(Modes.HVAC_FAN, a, target); Log.i(TAG, "fan set area=" + a + " = " + target); return target; }
             catch (Throwable ignored) {}

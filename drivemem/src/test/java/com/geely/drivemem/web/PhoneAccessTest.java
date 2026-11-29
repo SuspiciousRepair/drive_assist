@@ -23,6 +23,14 @@ public class PhoneAccessTest {
         assertFalse("an unknown mode is Off", PhoneAccess.shouldRun("junk", false, true));
     }
 
+    @Test public void driveCompanionGatesOnlyAutoMode() {
+        assertTrue(PhoneAccess.shouldRun(PhoneAccess.AUTO, false, true, false));
+        assertFalse(PhoneAccess.shouldRun(PhoneAccess.AUTO, false, true, true));
+        assertTrue(PhoneAccess.shouldRun(PhoneAccess.AUTO, true, false, true));
+        assertTrue(PhoneAccess.shouldRun(PhoneAccess.ON, false, false, true));
+        assertFalse(PhoneAccess.shouldRun(PhoneAccess.OFF, false, true, true));
+    }
+
     @Test public void tokens() {
         String a = PhoneAccess.newToken(), b = PhoneAccess.newToken();
         assertEquals(43, a.length());                  // 32 bytes, base64url, no padding

@@ -26,8 +26,13 @@ A tela inicial foi feita para uso rápido enquanto você dirige:
   Para ir longe de uma vez, toque na barra: toque em uma marca, ou deslize o
   dedo pela barra e solte. Com o clima desligado, a barra mostra as 10 marcas
   de resfriar;
+- você também pode deslizar três dedos para ajustar o clima, sem procurar um
+  botão. Veja [Gestos com os dedos](#gestos-com-os-dedos);
 - botões grandes fazem resfriar, aquecer, recirculação e abrir um vão nos vidros;
 - um botão do desembaçador traseiro pode ficar junto deles: ligue em Config → Elementos;
+- com o CarPlay ou o Android Auto conectado, um botão de celular aparece na
+  barra esquerda. Toque nele para ir à tela do celular. Ele não aparece no
+  Modo Valet;
 - durante a recarga, um cartão de recarga fica no lugar do cartão Estacionado.
   Ele mostra o tempo carregando, o tempo até 100%, o nível da bateria, a energia
   colocada e a potência. Toque no cartão, durante ou depois da recarga, para abrir
@@ -37,7 +42,9 @@ A tela inicial foi feita para uso rápido enquanto você dirige:
   informar o preço. Depois da recarga, o cartão fica até você informar o
   preço (zero também); aí ele fecha. O **✕** fecha na hora, e ele também fecha
   quando o carro sai do P. O preço ainda pode ser informado em
-  Estatísticas de recarga;
+  Estatísticas de recarga. Uma recarga que fica plugada termina 10 minutos
+  depois de a bateria chegar a 100%. O fim dela é a hora em que chegou a
+  100%. Não testado no carro;
 - cartões opcionais mostram o portão da garagem, um painel enviado pelo Home
   Assistant, ou o que o celular toca pelo carro.
 
@@ -63,7 +70,7 @@ do motorista**: Esquerdo ou Direito, detectado do carro ao iniciar pela primeira
 vez e alterável a qualquer momento — levando barras laterais, colunas de
 cartões, telas divididas, painel flutuante e arte para o lado do motorista em
 carros com volante à direita, mantendo o conteúdo dos cartões da esquerda para
-a direita) e Sistema.
+a direita), Gestos e Sistema.
 
 Os ajustes do veículo são aplicados pelo pequeno auxiliar **ModeHelper**,
 instalado junto com o Drive Assist. O painel e o auxiliar privilegiado ficam
@@ -81,12 +88,17 @@ diário:
   as recargas colocaram e a temperatura externa (a da bateria também, com um
   dongle OBD2);
 - **Energia por uso**: para onde foi a energia de uma viagem — condução,
-  climatização e outros — e quanto a regeneração devolveu (medido pelo CAN);
+  climatização e outros — e quanto a regeneração devolveu (medido pelo CAN).
+  Numa viagem em descida que terminou com mais bateria, aparece **Para a
+  bateria**, e a eficiência fica abaixo de zero;
 - eficiência por faixa de velocidade, em Wh/km;
 - subida, descida e o saldo de altitude do dia;
 - uma linha do tempo de viagens e recargas, com o tempo parado entre elas;
 - um **ano de dias**: cada dia colorido pela distância, com visão de semana, mês
   e ano.
+
+Uma viagem aparece nas estatísticas assim que você engata o P. Se voltar a
+dirigir em até 75 s, continua a mesma viagem. Não testado no carro.
 
 Toque em uma viagem terminada (em P) para ver a **rota** em um mapa do
 OpenStreetMap, colorida pela velocidade. O mapa precisa de internet na primeira
@@ -156,9 +168,11 @@ você faz no carro e quanto custa:
   feitas enquanto o carro acorda ou logo após uma recarga aparecem em outra
   cor e não contam contra a bateria.
 - **Impactos**: o sensor de movimento do carro anota uma pancada forte durante
-  a condução. Em P, o diário pergunta se você quer guardar. Um impacto guardado
-  tem o lugar no mapa e, em carro com dashcam, um clipe de 5 segundos. Ajuste a
-  sensibilidade, ou desligue, em **Config → Manutenção**.
+  a condução e estima de que lado ela veio (Frente, Traseira, Esquerda, Direita
+  ou Embaixo). Em P, o diário pergunta se você quer guardar. Um impacto
+  guardado tem o lugar no mapa e, em carro com dashcam, um clipe recortado com
+  legendas de velocidade e hora. Ajuste a sensibilidade, ou desligue, em
+  **Config → Dashcam** (ou **Config → Manutenção** em carros sem câmeras 360).
 - **Multas**: digite a hora do auto de infração e o diário acha o lugar na rota
   gravada daquele dia.
 - **Exportar**: o diário em CSV, com os clipes, para um pen drive ou para o
@@ -240,6 +254,21 @@ O Drive Assist pode enviar bateria e posição ao vivo para o ABRP, para o
 planejamento de viagens longas acompanhar o que o carro faz agora. Um dongle OBD2
 Bluetooth opcional dá dados de bateria mais finos. Veja o [guia do ABRP](ABRP.md).
 
+### DriveSync (seu próprio servidor)
+
+Totalmente opcional e desligado de fábrica. O Drive Assist pode sincronizar suas
+viagens, rotas, recargas, diário do carro, custos, estadias do Valet e clipes
+recortados do Diário do carro para um servidor
+**criado ou hospedado por você** seguindo o padrão aberto
+[DriveSync v1](DRIVESYNC-PROTOCOL.md) (em **Config → Integrações → DriveCompanion**).
+Não há servidor na nuvem nem servidor embutido neste repositório: nada sai do carro
+se você não ativar e informar o seu endereço. O seu servidor também pode mandar
+edições de volta: custos, itens do diário, juntar e dividir viagens e os
+intervalos de manutenção. A sincronização roda a cada 5 minutos e depois de
+viagens e recargas, em qualquer rede. Use um endereço `https://`. Enquanto
+ela está ligada, o modo **Automático** do Acesso pelo celular não abre a
+página do celular no Wi-Fi de casa. Não testado no carro.
+
 ### Música
 
 Ligue **Config → Integrações → Música → Música do celular** e a tela inicial
@@ -283,10 +312,80 @@ lá.
 
 ### Dashcam
 
-A dashcam opcional usa as câmeras do próprio carro e pode gravar hora, posição e
-velocidade na imagem. Os clipes vão para um pen drive, ou baixam para o celular.
-Leia o [guia da dashcam](DASHCAM.md) antes: as regras de armazenamento e de
-gravação variam por região.
+A dashcam opcional usa as câmeras 360 do próprio carro e salva legendas de
+telemetria (hora, velocidade, marcha, freio, limite de velocidade e tipo de evento) ao lado de cada clipe,
+inclusive nos clipes recortados do Diário do carro. Escolha um dos três modos
+em **Config → Dashcam** (toque em **(i)** para ver o resumo):
+
+- **Desligada**: câmeras desligadas.
+- **Eventos**: mantém os últimos **6 s ou 10 s** na memória RAM sem gravar no
+  armazenamento e só salva um clipe (antes e depois) quando acontece um evento
+  — impacto forte (com direção: Frente, Traseira, Esquerda, Direita ou
+  Embaixo), frenagem de emergência, movimento estacionado ou gravação manual.
+  Um impacto conta acima de 10 km/h. A frenagem de emergência precisa de
+  15 km/h e do pedal de freio. O movimento estacionado precisa do
+  Monitoramento em P. Com o Monitoramento em P desligado, o modo Eventos
+  pausa 30 s depois que você engata o P.
+- **Contínua**: grava clipes de 5 minutos o tempo todo. Um evento só põe uma
+  etiqueta nas legendas.
+
+Toque no **botão da câmera** na barra esquerda da tela inicial (ou no painel
+flutuante) para iniciar uma **gravação manual longa** a qualquer momento — por
+exemplo, logo após uma batida, antes de sair do carro. Ela inclui o buffer da
+RAM, continua gravando em P (até 30 minutos) e protege todos os segmentos em
+**Protegidos**; toque de novo para parar. Ela também para quando o carro
+desliga. O botão não aparece no Modo Valet. Um pequeno ícone de câmera na área de
+status no topo da barra lateral indica quando a dashcam está armada ou gravando
+(vermelho); toque nele para abrir **Config → Dashcam**. O **Monitoramento em P**
+grava movimento estacionado **apenas enquanto o carro está acordado** (as
+câmeras desligam quando o carro dorme).
+
+Os clipes trazem etiquetas coloridas e filtros (**Todos**, **Eventos**,
+**Estacionado**, **Protegidos**), vão para um pen drive ou baixam para o
+celular. Leia o [guia da dashcam](DASHCAM.md) antes: as regras de armazenamento
+e de gravação variam por região.
+
+A dashcam só funciona em carros com as câmeras 360. O Drive Assist pergunta ao
+carro. Se o carro não informar as câmeras, a dashcam fica desligada e a página
+Dashcam mostra o que o carro informou. **Configurações → Sistema →
+Equipamento do carro** mostra os mesmos valores em qualquer carro.
+
+## Gestos com os dedos
+
+Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um e dois dedos
+funcionam como sempre. Comece o gesto longe das bordas da tela.
+
+| Gesto | O que faz |
+|---|---|
+| 3 dedos para cima / baixo | A temperatura do carro sobe / desce 1 °C |
+| 3 dedos para a direita / esquerda | O ventilador do carro sobe / desce um nível |
+| 4 dedos para o lado | Troca o Drive Assist e o CarPlay ou Android Auto |
+| Toque com 4 dedos | O que você escolher (nada no começo) |
+| Toque com 5 dedos | O que você escolher (nada no começo) |
+
+Ajuste em **Config → Gestos**:
+
+- **Gestos com vários dedos** liga ou desliga todos. Vêm ligados.
+- **Também nas telas de outros apps** faz os gestos funcionarem sobre o mapa,
+  a música, o CarPlay e o Android Auto. Esse app também recebe seus dedos: deslizar no mapa
+  também move o mapa. Isso precisa de um leitor pequeno que o ModeHelper
+  inicia como root (veja [Segurança do ADB e do root](ADB-ROOT-SAFETY.pt-BR.md)).
+  Depois de ligar, pode levar um minuto para começar. Vem desligado.
+- **Deslizar ajusta** escolhe o que os 3 dedos mudam: **Clima do carro** (a
+  temperatura e o ventilador, como na tela de clima do próprio carro) ou
+  **Régua de conforto** (para cima é uma marca mais quente, para baixo uma
+  marca mais fria; direita e esquerda não fazem nada).
+- **Deslizar 4 dedos para o lado** liga ou desliga a troca com o CarPlay ou
+  o Android Auto (o que estiver conectado). No Drive Assist, o gesto abre a
+  tela do celular quando há um celular conectado. Na tela de outro app, ele
+  volta para o Drive Assist.
+- **Toque com 4 dedos** e **Toque com 5 dedos** fazem uma ação cada: o
+  desembaçador traseiro, a recirculação, abrir um vão nos vidros, desligar o
+  clima, Turbo, Regeneração, silenciar o AVAS, um clipe da dashcam, abrir o
+  CarPlay ou Android Auto, ou abrir o Drive Assist. O toque é rápido, com todos os dedos
+  juntos, sem mover. O Turbo só aparece com o Turbo ligado em Config. O clipe
+  da dashcam só aparece em carro com câmeras. Desligar o clima só desliga o
+  clima.
 
 ## Mais coisas que dá para fazer
 
@@ -295,7 +394,8 @@ gravação variam por região.
   estacionamento. Funciona só em P, na rede local.
 - **Modo Valet e o PIN**: com o modo Valet ligado, a tela inicial mostra só o
   Clima e o cartão do Valet, o volume da música vai a zero e o Config fica
-  fechado (com um PIN definido, o PIN abre). Em **Config → Segurança** você define um PIN de 4 a 6 dígitos e
+  fechado (com um PIN definido, o PIN abre). O painel flutuante mostra só o
+  clima, e os gestos com os dedos ficam desligados. Em **Config → Segurança** você define um PIN de 4 a 6 dígitos e
   escolhe o que ele protege: encerrar o modo Valet, abrir o Config, ou os dois.
   Sem PIN definido, nada pede PIN. O PIN não é pedido enquanto o carro vê algo
   seu: o seu iPhone no cabo USB, um roteador Wi-Fi conhecido, ou um celular ou

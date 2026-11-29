@@ -23,9 +23,25 @@ final class RecorderState {
     private RecorderState() { }
 
     static void write(File dir, String state, String stem, long beatMs, String error) {
+        writeRaw(dir, "state=" + state + "\nstem=" + (stem == null ? "" : stem)
+            + "\nbeat=" + beatMs + "\nerror=" + oneLine(error) + "\n");
+    }
+
+    static void write(File dir, String state, String stem, long beatMs, String error,
+                      String mode, long manualSinceMs) {
+        StringBuilder b = new StringBuilder();
+        b.append("state=").append(state)
+         .append("\nstem=").append(stem == null ? "" : stem)
+         .append("\nbeat=").append(beatMs)
+         .append("\nerror=").append(oneLine(error))
+         .append("\nmode=").append(mode == null ? "" : mode);
+        if (manualSinceMs > 0) b.append("\nmanual_since=").append(manualSinceMs);
+        b.append('\n');
+        writeRaw(dir, b.toString());
+    }
+
+    private static void writeRaw(File dir, String body) {
         File tmp = new File(dir, FILE + ".tmp");
-        String body = "state=" + state + "\nstem=" + (stem == null ? "" : stem)
-            + "\nbeat=" + beatMs + "\nerror=" + oneLine(error) + "\n";
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write(body.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {

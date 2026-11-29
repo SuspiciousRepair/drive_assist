@@ -380,44 +380,79 @@ public final class ParkingCost {
     /** Inserts (id 0) or updates the row on the database thread, then tells
      * the stats and diary pages. onDone runs on the main thread. */
     public static void save(Context ctx, Row r, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                if (r.valetId == null && r.endMs == null) {
-                    // A stop typed while parked: the trip before it may have
-                    // closed since (Park grace), and it may be over by now.
-                    // Only the Park grace: never past a charge that began after it.
-                    if (r.id <= 0) r.startMs = stopStart(app, r.startMs, r.startMs + 5 * 60_000L);
-                    long next = nextTripStart(app, r.startMs);
-                    if (next > 0) r.endMs = next;
+        CarDb.get(app).writeTx(db -> {
+            if (r.valetId == null && r.endMs == null) {
+                if (r.id <= 0) {
+                    r.startMs = stopStart(app, r.startMs, r.startMs + 5 * 60_000L);
                 }
-                if (r.id <= 0) r.id = sameStopId(db, r);
-                if (!r.hasPlace()) {
-                    double[] p = placeFor(app, r.startMs, r.endMs);
-                    if (p != null) { r.lat = p[0]; r.lon = p[1]; }
+                long next = nextTripStart(app, r.startMs);
+                if (next > 0) {
+                    r.endMs = next;
                 }
-                ContentValues v = new ContentValues();
-                v.put("start_ms", r.startMs);
-                if (r.endMs != null) v.put("end_ms", r.endMs); else v.putNull("end_ms");
-                if (r.valetId != null) v.put("valet_id", r.valetId); else v.putNull("valet_id");
-                v.put("cost", r.cost);
-                String name = r.placeName == null ? null : r.placeName.trim();
-                if (name != null && !name.isEmpty()) v.put("place_name", name); else v.putNull("place_name");
-                v.put("kind", r.isStreet() ? KIND_STREET : KIND_LOT);
-                if (r.note != null) v.put("note", r.note); else v.putNull("note");
-                if (r.lat != null) v.put("lat", r.lat); else v.putNull("lat");
-                if (r.lon != null) v.put("lon", r.lon); else v.putNull("lon");
-                v.put("updated_ms", System.currentTimeMillis());
-                if (r.id > 0) {
-                    db.update("parking_cost", v, "id = ?", new String[]{String.valueOf(r.id)});
-                } else {
-                    v.put("uuid", r.uuid != null ? r.uuid : UUID.randomUUID().toString());
-                    r.id = db.insert("parking_cost", null, v);
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "parking: save: " + t);
             }
+            if (r.id <= 0) {
+                r.id = sameStopId(db, r);
+            }
+            if (!r.hasPlace()) {
+                double[] p = placeFor(app, r.startMs, r.endMs);
+                if (p != null) {
+                    r.lat = p[0];
+                    r.lon = p[1];
+                }
+            }
+            long now = System.currentTimeMillis();
+            ContentValues v = new ContentValues();
+            v.put("start_ms", r.startMs);
+            if (r.endMs != null) {
+                v.put("end_ms", r.endMs);
+            } else {
+                v.putNull("end_ms");
+            }
+            if (r.valetId != null) {
+                v.put("valet_id", r.valetId);
+            } else {
+                v.putNull("valet_id");
+            }
+            v.put("cost", r.cost);
+            String name = r.placeName == null ? null : r.placeName.trim();
+            if (name != null && !name.isEmpty()) {
+                v.put("place_name", name);
+            } else {
+                v.putNull("place_name");
+            }
+            v.put("kind", r.isStreet() ? KIND_STREET : KIND_LOT);
+            if (r.note != null) {
+                v.put("note", r.note);
+            } else {
+                v.putNull("note");
+            }
+            if (r.lat != null) {
+                v.put("lat", r.lat);
+            } else {
+                v.putNull("lat");
+            }
+            if (r.lon != null) {
+                v.put("lon", r.lon);
+            } else {
+                v.putNull("lon");
+            }
+            v.put("updated_ms", now);
+            String rowUid = r.uuid;
+            if (r.id > 0) {
+                if (rowUid == null) {
+                    rowUid = uidForId(db, r.id);
+                }
+                db.update("parking_cost", v, "id = ?", new String[]{String.valueOf(r.id)});
+            } else {
+                rowUid = (rowUid != null) ? rowUid : com.geely.drivemem.car.SyncUids.newUid();
+                r.uuid = rowUid;
+                v.put("uuid", rowUid);
+                r.id = db.insert("parking_cost", null, v);
+            }
+            com.geely.drivemem.car.SyncJournal.recordUpsert(
+                db, com.geely.drivemem.car.SyncJournal.COL_PARKING_COST, rowUid, now);
             changed(onDone);
         });
     }
@@ -467,15 +502,28 @@ public final class ParkingCost {
     }
 
     public static void delete(Context ctx, long id, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                CarDb.get(app).db().delete("parking_cost", "id = ?", new String[]{String.valueOf(id)});
-            } catch (Throwable t) {
-                Log.w(TAG, "parking: delete: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            String uid = uidForId(db, id);
+            int rows = db.delete("parking_cost", "id = ?", new String[]{String.valueOf(id)});
+            if (rows > 0 && uid != null) {
+                com.geely.drivemem.car.SyncJournal.recordDelete(
+                    db, com.geely.drivemem.car.SyncJournal.COL_PARKING_COST, uid, now);
             }
             changed(onDone);
         });
+    }
+
+    private static String uidForId(SQLiteDatabase db, long id) {
+        try (Cursor c = db.rawQuery(
+                "SELECT uuid FROM parking_cost WHERE id = ?",
+                new String[]{String.valueOf(id)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static void changed(Runnable onDone) {

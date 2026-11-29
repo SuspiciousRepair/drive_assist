@@ -26,6 +26,8 @@ work look pending.
 - [Parking prices and automatic toll logging](active/PARKING-AND-TOLLS-ROADMAP.md)
 - ["Hey Geely" voice assistant](active/VOICE-ASSISTANT-ROADMAP.md)
 - [Comfort ruler v2: one tap, one change](active/COMFORT-RULER-V2.md)
+- [Atomic sync protocol and Elixir server](active/SYNC-PROTOCOL-ROADMAP.md)
+- [Car app architecture opportunities](active/CAR-APP-ARCHITECTURE-OPPORTUNITIES.md)
 
 ## Archive
 
@@ -36,6 +38,7 @@ work look pending.
 - [CAN energy](archive/implemented/CAN-ENERGY-ROADMAP.md)
 - [Fake-car fixtures](archive/implemented/CAR-TEST-FIXTURES.md)
 - [Charge statistics overview](archive/implemented/CHARGE-STATS-OVERVIEW-ROADMAP.md)
+- [Dashcam events mode, triggers and config redesign](archive/implemented/DASHCAM-EVENTS-MODE-PLAN.md)
 - [Home drive and parked cards](archive/implemented/HOME-DRIVE-CARDS-ROADMAP.md)
 - [ModeHelper watchdog](archive/implemented/MODEHELPER-WATCHDOG-ROADMAP.md)
 - [Right-hand-drive layout](archive/implemented/RIGHT-HAND-DRIVE-ROADMAP.md)

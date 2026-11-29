@@ -12,6 +12,24 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.0 — 2026-11-29
+
+- New: finger gestures. Swipe three fingers to change the car's temperature and fan. Set them in Config, Gestures.
+- New: a four or five finger tap runs an action you pick, such as the rear defroster.
+- New: dashcam modes Off, Events and Continuous. Events saves a clip only on an impact, hard braking or the camera button.
+- New: the camera button starts a long recording. The clip loop does not overwrite it.
+- New: a phone button on the left bar while CarPlay or Android Auto is connected.
+- New: optional sync with your own server (DriveSync). It is off until you set it up.
+- Changed: a trip shows as soon as you shift to P, and you can edit it at once.
+- Changed: a wider left bar and tighter cards.
+- Changed: car data from CAN is always on. The switch is gone.
+- Changed: the comfort ruler shows a hotter or colder setting on the right mark.
+- Changed: Valet Mode turns finger gestures off, and the floating panel shows only the climate.
+- Fixed: a downhill trip that charged the battery shows its real efficiency, below zero.
+- Fixed: a charge left plugged in ends when the battery is full.
+- Fixed: the screen behind the wheel follows day and night after each start.
+- Fixed: CarPlay no longer shows as connected with no phone.
+
 ## v0.12.1 — 2026-11-28
 
 - New: a rear defroster button on the Climate card. Turn it on in Config, Elements.

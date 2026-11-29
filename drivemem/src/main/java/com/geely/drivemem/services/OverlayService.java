@@ -62,6 +62,8 @@ public final class OverlayService extends Service {
     private View expanded;
     private ImageView scaleView;
     private View turboBar;
+    private ImageView dashRecIcon;
+    private TextView dashRecLabel;
     private ComfortRuler ruler;
     private boolean isExpanded = false;
 
@@ -327,22 +329,43 @@ public final class OverlayService extends Service {
         // AVAS (modehelper flips it, AvasState reports it back).
         LinearLayout turboSection = new LinearLayout(this);
         turboSection.setOrientation(LinearLayout.HORIZONTAL);
-        String slots = com.geely.drivemem.ui.ComfortCardVisibility.turboCardSlots(
+        // Valet Mode: no quick buttons, as on the home screen. The panel is
+        // rebuilt each time our screens go to the background, and Valet Mode
+        // starts and ends on them, so this build-time check is enough.
+        boolean quick = com.geely.drivemem.ui.ComfortCardVisibility.showOverlayQuickButtons(
+            com.geely.drivemem.state.ValetSession.isActive(this));
+        String slots = !quick ? "" : com.geely.drivemem.ui.ComfortCardVisibility.turboCardSlots(
             Prefs.getTurboCardShows(this, Prefs.CARD_TURBO),
             Prefs.getTurboCardShows(this, Prefs.CARD_REGEN),
             Prefs.getTurboCardShows(this, Prefs.CARD_AVAS));
         turboBar = null; quickButtons.bindRegen(null); quickButtons.bindAvas(null);
+        dashRecIcon = null; dashRecLabel = null;
+        boolean showDashRec = quick && !com.geely.drivemem.util.CarCaps.blocksDashcam(com.geely.drivemem.util.CarCaps.read(this))
+            && Prefs.getDashcamManualBtn(this);
+        int count = 0;
         for (int i = 0; i < slots.length(); i++) {
             char slot = slots.charAt(i);
             View col = slot == 'T' ? turboColumn() : slot == 'R' ? regenColumn() : avasColumn();
             LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             // A margin, not Style.gap(): that adds a 1-px-WIDE view, which
             // in a horizontal row is no gap at all.
-            if (i > 0) colLp.leftMargin = Style.dp(this, SLOT_GAP_DP);
+            if (count++ > 0) colLp.leftMargin = Style.dp(this, SLOT_GAP_DP);
             turboSection.addView(col, colLp);
         }
-        if (slots.length() > 0) {
+        if (showDashRec && slots.length() < 3) {
+            LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (count++ > 0) colLp.leftMargin = Style.dp(this, SLOT_GAP_DP);
+            turboSection.addView(dashRecColumn(), colLp);
+        }
+        if (count > 0) {
             panel.addView(turboSection);
+            Style.gap(panel, this, 20);
+        }
+        if (showDashRec && slots.length() >= 3) {
+            LinearLayout recRow = new LinearLayout(this);
+            recRow.setOrientation(LinearLayout.HORIZONTAL);
+            recRow.addView(dashRecColumn(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            panel.addView(recRow);
             Style.gap(panel, this, 20);
         }
         panel.addView(openAppButton());
@@ -422,6 +445,29 @@ public final class OverlayService extends Service {
         col.addView(iconTile(icon));
         quickButtons.bindAvas(icon);
         return col;
+    }
+
+    private View dashRecColumn() {
+        LinearLayout col = slotColumn(getString(R.string.clips_manual_btn_title), v -> {
+            com.geely.drivemem.sensors.DashEvents.toggleManual(this);
+            refreshDashRecTile();
+        });
+        dashRecLabel = (TextView) col.getChildAt(0);
+        ImageView icon = new ImageView(this);
+        col.addView(iconTile(icon));
+        dashRecIcon = icon;
+        refreshDashRecTile();
+        return col;
+    }
+
+    private void refreshDashRecTile() {
+        if (dashRecIcon == null) return;
+        boolean active = com.geely.drivemem.sensors.DashEvents.isManualActive(this);
+        dashRecIcon.setImageResource(active ? R.drawable.ic_stop_square : R.drawable.ic_dashcam);
+        dashRecIcon.setColorFilter(active ? Style.WARN : Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        if (dashRecLabel != null) {
+            dashRecLabel.setText(getString(active ? R.string.clips_manual_btn_stop : R.string.clips_manual_btn_title));
+        }
     }
 
     // A tile holding one icon, as tall as Turbo's 40 sp text tile beside it
@@ -556,6 +602,7 @@ public final class OverlayService extends Service {
         expanded.setVisibility(View.VISIBLE);
         refreshClimate();
         quickButtons.refresh();
+        refreshDashRecTile();
         // One loop only: expand, collapse, expand inside one poll period
         // left the first loop alive and started a second.
         handler.removeCallbacks(turboPoll);

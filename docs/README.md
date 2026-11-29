@@ -49,6 +49,9 @@ from the car.
   a garage command to the car.
 - **[A Better Routeplanner](ABRP.md)** receives live battery and location
   information for more useful long-trip planning. OBD2 support is optional.
+- **[DriveSync v1 (bring your own server)](DRIVESYNC-PROTOCOL.md)** optionally
+  syncs trips, routes, charges, car diary entries, and clips to a self-hosted
+  HTTP/JSON server you build or deploy (off by default).
 - **[Dashcam](DASHCAM.md)** explains recording, storage, telemetry subtitles, and
   USB export.
 
@@ -85,6 +88,7 @@ technical detail needed to verify and reproduce each discovery.
 
 - [Software architecture and safety audit, September 2026](archive/ARCHITECTURE-SAFETY-AUDIT.md)
 - [MQTT and Home Assistant protocol reference](MQTT-GUIDE.md)
+- [DriveSync v1 protocol standard](DRIVESYNC-PROTOCOL.md)
 - [ABRP and OBD2 protocol reference](ABRP-GUIDE.md)
 - [Code quality and test report, September 2026](archive/CODE-QUALITY-REPORT.md)
 - [ModeHelper companion](../modehelper/README.md)

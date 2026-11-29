@@ -145,7 +145,9 @@
         <!-- Command-line pairing, driven by adb: pass addr (and optionally pin)
              as string extras. Bypasses the car's own Bluetooth screen entirely,
              which the vLinker investigation found silently hides a device the
-             radio itself already discovered (docs/field-catalog.md / OBD2 section). -->
+             radio itself already discovered (docs/field-catalog.md / OBD2 section).
+             A pin other than 0000 also mounts the car's PIN file for the pairing
+             (BtPinPair), through the local root shell, only in Park. -->
         <!-- ADB only, so DUMP, as for ProbeReceiver. -->
         <receiver android:name=".BtPairReceiver" android:exported="true"
             android:permission="android.permission.DUMP">

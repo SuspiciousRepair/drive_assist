@@ -12,8 +12,6 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Provides aggregated daily statistics, altimetry (D+/D-),
@@ -28,21 +26,17 @@ public final class DailyStatsProvider {
     private static final ThreadLocal<SimpleDateFormat> TIME_FMT =
         ThreadLocal.withInitial(() -> new SimpleDateFormat("HH:mm", Locale.US));
 
-    // getDayOverview() for a past (non-today) date never changes once
-    // computed -- that day is frozen history. Week/Month (recentWeeks/
-    // recentMonths) call it for every day of every period in their window,
-    // and the SAME days recur across overlapping/adjacent windows (paging,
-    // switching Week<->Month<->Day), so this alone turns most repeat window
-    // loads from a full DB pass back into a map lookup. Unbounded is fine:
-    // one small DayOverview per calendar day the app has ever displayed, for
-    // as long as the process lives -- not a real growth risk in practice.
-    private static final Map<String, DayOverview> DAY_CACHE = new ConcurrentHashMap<>();
+    private static final DailyStatsCache<DayOverview> DAY_CACHE =
+        new DailyStatsCache<>(DailyStatsCache.DEFAULT_MAX_DAYS);
 
-    /** Forget every kept day. A past day is NOT frozen when one of its charges
-     * changes after the fact (cost edited, a charge that ends after midnight),
-     * so ChargeSession calls this before it announces such a change. */
+    /** Forget every kept day. */
     public static void forgetDays() {
         DAY_CACHE.clear();
+    }
+
+    /** Forget a single day entry after a localized edit. */
+    public static void forgetDay(String date) {
+        DAY_CACHE.evict(date);
     }
 
     /** Base session item for the ABRP-style daily chronological log. */
@@ -524,7 +518,7 @@ public final class DailyStatsProvider {
         DayOverview total = aggregate(days, label);
         // Never on a single day: a day you charge but barely drive is too
         // noisy for this (issue #21).
-        if (dates.size() > 1 && total.efficiencyKwh100km <= 0) {
+        if (dates.size() > 1 && total.efficiencyKwh100km == 0) {
             applyChargeFallback(total, periodBatteryChargeKwh(ctx, dates));
         }
         return new PeriodOverview(total, days, label);
@@ -535,7 +529,7 @@ public final class DailyStatsProvider {
      * the battery-side energy charged inside the period's exact bounds --
      * see periodBatteryChargeKwh. Pure, for tests. */
     public static void applyChargeFallback(DayOverview total, double batteryChargeKwh) {
-        if (total.efficiencyKwh100km > 0) return;
+        if (total.efficiencyKwh100km != 0) return;
         double v = DrivingConsumption.chargeBasedKwh100km(total.distanceKm, batteryChargeKwh,
             total.firstBatteryPct, total.lastBatteryPct);
         total.chargeBasedKwh100km = v;
@@ -1560,10 +1554,12 @@ public final class DailyStatsProvider {
     private static void queryRawTrips(SQLiteDatabase db, long fromMs, long toMs, List<? super DriveSession> out) {
         Cursor tc = db.rawQuery(
             "SELECT t.id, t.start_ms, t.end_ms, t.ascent_m, t.descent_m, t.regen_kwh, "
-          + "       s1.odo_km, s2.odo_km, s1.battery_pct, s2.battery_pct, "
+          + "       COALESCE(t.odo_start_km, s1.odo_km), COALESCE(t.odo_end_km, s2.odo_km), "
+          + "       COALESCE(t.soc_start_pct, s1.battery_pct), "
+          + "       COALESCE(t.soc_end_pct, s2.battery_pct), "
           + "       t.spent_kwh, t.net_kwh, t.energy_source, t.estimated_net_kwh, "
-          + "       t.can_net_kwh, t.drive_spent_kwh, t.drive_regen_kwh, t.climate_raw_kwh, t.climate_on_s, "
-          + "       t.fan_kwh FROM trip t "
+          + "       t.can_net_kwh, t.drive_spent_kwh, t.drive_regen_kwh, t.climate_raw_kwh, "
+          + "       t.climate_on_s, t.fan_kwh, t.distance_km FROM trip t "
           + "LEFT JOIN telemetry_sample s1 ON t.start_sample_id = s1.id "
           + "LEFT JOIN telemetry_sample s2 ON t.end_sample_id = s2.id "
           + "WHERE t.start_ms >= ? AND t.start_ms < ? "
@@ -1583,15 +1579,14 @@ public final class DailyStatsProvider {
                 int socEnd = tc.isNull(9) ? -1 : tc.getInt(9);
                 EnergySource tripSource = parseTripEnergySource(tc.isNull(12) ? null : tc.getString(12));
                 double storedEstimate = tc.isNull(13) ? Double.NaN : tc.getDouble(13);
-                // trip.spent_kwh is NOT used for display — always recompute from
-                // telemetry_sample so every trip is consistent regardless of era:
-                //   • Legacy trips (pre-v8): spent_kwh = NULL, energy only in instant_power_kw_est
-                //   • Modern trips: spent_kwh populated, but may be a partial sum if trips were
-                //     manually merged (one leg NULL + one leg non-NULL → only partial kwh stored)
-                // Recomputing from raw samples handles all cases uniformly.
-                // Gear=P (4) excluded: parked standby during a trip window is not driving energy.
-                double tripSpent = 0, tripNet = 0;
+                // Recompute from retained telemetry_sample rows when present for consistency
+                // across eras, falling back to materialized trip columns if pruned after 90d.
+                double tripSpent = 0;
+                double tripNet = 0;
                 double distanceKm = (odoStart > 0 && odoEnd >= odoStart) ? (odoEnd - odoStart) : 0;
+                if (distanceKm <= 0 && !tc.isNull(20) && tc.getDouble(20) > 0) {
+                    distanceKm = tc.getDouble(20);
+                }
 
                 if (tripSource == EnergySource.ESTIMATED && Double.isFinite(storedEstimate)) {
                     tripNet = storedEstimate;
@@ -1604,6 +1599,12 @@ public final class DailyStatsProvider {
                     tripSpent = energy.totalSpent;
                     regen = energy.totalRegen;
                     tripNet = tripSpent - regen;
+                    if (tripSpent == 0.0 && regen == 0.0
+                            && !tc.isNull(11) && tc.getDouble(11) != 0.0) {
+                        tripSpent = tc.isNull(10) ? tc.getDouble(11) : tc.getDouble(10);
+                        regen = tc.isNull(5) ? 0.0 : tc.getDouble(5);
+                        tripNet = tc.getDouble(11);
+                    }
                 }
 
                 double eff = tripSource == EnergySource.ESTIMATED

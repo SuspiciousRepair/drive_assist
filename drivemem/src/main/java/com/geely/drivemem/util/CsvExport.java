@@ -140,7 +140,11 @@ public final class CsvExport {
                 for (CarDiary.Entry e : list) {
                     if (e.clipName == null) continue;
                     File cf = DiaryClipTrimmer.resolveClip(app, e.clipName);
-                    if (cf != null && cf.exists()) clips.add(cf);
+                    if (cf != null && cf.exists()) {
+                        clips.add(cf);
+                        File vtt = new File(cf.getParentFile(), Clips.name(cf) + ".vtt");
+                        if (vtt.exists()) clips.add(vtt);
+                    }
                 }
                 if (!clips.isEmpty()) {
                     UsbExport.exportNow(DIARY_CLIPS_USB_DIR, false, (o, d, n) -> {
@@ -326,7 +330,7 @@ public final class CsvExport {
                 noEnergy ? "" : num(t.energyKwh, 2),
                 noEnergy ? "" : num(t.spentKwh, 2),
                 noEnergy ? "" : num(t.regenKwh, 2),
-                noEnergy || t.efficiencyKwh100km <= 0 ? "" : num(EnergyUnits.whPerKm(t.efficiencyKwh100km), 0),
+                noEnergy || t.efficiencyKwh100km == 0 ? "" : num(EnergyUnits.whPerKm(t.efficiencyKwh100km), 0),
                 t.energySource == null ? "" : t.energySource.name().toLowerCase(Locale.US),
                 num(t.ascentDPlusM, 0),
                 num(t.descentDMinusM, 0),

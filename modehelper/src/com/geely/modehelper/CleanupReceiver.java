@@ -13,14 +13,18 @@ import java.io.IOException;
  * silent uninstall all need the system privileges only this app has.
  *
  * In order:
- *   0. the CAN reader switch and the Wi-Fi guard are turned off, so neither
- *      starts roadcastd or re-opens ADB while the steps below run;
+ *   0. the CAN reader and gesture reader switches and the Wi-Fi guard are
+ *      turned off, so none of them starts a reader or re-opens ADB while the
+ *      steps below run;
  *   1. the car's own lock sound comes back (our mount over the car's
  *      sounds is taken away, through the local root shell);
  *   2. roadcastd is stopped and {@link CanReaderPolicy#DIR} is deleted — a
  *      reader another app started, in another dir, is never touched; the
  *      OEM translations copies are unmounted and {@link OemTextPolicy#DIR}
- *      is deleted, so the car's apps show their factory text;
+ *      is deleted, so the car's apps show their factory text; a Bluetooth
+ *      PIN mount left by BT_PAIR comes off ({@link BtPinPolicy#DIR}); the
+ *      gesture touch reader is stopped (it is Drive Assist's code and leaves
+ *      no file of its own);
  *   3. "keep ADB always on" is cleared, so nothing re-opens ADB after we go;
  *   4. ADB is left OFF ({@code close_adb} true, for a workshop visit) or ON
  *      with no auto-off (false, so the owner keeps the shell);
@@ -83,6 +87,8 @@ public class CleanupReceiver extends BroadcastReceiver {
         // indefinitely after step 3 closed it.
         try { CanReader.setEnabled(app, false); }
         catch (Throwable t) { note = "can switch: " + t; }
+        try { GestureReader.setEnabled(app, false); }
+        catch (Throwable t) { note = append(note, "gesture switch: " + t); }
         try { WifiGuardReceiver.stopForCleanup(app); }
         catch (Throwable t) { note = append(note, "wifi guard: " + t); }
 
@@ -107,11 +113,17 @@ public class CleanupReceiver extends BroadcastReceiver {
                 }
                 String out = adb.execute(CanReaderPolicy.wipeCommand());
                 if (!out.contains(CanReaderPolicy.WIPED)) note = append(note, "wipe: " + out);
+                // 2a. the gesture touch reader (Drive Assist's code, run as root)
+                out = adb.execute(GestureReaderPolicy.stopCommand());
+                if (!out.contains(GestureReaderPolicy.STOPPED)) note = append(note, "gestures: " + out);
                 // 2b. the car's own app text back: our patched copies off
                 app.getSharedPreferences(OemText.PREFS, Context.MODE_PRIVATE).edit()
                     .putBoolean(OemText.K_ON, false).commit();
                 out = adb.execute(OemTextPolicy.wipeCommand(java.util.Collections.<String>emptyList()));
                 if (!out.contains(OemTextPolicy.WIPED)) note = append(note, "oem text: " + out);
+                // 2c. the car's own Bluetooth PIN file back (bt-pin-fix or BT_PAIR)
+                out = adb.execute(BtPinPolicy.unmountCommand());
+                if (!out.contains(BtPinPolicy.REMOVED)) note = append(note, "bt pin: " + out);
             } else {
                 note = append(note, "could not open ADB to stop the CAN reader or remove the OEM text");
             }

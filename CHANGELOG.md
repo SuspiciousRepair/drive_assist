@@ -2,6 +2,106 @@
 
 ## [Unreleased]
 
+## [v0.13.0] — 2026-11-29
+
+### Added
+- **Finger gestures (Config → Gestures).** Three fingers up or down change
+  the car's temperature by 1 °C; right or left change its fan by one level.
+  Four fingers sideways swap Drive Assist and CarPlay or Android Auto. A 4-finger and a
+  5-finger tap each run an action you pick, such as the rear defroster.
+  They work on every Drive Assist screen. **Also on other apps' screens**
+  (off at first) makes them work over the map, music, CarPlay and Android Auto too; that
+  app also gets your fingers. The swipes can move the comfort ruler instead
+  of the car's own climate. Over other apps' screens, a small touch reader
+  runs as root: ModeHelper starts it, and it only reads the touchscreen.
+  Not car-tested with Android Auto.
+- **Optional DriveSync v1 companion sync (build your own server).** Off by
+  default, configured under **Config → Integrations → DriveCompanion**. Syncs
+  daily stats, trips, GPS routes, charging sessions, tolls/parking, car diary
+  entries, battery health readings, Valet stays, trip joins and splits, and the
+  trimmed Car Diary clips (only when the server offers `blobs.v1`) atomically
+  over an open HTTP/JSON standard (`protocol/v1/`), and optionally accepts
+  two-way inbox edits (`inbox.v1`): your server can then change charge,
+  parking and toll costs, toll places, diary entries, trip joins and splits,
+  and service intervals. It syncs every 5 minutes and after trips and charges,
+  on any network. While it is on, Phone access **Auto** does not start the
+  phone page on home Wi-Fi. The app now allows plain `http://` addresses;
+  use `https://`, because over plain HTTP the data and the token are not
+  encrypted. Requires building or self-hosting your own DriveSync v1 server.
+  Upgrades local storage to `CarDb` v41 with an ordered `sync_journal`
+  outbox. Not car-tested.
+- **Phone button on the left bar.** It shows while CarPlay or Android Auto
+  is connected. Touch it to go to that phone screen. It does not show in
+  Valet Mode. Android Auto is not car-tested.
+- **Dashcam modes: Off, Events, Continuous (Config → Dashcam).** **Events**
+  keeps the last 6 s or 10 s in memory, with no writes to storage, and saves
+  a clip only on a trigger: an impact (with its side) above 10 km/h,
+  emergency braking above 15 km/h with the brake pedal, motion while parked
+  (with Park monitoring on), or the camera button. With Park monitoring off,
+  Events pauses 30 s after you shift to P. **Continuous** records 5-minute
+  clips as before; there an event only adds a tag to the subtitles. The
+  camera button on the left bar and on the floating panel starts a manual
+  recording. It is kept from rotation, and it stops at 30 minutes or when
+  the car goes off. Clips get tags and filters, and trimmed Car Diary clips
+  now come with their subtitles. Continuous stays the default; a car where
+  recording was off starts in Off. Real impacts and emergency braking are
+  not car-tested.
+
+### Changed
+- **The comfort ruler shows a hotter or colder setpoint.** When the climate is
+  between marks (set on the car's own screen, or by a 3-finger swipe), the
+  hollow mark now sits where its heating or cooling effort is. A car set to
+  27–30 °C shows on W3–W4, not on W2. Taps work as before.
+- **A trip can be opened and edited as soon as you put the car in P.**
+  Before, the trip showed only 75 s later. The 75 s wait stays: if you drive
+  again inside it, it is still the same trip. If you edit a trip, a toll or
+  a parking price inside the 75 s, the trip ends at once, and the next drive
+  is a new trip. A trip now ends at the shift to P, not 75 s later. Not
+  car-tested.
+- **Wider left bar, tighter cards.** The left bar is as wide as the CarPlay
+  bar, with bigger buttons and the status icons in one row. The gaps between
+  cards are smaller on every screen.
+- **Car data (CAN) is always on.** The switch in Config → System is gone;
+  the card still shows the reader's status. A car where the switch was off
+  starts to read CAN again.
+- **Trip screen: no Efficiency line under the Energy by use chart.** The
+  chart already shows Wh/km. Trips with no chart keep the line.
+- **The Bluetooth PIN fix no longer writes `/system`.**
+  `bt-pin-fix/apply-pin-1234.sh` now mounts a changed copy of the PIN file
+  over the original; `revert-pin-0000.sh` takes it off. A reboot also takes
+  it off. The commands are the same. Not car-tested with a real pairing.
+- **ModeHelper pairs a Bluetooth device with its PIN in one command.**
+  `BT_PAIR` with a PIN other than 0000 now mounts the PIN file, pairs, and
+  takes the mount off by itself, in Park only. Cleanup also takes the mount
+  off. Not car-tested with a real pairing.
+
+### Fixed
+- **Valet Mode hides more.** The floating panel over other apps no longer
+  shows Turbo, Regen, AVAS or the dashcam button in Valet Mode, as the home
+  screen already did. Finger gestures are off in Valet Mode. Not
+  car-tested.
+- **A downhill trip shows its real efficiency.** When regen gave back more
+  than the trip used, the battery ends a little fuller. The efficiency now
+  shows that, below zero (for example -5 Wh/km), in the trip list, the
+  day's efficiency, the live trip badge and the CSV. Before, it showed only
+  the energy spent (121 Wh/km on a trip with -0.0 kWh net). Not car-tested.
+- **Energy by use chart: a battery that ended fuller.** It now shows on the
+  right, as "To battery", and the two sides of the chart add up. Before, it
+  showed "Battery 0" and the right side came up short. Not car-tested.
+- **A charge left plugged in ends when the battery is full.** Before, the
+  charge stayed open until the cable came out: the card still said
+  "charging", and "Time at 100%" started only at unplug. Now, after 10
+  minutes at 100%, the charge ends at the time it reached 100%. Not
+  car-tested.
+- **The cluster no longer stays light at night (or dark by day) after a
+  start.** When the day/night switch time passed while the car was off, the
+  screen behind the wheel kept the old mode. After each car start, ModeHelper
+  now sends it the head unit's mode, 15 s and 90 s after the start, and
+  writes each send to `car-events.log`. Not car-tested.
+- **CarPlay no longer shows as connected with no phone.** The app took the
+  car's CarPlay music link as a sign of a phone; the car keeps that link
+  with no phone at all.
+
 ## [v0.12.1] — 2026-11-28
 
 ### Added

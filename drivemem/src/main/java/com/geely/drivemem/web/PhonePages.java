@@ -217,8 +217,10 @@ final class PhonePages {
             if (clip.seconds > 0) what.append(" · ").append(clip.seconds / 60).append(':')
                 .append(String.format(java.util.Locale.US, "%02d", clip.seconds % 60));
             what.append(" · ").append(Clips.mb(clip.bytes));
+            if (clip.type != Clips.ClipType.DRIVE) {
+                what.append(" · ").append(com.geely.drivemem.ui.TelemetryClipsSection.clipTypeLabel(c, clip));
+            }
             if (clip.held) what.append(" · ").append(c.getString(R.string.phone_clip_held));
-            if (clip.motion) what.append(" · ").append(c.getString(R.string.phone_clip_park));
             list.append("<li><span>").append(Http.esc(what.toString())).append("</span>")
                 .append("<a class=\"btn\" href=\"/clip?f=").append(Http.esc(Http.urlEnc(clip.mp4.getName())))
                 .append("\">").append(Http.esc(c.getString(R.string.phone_download))).append("</a></li>");

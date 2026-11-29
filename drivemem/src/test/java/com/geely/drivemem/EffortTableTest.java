@@ -321,4 +321,50 @@ public class EffortTableTest {
         assertEquals("0@off", EffortTable.label(t, State.OFF));
         assertTrue(EffortTable.label(t, cool(true, true, FACE, 5, 24f)).contains("~@24/f5/rec/face"));
     }
+
+    // ---- what the ruler SHOWS (EffortTable.shown) ----
+
+    // Every mark shows as itself.
+    @Test public void aMarkShowsAsItself() {
+        Column[] t = EffortTable.build();
+        for (int lv = -EffortTable.WARM_MAX; lv <= EffortTable.COOL_MAX; lv++) {
+            assertEquals(lv, EffortTable.shown(t, State.of(EffortTable.at(t, lv))));
+        }
+    }
+
+    // Hotter than the warm marks' 26 C is more heat: the hollow mark moves up
+    // (car, 2026-11-29: a swipe to 27 C left the ruler on W2).
+    @Test public void aHotterSetpointMovesTheWarmMarkUp() {
+        Column[] t = EffortTable.build();
+        assertEquals(-2, EffortTable.shown(t, new State(true, true, 26f, 2, FEET, false)));
+        assertEquals(-3, EffortTable.shown(t, new State(true, true, 27f, 2, FEET, false)));
+        assertEquals(-4, EffortTable.shown(t, new State(true, true, 30f, 2, FEET, false)));
+        assertEquals(-5, EffortTable.shown(t, new State(true, true, 32f, 8, FEET, false)));
+        assertFalse(EffortTable.fit(t, new State(true, true, 27f, 2, FEET, false)).exact);
+    }
+
+    // Colder than the cool marks' 24 C is more cooling.
+    @Test public void aColderSetpointMovesTheCoolMarkUp() {
+        Column[] t = EffortTable.build();
+        assertEquals(3, EffortTable.shown(t, cool(true, false, GLASS, 2, 24f)));
+        assertTrue(EffortTable.shown(t, cool(true, false, GLASS, 2, 21f)) > 3);
+    }
+
+    // The effort grows mark by mark, so "nearest effort" is a place on the list.
+    @Test public void effortGrowsAlongEachSide() {
+        Column[] t = EffortTable.build();
+        for (int k = 2; k <= EffortTable.COOL_MAX; k++) {
+            assertTrue("C" + k, EffortTable.shown(t, State.of(EffortTable.at(t, k))) == k);
+        }
+        assertEquals(0, EffortTable.shown(t, State.OFF));
+    }
+
+    // Only the drawing moved: a tap from a hollow state still steps from the fit.
+    @Test public void aTapStillStepsFromTheFit() {
+        Column[] t = EffortTable.build();
+        State hot = new State(true, true, 27f, 2, FEET, false);
+        State next = EffortTable.step(t, hot, -1);
+        assertNotNull(next);
+        assertTrue(next.power);
+    }
 }

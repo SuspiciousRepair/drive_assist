@@ -305,4 +305,86 @@ public class DbMergeTest {
         assertEquals(100, q("SELECT t.start_ms FROM main.trip_edit e JOIN main.trip t ON t.id = e.trip_id WHERE e.start_ms = 200"));
         assertEquals(1000, q("SELECT t.start_ms FROM main.trip_edit e JOIN main.trip t ON t.id = e.trip_id WHERE e.start_ms = 1050"));
     }
+
+    @Test public void uidDeduplicatesAndRemapsChildRefsAndMergesDomainConfig() throws Exception {
+        for (String schema : new String[]{"main", "old"}) {
+            for (String table : new String[]{"trip", "charge_session", "valet_session"}) {
+                x("ALTER TABLE " + schema + "." + table + " ADD COLUMN uid TEXT");
+                x("CREATE UNIQUE INDEX IF NOT EXISTS " + schema + ".idx_" + table
+                    + "_uid ON " + table + "(uid) WHERE uid IS NOT NULL");
+            }
+            x(com.geely.drivemem.car.CarDb.TRIP_EDIT_DDL.replace(
+                "CREATE TABLE IF NOT EXISTS ", "CREATE TABLE IF NOT EXISTS " + schema + "."));
+            x("CREATE UNIQUE INDEX IF NOT EXISTS " + schema
+                + ".idx_trip_edit_uid ON trip_edit(uid) WHERE uid IS NOT NULL");
+            x(com.geely.drivemem.car.SyncJournal.DOMAIN_CONFIG_DDL.replace(
+                "CREATE TABLE IF NOT EXISTS ", "CREATE TABLE IF NOT EXISTS " + schema + "."));
+        }
+
+        x("INSERT INTO old.trip (id, start_ms, end_ms, net_kwh, uid) VALUES "
+            + "(1,100,300,1.5,'trip-shared'),(2,400,500,2.5,'trip-old')");
+        x("INSERT INTO main.trip (id, start_ms, end_ms, net_kwh, uid) VALUES "
+            + "(1,100,300,9.9,'trip-shared'),(2,1000,1100,3.3,'trip-live')");
+
+        x("INSERT INTO old.trip_edit (id, kind, trip_id, start_ms, end_ms, created_ms, uid) VALUES "
+            + "(1,'cut',1,150,160,1,'te-shared-ref'),(2,'cut',2,450,460,2,'te-old-ref')");
+        x("INSERT INTO main.trip_edit (id, kind, trip_id, start_ms, end_ms, created_ms, uid) VALUES "
+            + "(1,'cut',2,1050,1060,3,'te-live-ref')");
+
+        x("INSERT INTO old.charge_session (id, start_ms, end_ms, kwh, uid) VALUES "
+            + "(1,200,250,5.0,'chg-shared'),(2,600,650,8.0,'chg-old')");
+        x("INSERT INTO main.charge_session (id, start_ms, end_ms, kwh, uid) VALUES "
+            + "(1,200,250,5.5,'chg-shared')");
+
+        x("INSERT INTO old.valet_session (id, start_ms, end_ms, uid) VALUES "
+            + "(1,120,180,'valet-shared'),(2,220,280,'valet-old')");
+        x("INSERT INTO main.valet_session (id, start_ms, end_ms, uid) VALUES "
+            + "(1,120,180,'valet-shared')");
+
+        x("INSERT INTO old.parking_cost (id, uuid, start_ms, valet_id, cost, kind, updated_ms) VALUES "
+            + "(1,'pk-old-dup-valet',120,1,25,'lot',120),"
+            + "(2,'pk-old-unique-valet',220,2,35,'lot',220)");
+        x("INSERT INTO main.parking_cost (id, uuid, start_ms, valet_id, cost, kind, updated_ms) VALUES "
+            + "(1,'pk-live',1020,1,50,'lot',1020)");
+
+        x("INSERT INTO old.domain_config (key, value_json, updated_ms) VALUES "
+            + "('schedule_config','{\"from\":\"old\"}',100),"
+            + "('currency','{\"currency\":\"USD\"}',100)");
+        x("INSERT INTO main.domain_config (key, value_json, updated_ms) VALUES "
+            + "('schedule_config','{\"from\":\"live\"}',200)");
+
+        DbMerge.merge(sql);
+
+        assertEquals(3, q("SELECT COUNT(*) FROM main.trip"));
+        assertEquals(99, q("SELECT CAST(net_kwh * 10 AS INTEGER) FROM main.trip WHERE uid = 'trip-shared'"));
+        assertEquals(2, q("SELECT COUNT(*) FROM main.charge_session"));
+        assertEquals(55, q("SELECT CAST(kwh * 10 AS INTEGER) FROM main.charge_session WHERE uid = 'chg-shared'"));
+        assertEquals(2, q("SELECT COUNT(*) FROM main.valet_session"));
+
+        assertEquals(1, q("SELECT COUNT(*) FROM main.trip_edit e JOIN main.trip t "
+            + "ON t.id = e.trip_id WHERE e.uid = 'te-shared-ref' AND t.uid = 'trip-shared'"));
+        assertEquals(1, q("SELECT COUNT(*) FROM main.trip_edit e JOIN main.trip t "
+            + "ON t.id = e.trip_id WHERE e.uid = 'te-old-ref' AND t.uid = 'trip-old'"));
+        assertEquals(1, q("SELECT COUNT(*) FROM main.trip_edit e JOIN main.trip t "
+            + "ON t.id = e.trip_id WHERE e.uid = 'te-live-ref' AND t.uid = 'trip-live'"));
+
+        assertEquals(1, q("SELECT COUNT(*) FROM main.parking_cost p JOIN main.valet_session v "
+            + "ON v.id = p.valet_id WHERE p.uuid = 'pk-old-dup-valet' AND v.uid = 'valet-shared'"));
+        assertEquals(1, q("SELECT COUNT(*) FROM main.parking_cost p JOIN main.valet_session v "
+            + "ON v.id = p.valet_id WHERE p.uuid = 'pk-old-unique-valet' AND v.uid = 'valet-old'"));
+
+        assertEquals(2, q("SELECT COUNT(*) FROM main.domain_config"));
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(
+                 "SELECT value_json FROM main.domain_config WHERE key = 'schedule_config'")) {
+            assertTrue(rs.next());
+            assertEquals("{\"from\":\"live\"}", rs.getString(1));
+        }
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(
+                 "SELECT value_json FROM main.domain_config WHERE key = 'currency'")) {
+            assertTrue(rs.next());
+            assertEquals("{\"currency\":\"USD\"}", rs.getString(1));
+        }
+    }
 }

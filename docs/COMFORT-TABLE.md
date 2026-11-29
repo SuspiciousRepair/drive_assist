@@ -77,9 +77,18 @@ and lower cools, 26 and higher heats.
 
 ## 4. A tap when the car is not on a mark
 
-A change on the car's own climate screen can leave the car between marks.
-`EffortTable.fit()` shows the mark with the fewest settings out of line, and the
-ruler draws it hollow.
+A change on the car's own climate screen (or a 3-finger swipe in "Car climate"
+mode) can leave the car between marks. The ruler then draws a hollow mark at the
+mark of nearest **effort** (`EffortTable.shown()`): one point per fan step, one
+per degree past the side's own setpoints (below 24 °C cooling, above 26 °C
+heating, only while the machine runs), 2 for the A/C machine on the cool side,
+1 for recirculation, and 1.5 (cooling) or 1 (heating) for air on the face. The
+effort grows mark by mark, so a car set hotter than 26 °C shows further up the
+warm side. Before this, the hollow mark was the one with the fewest settings out
+of line, and 27, 28 or 30 °C all stayed on W2 (car, 2026-11-29).
+
+The tap below still starts from that fewest-out-of-line mark
+(`EffortTable.fit()`); only the drawing uses the effort.
 
 Every setting has its own place on the list. Then (`EffortTable.step()`):
 
@@ -123,14 +132,24 @@ mark.
 * The first tap after a quiet minute reads the car first, so a car that woke
   with its own climate is not treated as "off".
 * Every 30 s the ruler reads the car and follows a hand change.
-* The ruler never changes the car by itself. Only a tap writes to the car.
+* A three-finger swipe (`ComfortRuler.nudge`, with **Swipes set: Car
+  climate** in Config > Gestures) writes one step of the car's own setting,
+  not a mark: up or down sets the temperature by 1 °C, in whole degrees from
+  17 to 32 °C; right or left sets the fan one level. A quick second swipe
+  starts from the value just asked for. The ruler reads the car back 1.5 s
+  later, so the mark follows (an outline when the car is not on a mark).
+  With **Swipes set: Comfort ruler**, a swipe up is a tap on **Warmer** and
+  a swipe down a tap on **Cooler**.
+* The ruler never changes the car by itself. Only a tap, a touch on the bar,
+  or a three-finger swipe writes to the car.
 
 ## 7. The climate log
 
 Every tap, write and check is a `comfort_event` row in `car.db`, and a
 `sample` row every 5 minutes. The `detail` of an `apply` row reads
 `col=C4@24/f2/rec/glass out=30.0`; a `~` after the mark (`C8~@24/f5/rec/face`)
-means the state is not exactly on it. This log is the data the list was built
+means the state is not exactly on it. A `swipe` row's `detail` is what the
+swipe wrote: `temp=24.0` or `fan=3`. This log is the data the list was built
 from.
 
 ## 8. Where the values come from

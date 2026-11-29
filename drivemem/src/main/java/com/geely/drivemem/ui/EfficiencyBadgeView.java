@@ -80,6 +80,7 @@ final class EfficiencyBadgeView extends View {
     static String numberText(double value, boolean estimated, Locale locale) {
         if (Double.isNaN(value)) return NO_VALUE;
         String s = String.format(locale, "%.0f", com.geely.drivemem.util.EnergyUnits.whPerKm(value));
+        if ("-0".equals(s)) s = "0";   // a downhill trip just under zero
         return estimated ? s + "~" : s;
     }
 
@@ -113,7 +114,7 @@ final class EfficiencyBadgeView extends View {
 
     /** kWh/100 km, or 0/NaN for "not yet" (under 200 m). */
     void setValue(double kwh100, boolean estimated) {
-        double v = kwh100 > 0 ? Math.round(kwh100 * 10) / 10.0 : Double.NaN;
+        double v = kwh100 != 0 ? Math.round(kwh100 * 10) / 10.0 : Double.NaN;
         boolean same = Double.isNaN(v) ? Double.isNaN(value) : v == value;
         if (same && estimated == this.estimated) return;
         value = v;

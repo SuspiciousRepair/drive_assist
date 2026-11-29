@@ -163,6 +163,58 @@ public class ComfortRuler {
     }
 
     /**
+     * A three-finger swipe: one step of the car's own setting, not a mark.
+     * Temperature by 1 C (deltaC) or fan by one level (deltaFan), the same as
+     * a hand on the car's climate screen. The ruler then reads the car back, so
+     * the mark follows (hollow when the settings are off the list) and the next
+     * tap starts from what the car really has.
+     */
+    public void nudge(float deltaC, int deltaFan) {
+        CarActor.get(ctx).runOnCarThread(() -> {
+            if (!armed && !armOnCarThread()) { notifyUi(); return; }
+            // A late re-check of our last apply() would put the old mark back.
+            CarActor.get(ctx).cancelOnCarThread(verify);
+            long now = android.os.SystemClock.elapsedRealtime();
+            String what;
+            if (deltaC != 0) {
+                // The car reports the old value for a moment after a write, so
+                // a quick second swipe starts from what we just asked for.
+                float base = settling(now, spAtMs) ? spWant : car().readSetpoint();
+                if (Float.isNaN(base)) return;
+                spWant = car().setSetpoint(CarAccess.setpointTarget(base, deltaC));
+                spAtMs = now;
+                what = "temp=" + spWant;
+            } else {
+                int base = settling(now, fanAtMs) ? fanWant : car().readFan();
+                if (base < 0) return;
+                fanWant = car().setFan(base + deltaFan);
+                fanAtMs = now;
+                what = "fan=" + fanWant;
+            }
+            ComfortEvents.event(ctx, "swipe", ComfortEvents.lite(level), what);
+            // Read the car back once it has the new value, not now: read at
+            // once, the ruler saw the old settings and did not move.
+            CarActor.get(ctx).cancelOnCarThread(afterNudge);
+            CarActor.get(ctx).runOnCarThreadDelayed(afterNudge, NUDGE_SETTLE_MS);
+        });
+    }
+
+    /** How long the car may still report the old value after a swipe's write. */
+    static final long NUDGE_SETTLE_MS = 1500;
+    private float spWant = Float.NaN;
+    private int fanWant = -1;
+    private long spAtMs = -1, fanAtMs = -1;
+
+    static boolean settling(long now, long atMs) {
+        return atMs >= 0 && now - atMs < NUDGE_SETTLE_MS;
+    }
+
+    private final Runnable afterNudge = () -> {
+        refit();
+        notifyUi();
+    };
+
+    /**
      * True when a tap should re-read the car before moving: the last tap was
      * longer than {@link #QUIET_AFTER_TAP_MS} ago (or there was none) and no
      * write of ours is pending or in flight. Inside a burst the level is ours,
@@ -260,7 +312,9 @@ public class ComfortRuler {
     private void show(EffortTable.State s) {
         EffortTable.Fit f = EffortTable.fit(table, s);
         cur = s;
-        level = f.level;
+        // Hollow states show at the mark of nearest effort (EffortTable.shown);
+        // taps still step from the fit, through cur.
+        level = EffortTable.shown(table, s);
         approx = !f.exact;
         direction = s.power ? s.direction : 0;
         status = describe(level);

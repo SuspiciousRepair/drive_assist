@@ -11,6 +11,8 @@ import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
+import com.geely.drivemem.car.SyncJournal;
+import com.geely.drivemem.car.TelemetryTick;
 import com.geely.drivemem.car.TireWarning;
 import com.geely.drivemem.sensors.Aux12vMonitor;
 import com.geely.drivemem.sensors.BatteryHealth;
@@ -18,13 +20,13 @@ import com.geely.drivemem.sensors.BatteryHeat;
 import com.geely.drivemem.sensors.ChargePeriodSummary;
 import com.geely.drivemem.sensors.LocationHub;
 import com.geely.drivemem.sensors.SocHistory;
+import com.geely.drivemem.util.AppExecutors;
 import com.geely.drivemem.util.DiaryClipTrimmer;
 import com.geely.drivemem.util.Prefs;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -33,6 +35,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Car Diary state, two-level category hierarchy, care due-status engine,
  * open-noise recurrence tracking, and pending accelerometer jolt queue.
@@ -45,14 +49,9 @@ public final class CarDiary {
     /** EntityBus event emitted whenever diary entries or pending jolts change. */
     public static final String EVENT_CHANGED = "diary.changed";
 
-    /** One worker thread for diary reads and clip work. Diary queries are too
-     * heavy for the hub (car) thread and for the single DB writer thread. */
-    private static final java.util.concurrent.ExecutorService IO =
-        java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "diary-io");
-            t.setDaemon(true);
-            return t;
-        });
+    /** Worker executor backed by {@link AppExecutors#io()} for diary reads and clip work. */
+    private static final java.util.concurrent.Executor IO =
+        AppExecutors.newSerialExecutor(AppExecutors.io());
 
     /** Runs a diary read (or other slow diary work) off the hub and UI threads. */
     public static void runAsync(Runnable r) {
@@ -598,40 +597,16 @@ public final class CarDiary {
         }
     }
 
-    /** Computes an entry's cost contribution over [winStartMs, winEndMs).
-     * Coverage-period entries (e.g. annual Insurance/IPVA = 365d, monthly parking = 30d)
-     * are prorated by their overlap with the window so R$/km stays accurate instead of
-     * spiking artificially on day 1. One-off entries count 100% when inside the window
-     * (or unconditionally in ALL-time view). Pure & unit-tested. */
+    /** Computes an entry's cost contribution over [winStartMs, winEndMs). Pure & unit-tested. */
     public static double entryCostForWindow(Entry e, long winStartMs, long winEndMs, boolean allTime) {
         return entryCostForWindow(e, winStartMs, winEndMs, winStartMs, winEndMs, allTime);
     }
 
-    /** Same, with two windows. A one-off cost is tested against the real period
-     * [periodStartMs, periodEndInclMs], the bounds the list and the charge costs use.
-     * A coverage cost is prorated over [winStartMs, winEndMs), which may start later
-     * (the first tracked day), so the cost matches the km it is divided by. */
+    /** Delegates to {@link TcoCalculator}. Pure & unit-tested. */
     public static double entryCostForWindow(Entry e, long periodStartMs, long periodEndInclMs,
                                             long winStartMs, long winEndMs, boolean allTime) {
-        if (e == null || e.parentId != null || e.cost == null || e.cost <= 0) return 0.0;
-        int covDays = e.category != null ? e.category.coverageDays : 0;
-        if (covDays > 0) {
-            if (winEndMs <= winStartMs) return 0.0;
-            long covStart = e.tsMs;
-            long covEnd = coverageEndMs(e);
-            double spanMs = covEnd - covStart;
-            long ovStart = Math.max(covStart, winStartMs);
-            long ovEnd = Math.min(covEnd, winEndMs);
-            double overlapMs = Math.max(0L, ovEnd - ovStart);
-            // If logged today inside the active window, count at least 1 day so the entry is visible immediately
-            if (e.tsMs >= winStartMs && e.tsMs <= winEndMs && overlapMs < MS_PER_DAY) {
-                overlapMs = Math.min(MS_PER_DAY, winEndMs - winStartMs);
-            }
-            if (overlapMs <= 0) return 0.0;
-            return e.cost * Math.min(1.0, overlapMs / spanMs);
-        }
-        if (allTime) return e.cost;
-        return (e.tsMs >= periodStartMs && e.tsMs <= periodEndInclMs) ? e.cost : 0.0;
+        return TcoCalculator.entryCostForWindow(e, periodStartMs, periodEndInclMs,
+            winStartMs, winEndMs, allTime);
     }
 
     /** Last instant that belongs to a period. {@link PeriodFilter#boundsMs} returns an
@@ -688,43 +663,26 @@ public final class CarDiary {
         + "MIN(CASE WHEN first_odo_km > 0 THEN date END) FROM daily_stat";
     static final String TCO_ODO_PERIOD_SQL = TCO_ODO_SQL + " WHERE date >= ? AND date <= ?";
 
-    /** Pure TCO aggregation over a window with automatic annual/monthly proration. */
+    /** Delegates to {@link TcoCalculator}. Pure & unit-tested. */
     public static TcoSummary computeTco(double chargeCost, List<Entry> entries, double trackedKm,
                                         long winStartMs, long winEndMs, boolean allTime) {
-        return computeTco(chargeCost, entries, trackedKm, winStartMs, winEndMs,
-            winStartMs, winEndMs, allTime);
+        return TcoCalculator.computeTco(chargeCost, entries, trackedKm, winStartMs, winEndMs, allTime);
     }
 
-    /** Same, with the period bounds (one-off costs) apart from the proration window. */
+    /** Delegates to {@link TcoCalculator}. */
     public static TcoSummary computeTco(double chargeCost, List<Entry> entries, double trackedKm,
                                         long periodStartMs, long periodEndInclMs,
                                         long winStartMs, long winEndMs, boolean allTime) {
-        return computeTco(chargeCost, 0.0, entries, trackedKm, periodStartMs, periodEndInclMs,
-            winStartMs, winEndMs, allTime);
+        return TcoCalculator.computeTco(chargeCost, entries, trackedKm,
+            periodStartMs, periodEndInclMs, winStartMs, winEndMs, allTime);
     }
 
-    /** Same, plus the automatic road costs (toll passages and parking_cost
-     * rows) folded into {@code road}, without cluttering Car Diary's manual
-     * event list with every toll crossing or parked stop. */
+    /** Delegates to {@link TcoCalculator}. */
     public static TcoSummary computeTco(double chargeCost, double autoTollCost, List<Entry> entries,
                                         double trackedKm, long periodStartMs, long periodEndInclMs,
                                         long winStartMs, long winEndMs, boolean allTime) {
-        double maint = 0.0, road = Math.max(0.0, autoTollCost), bureau = 0.0;
-        boolean prorated = false;
-        if (entries != null) {
-            for (Entry e : entries) {
-                double contrib = entryCostForWindow(e, periodStartMs, periodEndInclMs,
-                    winStartMs, winEndMs, allTime);
-                if (contrib <= 0) continue;
-                if (e.category != null && e.category.coverageDays > 0 && contrib < e.cost - 0.01) {
-                    prorated = true;
-                }
-                if (e.category != null && e.category.isBureaucracy()) bureau += contrib;
-                else if (e.category != null && e.category.isRoad()) road += contrib;
-                else maint += contrib;
-            }
-        }
-        return TcoSummary.compute(chargeCost, maint, road, bureau, trackedKm, prorated);
+        return TcoCalculator.computeTco(chargeCost, autoTollCost, entries, trackedKm,
+            periodStartMs, periodEndInclMs, winStartMs, winEndMs, allTime);
     }
 
     /** Filters entries by both optional Group and PeriodFilter. Pure & unit-tested. */
@@ -799,15 +757,22 @@ public final class CarDiary {
         public final Float speedKmh;
         public final Double odoKm;
         public final Double lat, lon;
+        public final String direction;   // "bump" | "front" | "rear" | "left" | "right" | null
 
         public PendingJolt(String id, long tsMs, float peakZG, float peakXG, float peakYG,
                            Float speedKmh, Double odoKm, Double lat, Double lon) {
-            this(id, tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon);
+            this(id, tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon, null);
         }
 
         public PendingJolt(String id, long tsMs, float peakZG, float peakXG, float peakYG,
                            float rmsZG, float peakJerkZGs,
                            Float speedKmh, Double odoKm, Double lat, Double lon) {
+            this(id, tsMs, peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon, null);
+        }
+
+        public PendingJolt(String id, long tsMs, float peakZG, float peakXG, float peakYG,
+                           float rmsZG, float peakJerkZGs,
+                           Float speedKmh, Double odoKm, Double lat, Double lon, String direction) {
             this.id = id;
             this.tsMs = tsMs;
             this.peakZG = peakZG;
@@ -819,6 +784,7 @@ public final class CarDiary {
             this.odoKm = odoKm;
             this.lat = lat;
             this.lon = lon;
+            this.direction = direction;
         }
 
         public float maxG() {
@@ -880,7 +846,8 @@ public final class CarDiary {
                 .append(';').append(j.speedKmh == null ? "" : j.speedKmh.toString())
                 .append(';').append(j.odoKm == null ? "" : j.odoKm.toString())
                 .append(';').append(j.lat == null ? "" : j.lat.toString())
-                .append(';').append(j.lon == null ? "" : j.lon.toString());
+                .append(';').append(j.lon == null ? "" : j.lon.toString())
+                .append(';').append(j.direction == null ? "" : j.direction);
         }
         return sb.toString();
     }
@@ -891,15 +858,17 @@ public final class CarDiary {
         if (raw == null || raw.isEmpty()) return out;
         for (String line : raw.split("\n")) {
             String[] f = line.split(";", -1);
-            if (f.length != 11 || f[0].isEmpty()) continue;
+            if ((f.length != 11 && f.length != 12) || f[0].isEmpty()) continue;
             try {
+                String dir = (f.length == 12 && !f[11].isEmpty()) ? f[11] : null;
                 out.add(new PendingJolt(f[0], Long.parseLong(f[1]),
                     Float.parseFloat(f[2]), Float.parseFloat(f[3]), Float.parseFloat(f[4]),
                     Float.parseFloat(f[5]), Float.parseFloat(f[6]),
                     f[7].isEmpty() ? null : Float.valueOf(f[7]),
                     f[8].isEmpty() ? null : Double.valueOf(f[8]),
                     f[9].isEmpty() ? null : Double.valueOf(f[9]),
-                    f[10].isEmpty() ? null : Double.valueOf(f[10])));
+                    f[10].isEmpty() ? null : Double.valueOf(f[10]),
+                    dir));
             } catch (NumberFormatException ignored) {}
         }
         return out;
@@ -909,13 +878,20 @@ public final class CarDiary {
     public static synchronized PendingJolt recordPendingJolt(
             long tsMs, float peakZG, float peakXG, float peakYG,
             Float speedKmh, Double odoKm, Double lat, Double lon) {
-        return recordPendingJolt(tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon);
+        return recordPendingJolt(tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon, null);
     }
 
     public static synchronized PendingJolt recordPendingJolt(
             long tsMs, float peakZG, float peakXG, float peakYG,
             float rmsZG, float peakJerkZGs,
             Float speedKmh, Double odoKm, Double lat, Double lon) {
+        return recordPendingJolt(tsMs, peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon, null);
+    }
+
+    public static synchronized PendingJolt recordPendingJolt(
+            long tsMs, float peakZG, float peakXG, float peakYG,
+            float rmsZG, float peakJerkZGs,
+            Float speedKmh, Double odoKm, Double lat, Double lon, String direction) {
         loadJoltsLocked();
         pruneExpiredJoltsLocked(tsMs);
         if (!pendingJolts.isEmpty()) {
@@ -927,7 +903,7 @@ public final class CarDiary {
             }
         }
         PendingJolt j = new PendingJolt(UUID.randomUUID().toString(), tsMs,
-            peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon);
+            peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon, direction);
         pendingJolts.add(0, j);
         while (pendingJolts.size() > MAX_PENDING_JOLTS) {
             pendingJolts.remove(pendingJolts.size() - 1);
@@ -1014,19 +990,23 @@ public final class CarDiary {
         final Double outC = latestOutsideTempC();
         final LocationHub.Fix fix = latestLocation();
         final Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                try (Cursor c = db.rawQuery(OPEN_TIRE_AUTO_SQL, null)) {
-                    if (c.moveToFirst() && c.getLong(0) > 0) return;
+        final AtomicInteger inserted = new AtomicInteger(0);
+        CarDb.get(app).writeTx(db -> {
+            try (Cursor c = db.rawQuery(OPEN_TIRE_AUTO_SQL, null)) {
+                if (c.moveToFirst() && c.getLong(0) > 0) {
+                    return;
                 }
-                insertNow(app, UUID.randomUUID().toString(), Category.TPMS_AUTO, STATUS_OPEN, now,
-                    latestOdometerKm(app), outC,
-                    fix != null ? fix.lat : null, fix != null ? fix.lon : null,
-                    null, null, note, null, null, null, null);
+            }
+            long rowId = insertNow(db, UUID.randomUUID().toString(), Category.TPMS_AUTO,
+                STATUS_OPEN, now, latestOdometerKm(app), outC,
+                fix != null ? fix.lat : null, fix != null ? fix.lon : null,
+                null, null, note, null, null, null, null, now);
+            if (rowId > 0) {
+                inserted.set(1);
+            }
+        }, () -> {
+            if (inserted.get() > 0) {
                 publishChanged();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary tire auto entry failed: " + t);
             }
         });
     }
@@ -1048,49 +1028,76 @@ public final class CarDiary {
                               Double odoKm, Double outsideTempC, Double lat, Double lon,
                               Double cost, String title, String note, String tags,
                               String clipName, Long parentId, String metaJson, Runnable onDone) {
-        if (ctx == null || cat == null) return;
+        if (ctx == null || cat == null) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         final String st = (status != null) ? status
             : ((cat == Category.NOISE || cat == Category.INCIDENT) ? STATUS_OPEN : STATUS_DONE);
         final String uuid = UUID.randomUUID().toString();
-        CarDb.get(app).write(() -> {
-            try {
-                insertNow(app, uuid, cat, st, tsMs, odoKm, outsideTempC, lat, lon,
-                    cost, title, note, tags, clipName, parentId, metaJson);
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary insert failed: " + t);
+        CarDb.get(app).writeTx(db -> insertNow(db, uuid, cat, st, tsMs, odoKm, outsideTempC,
+            lat, lon, cost, title, note, tags, clipName, parentId, metaJson,
+            System.currentTimeMillis()), () -> {
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
     }
 
-    /** The row insert itself. Runs on CarDb's writer thread. Returns the row id. */
-    private static long insertNow(Context app, String uuid, Category cat, String st, long tsMs,
+    /** The row insert itself. Runs inside a {@link CarDb} transaction. Returns the row id. */
+    private static long insertNow(SQLiteDatabase db, String uuid, Category cat, String st, long tsMs,
                                   Double odoKm, Double outsideTempC, Double lat, Double lon,
                                   Double cost, String title, String note, String tags,
-                                  String clipName, Long parentId, String metaJson) {
+                                  String clipName, Long parentId, String metaJson, long updatedMs) {
         ContentValues v = new ContentValues();
         v.put("uuid", uuid);
         v.put("ts_ms", tsMs);
         v.put("kind", cat.kind);
         v.put("category", cat.name());
         v.put("status", st);
-        if (odoKm != null && odoKm > 0) v.put("odo_km", odoKm);
-        if (outsideTempC != null) v.put("outside_temp_c", outsideTempC);
-        if (lat != null) v.put("lat", lat);
-        if (lon != null) v.put("lon", lon);
-        if (cost != null && cost > 0) v.put("cost", cost);
-        if (title != null && !title.trim().isEmpty()) v.put("title", title.trim());
-        if (note != null && !note.trim().isEmpty()) v.put("note", note.trim());
-        if (tags != null && !tags.trim().isEmpty()) v.put("tags", tags.trim());
-        if (clipName != null && !clipName.trim().isEmpty()) v.put("clip_name", clipName.trim());
-        if (parentId != null) v.put("parent_id", parentId);
-        if (metaJson != null && !metaJson.trim().isEmpty()) v.put("meta_json", metaJson);
-        return CarDb.get(app).db().insert("diary_event", null, v);
+        if (odoKm != null && odoKm > 0) {
+            v.put("odo_km", odoKm);
+        }
+        if (outsideTempC != null) {
+            v.put("outside_temp_c", outsideTempC);
+        }
+        if (lat != null) {
+            v.put("lat", lat);
+        }
+        if (lon != null) {
+            v.put("lon", lon);
+        }
+        if (cost != null && cost > 0) {
+            v.put("cost", cost);
+        }
+        if (title != null && !title.trim().isEmpty()) {
+            v.put("title", title.trim());
+        }
+        if (note != null && !note.trim().isEmpty()) {
+            v.put("note", note.trim());
+        }
+        if (tags != null && !tags.trim().isEmpty()) {
+            v.put("tags", tags.trim());
+        }
+        if (clipName != null && !clipName.trim().isEmpty()) {
+            v.put("clip_name", clipName.trim());
+        }
+        if (parentId != null) {
+            v.put("parent_id", parentId);
+        }
+        if (metaJson != null && !metaJson.trim().isEmpty()) {
+            v.put("meta_json", metaJson);
+        }
+        v.put("updated_ms", updatedMs);
+        long rowId = db.insert("diary_event", null, v);
+        if (rowId > 0) {
+            SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, uuid, updatedMs);
+        }
+        return rowId;
     }
 
-    /** Inserts an incident now, on CarDb's writer thread. With captureClip, the
+    /** Inserts an incident now, in a transaction on CarDb's writer thread. With captureClip, the
      * lossless 5-second dashcam clip is cut afterwards on the diary worker thread
      * (disk listing + MP4 remux are too slow for the writer thread) and attached
      * to the row with a short update. */
@@ -1099,44 +1106,53 @@ public final class CarDiary {
             Double odoKm, Double outsideTempC, Double lat, Double lon,
             Double cost, String title, String note, String tags,
             String metaJson, String pendingJoltId, Runnable onDone) {
-        if (ctx == null) return;
+        if (ctx == null) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         final String uuid = UUID.randomUUID().toString();
         final String st = flagForDealer ? STATUS_OPEN : STATUS_DONE;
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                Double finalLat = lat, finalLon = lon;
-                if (finalLat == null || finalLon == null) {
-                    // Fallback to nearest recorded trip_point within +-15 s of the impact
-                    try (Cursor tc = db.rawQuery(
-                            "SELECT lat, lon FROM trip_point WHERE ts_ms BETWEEN ? AND ? "
-                            + "ORDER BY ABS(ts_ms - ?) ASC LIMIT 1",
-                            new String[]{String.valueOf(tsMs - 15_000L),
-                                String.valueOf(tsMs + 15_000L), String.valueOf(tsMs)})) {
-                        if (tc.moveToFirst()) {
-                            finalLat = tc.getDouble(0);
-                            finalLon = tc.getDouble(1);
-                        }
-                    } catch (Throwable ignored) {}
+        final AtomicLong insertedRowId = new AtomicLong(-1L);
+        CarDb.get(app).writeTx(db -> {
+            Double finalLat = lat;
+            Double finalLon = lon;
+            if (finalLat == null || finalLon == null) {
+                // Fallback to nearest recorded trip_point within +-15 s of the impact
+                try (Cursor tc = db.rawQuery(
+                        "SELECT lat, lon FROM trip_point WHERE ts_ms BETWEEN ? AND ? "
+                        + "ORDER BY ABS(ts_ms - ?) ASC LIMIT 1",
+                        new String[]{String.valueOf(tsMs - 15_000L),
+                            String.valueOf(tsMs + 15_000L), String.valueOf(tsMs)})) {
+                    if (tc.moveToFirst()) {
+                        finalLat = tc.getDouble(0);
+                        finalLon = tc.getDouble(1);
+                    }
+                } catch (Throwable ignored) {
+                    // ignore missing route points
                 }
-                long rowId = insertNow(app, uuid, Category.INCIDENT, st, tsMs, odoKm, outsideTempC,
-                    finalLat, finalLon, cost, title, note, tags, null, null, metaJson);
-                if (pendingJoltId != null) dismissPendingJolt(pendingJoltId);
-                else publishChanged();
-                if (onDone != null) onDone.run();
-
-                if (captureClip && rowId > 0) {
-                    runAsync(() -> {
-                        // The dashcam segment covering tsMs is usually still RECORDING
-                        // (.mp4.tmp): then wait for it to close and attach the clip later.
-                        if (tryAttachClip(app, rowId, tsMs, uuid) == CLIP_RETRY) {
-                            scheduleDelayedClipAttach(app, rowId, tsMs, uuid);
-                        }
-                    });
-                }
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary incident insert failed: " + t);
+            }
+            long rowId = insertNow(db, uuid, Category.INCIDENT, st, tsMs, odoKm, outsideTempC,
+                finalLat, finalLon, cost, title, note, tags, null, null, metaJson,
+                System.currentTimeMillis());
+            insertedRowId.set(rowId);
+        }, () -> {
+            if (pendingJoltId != null) {
+                dismissPendingJolt(pendingJoltId);
+            } else {
+                publishChanged();
+            }
+            if (onDone != null) {
+                onDone.run();
+            }
+            long rowId = insertedRowId.get();
+            if (captureClip && rowId > 0) {
+                runAsync(() -> {
+                    // The dashcam segment covering tsMs is usually still RECORDING
+                    // (.mp4.tmp): then wait for it to close and attach the clip later.
+                    if (tryAttachClip(app, rowId, tsMs, uuid) == CLIP_RETRY) {
+                        scheduleDelayedClipAttach(app, rowId, tsMs, uuid);
+                    }
+                });
             }
         });
     }
@@ -1149,23 +1165,35 @@ public final class CarDiary {
     private static int tryAttachClip(Context app, long rowId, long tsMs, String uuid) {
         String clip = DiaryClipTrimmer.captureFiveSecondClip(app, tsMs, uuid);
         if (clip == null) {
-            if (DiaryClipTrimmer.hasLiveSegmentCovering(app, tsMs)) return CLIP_RETRY;
+            if (DiaryClipTrimmer.hasLiveSegmentCovering(app, tsMs)) {
+                return CLIP_RETRY;
+            }
             // The segment may have closed between the two listings: look once more.
             clip = DiaryClipTrimmer.captureFiveSecondClip(app, tsMs, uuid);
-            if (clip == null) return CLIP_NONE;
+            if (clip == null) {
+                return CLIP_NONE;
+            }
         }
         final String name = clip;
-        CarDb.get(app).write(() -> {
-            try {
-                ContentValues upd = new ContentValues();
-                upd.put("clip_name", name);
-                int rows = CarDb.get(app).db().update("diary_event", upd, "id = ?",
-                    new String[]{String.valueOf(rowId)});
-                // Entry deleted while the clip was being cut: do not leave the file behind.
-                if (rows == 0) DiaryClipTrimmer.deleteClip(app, name);
-                else publishChanged();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary clip attach failed: " + t);
+        final AtomicInteger updatedRows = new AtomicInteger(0);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            ContentValues upd = new ContentValues();
+            upd.put("clip_name", name);
+            upd.put("updated_ms", now);
+            int rows = db.update("diary_event", upd, "id = ?",
+                new String[]{String.valueOf(rowId)});
+            updatedRows.set(rows);
+            if (rows > 0) {
+                String entryUuid = (uuid != null && !uuid.isEmpty()) ? uuid : uuidForId(db, rowId);
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, entryUuid, now);
+            }
+        }, () -> {
+            // Entry deleted while the clip was being cut: do not leave the file behind.
+            if (updatedRows.get() == 0) {
+                DiaryClipTrimmer.deleteClip(app, name);
+            } else {
+                publishChanged();
             }
         });
         return CLIP_ATTACHED;
@@ -1194,47 +1222,65 @@ public final class CarDiary {
      * parent keeps its own ts_ms and odo_km (first seen; its cost stays in its TCO
      * period). The last occurrence is read back as {@link Entry#lastOccurrenceMs}. */
     public static void addRecurrence(Context ctx, long parentId, Runnable onDone) {
-        if (ctx == null) return;
+        if (ctx == null) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         final long now = System.currentTimeMillis();
         final Double odo = latestOdometerKm(app);
         final Double outC = latestOutsideTempC();
         final LocationHub.Fix fix = latestLocation();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                ContentValues v = new ContentValues();
-                v.put("uuid", UUID.randomUUID().toString());
-                v.put("ts_ms", now);
-                v.put("kind", KIND_NOISE);
-                v.put("category", Category.NOISE.name());
-                v.put("status", STATUS_DONE);
-                if (odo != null && odo > 0) v.put("odo_km", odo);
-                if (outC != null) v.put("outside_temp_c", outC);
-                if (fix != null) { v.put("lat", fix.lat); v.put("lon", fix.lon); }
-                v.put("parent_id", parentId);
-                db.insert("diary_event", null, v);
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary recurrence failed: " + t);
+        final String childUuid = UUID.randomUUID().toString();
+        CarDb.get(app).writeTx(db -> {
+            ContentValues v = new ContentValues();
+            v.put("uuid", childUuid);
+            v.put("ts_ms", now);
+            v.put("kind", KIND_NOISE);
+            v.put("category", Category.NOISE.name());
+            v.put("status", STATUS_DONE);
+            if (odo != null && odo > 0) {
+                v.put("odo_km", odo);
+            }
+            if (outC != null) {
+                v.put("outside_temp_c", outC);
+            }
+            if (fix != null) {
+                v.put("lat", fix.lat);
+                v.put("lon", fix.lon);
+            }
+            v.put("parent_id", parentId);
+            v.put("updated_ms", now);
+            long rowId = db.insert("diary_event", null, v);
+            if (rowId > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, childUuid, now);
+            }
+        }, () -> {
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
     }
 
     /** Marks an open noise/incident/auto entry as RESOLVED. */
     public static void resolve(Context ctx, long id, Runnable onDone) {
-        if (ctx == null) return;
+        if (ctx == null) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                ContentValues v = new ContentValues();
-                v.put("status", STATUS_RESOLVED);
-                CarDb.get(app).db().update("diary_event", v, "id = ?", new String[]{String.valueOf(id)});
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary resolve failed: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            ContentValues v = new ContentValues();
+            v.put("status", STATUS_RESOLVED);
+            v.put("updated_ms", now);
+            int rows = db.update("diary_event", v, "id = ?", new String[]{String.valueOf(id)});
+            if (rows > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, uuidForId(db, id), now);
+            }
+        }, () -> {
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
     }
@@ -1243,55 +1289,103 @@ public final class CarDiary {
     public static void update(Context ctx, long id, Category cat, String status, long tsMs,
                               Double odoKm, Double cost, String title, String note, String tags,
                               String metaJson, Runnable onDone) {
-        if (ctx == null || cat == null || id <= 0) return;
+        if (ctx == null || cat == null || id <= 0) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         final String st = (status != null) ? status
             : ((cat == Category.NOISE || cat == Category.INCIDENT) ? STATUS_OPEN : STATUS_DONE);
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                ContentValues v = new ContentValues();
-                v.put("ts_ms", tsMs);
-                v.put("kind", cat.kind);
-                v.put("category", cat.name());
-                v.put("status", st);
-                if (odoKm != null && odoKm > 0) v.put("odo_km", odoKm);
-                else v.putNull("odo_km");
-                if (cost != null && cost > 0) v.put("cost", cost);
-                else v.putNull("cost");
-                if (title != null && !title.trim().isEmpty()) v.put("title", title.trim());
-                else v.putNull("title");
-                if (note != null && !note.trim().isEmpty()) v.put("note", note.trim());
-                else v.putNull("note");
-                if (tags != null && !tags.trim().isEmpty()) v.put("tags", tags.trim());
-                else v.putNull("tags");
-                if (metaJson != null && !metaJson.trim().isEmpty()) v.put("meta_json", metaJson);
-                else v.putNull("meta_json");
-                db.update("diary_event", v, "id = ?", new String[]{String.valueOf(id)});
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary update failed: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            ContentValues v = new ContentValues();
+            v.put("ts_ms", tsMs);
+            v.put("kind", cat.kind);
+            v.put("category", cat.name());
+            v.put("status", st);
+            if (odoKm != null && odoKm > 0) {
+                v.put("odo_km", odoKm);
+            } else {
+                v.putNull("odo_km");
+            }
+            if (cost != null && cost > 0) {
+                v.put("cost", cost);
+            } else {
+                v.putNull("cost");
+            }
+            if (title != null && !title.trim().isEmpty()) {
+                v.put("title", title.trim());
+            } else {
+                v.putNull("title");
+            }
+            if (note != null && !note.trim().isEmpty()) {
+                v.put("note", note.trim());
+            } else {
+                v.putNull("note");
+            }
+            if (tags != null && !tags.trim().isEmpty()) {
+                v.put("tags", tags.trim());
+            } else {
+                v.putNull("tags");
+            }
+            if (metaJson != null && !metaJson.trim().isEmpty()) {
+                v.put("meta_json", metaJson);
+            } else {
+                v.putNull("meta_json");
+            }
+            v.put("updated_ms", now);
+            int rows = db.update("diary_event", v, "id = ?", new String[]{String.valueOf(id)});
+            if (rows > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, uuidForId(db, id), now);
+            }
+        }, () -> {
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
     }
 
     /** Deletes an entry (plus any recurrence children and attached 5-second clip). */
     public static void delete(Context ctx, long id, String clipName, Runnable onDone) {
-        if (ctx == null) return;
+        if (ctx == null) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                db.delete("diary_event", "parent_id = ?", new String[]{String.valueOf(id)});
-                db.delete("diary_event", "id = ?", new String[]{String.valueOf(id)});
-                DiaryClipTrimmer.deleteClip(app, clipName);
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary delete failed: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            List<String> uuids = new ArrayList<>();
+            try (Cursor c = db.rawQuery(
+                    "SELECT uuid FROM diary_event WHERE id = ? OR parent_id = ?",
+                    new String[]{String.valueOf(id), String.valueOf(id)})) {
+                while (c.moveToNext()) {
+                    String u = c.getString(0);
+                    if (u != null && !u.isEmpty()) {
+                        uuids.add(u);
+                    }
+                }
+            }
+            db.delete("diary_event", "parent_id = ?", new String[]{String.valueOf(id)});
+            db.delete("diary_event", "id = ?", new String[]{String.valueOf(id)});
+            for (String u : uuids) {
+                SyncJournal.recordDelete(db, SyncJournal.COL_DIARY_ENTRY, u, now);
+            }
+        }, () -> {
+            DiaryClipTrimmer.deleteClip(app, clipName);
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
+    }
+
+    private static String uuidForId(SQLiteDatabase db, long id) {
+        try (Cursor c = db.rawQuery(
+                "SELECT uuid FROM diary_event WHERE id = ?",
+                new String[]{String.valueOf(id)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     /** Reads top-level diary entries (parent_id IS NULL), newest first, with recurrence counts. */
@@ -1656,142 +1750,18 @@ public final class CarDiary {
         return computeDueStatuses(entries, currentOdoKm, nowMs, currentOutTempC, ScheduleConfig.defaults());
     }
 
-    /** Computes due status for every enabled tracked category from the given entries,
-     * current odometer, wall time, outside temp, and ScheduleConfig. Pure & unit-tested. */
+    /** Delegates to {@link CareScheduleEngine}. Pure & unit-tested. */
     public static List<DueStatus> computeDueStatuses(List<Entry> entries, Double currentOdoKm,
                                                      long nowMs, Double currentOutTempC,
                                                      ScheduleConfig config) {
-        ScheduleConfig cfg = config != null ? config : ScheduleConfig.defaults();
-        Map<Category, Entry> latestByCat = new HashMap<>();
-        Map<Category, Entry> postponedByCat = new HashMap<>();
-        if (entries != null) {
-            for (Entry e : entries) {
-                if (e.parentId != null) continue;
-                // A coolant top-up logs fluid added without resetting the 80k / 48 mo flush clock.
-                if (e.category == Category.COOLANT && isTopUp(e.metaJson)) continue;
-                // "Looked at, wait until ...": not a change, so the item's own
-                // clock does not start again. It moves the due point instead.
-                if (isPostponed(e.metaJson)) {
-                    considerLatest(postponedByCat, e.category, e);
-                    continue;
-                }
-                considerLatest(latestByCat, e.category, e);
-                if (e.category == Category.SERVICE) {
-                    for (Category bundled : parseBundled(e.metaJson)) {
-                        considerLatest(latestByCat, bundled, e);
-                    }
-                }
-            }
-        }
-
-        List<DueStatus> out = new ArrayList<>();
-        for (Category cat : Category.values()) {
-            boolean owner = cfg.extras.containsKey(cat) && !cat.hasInterval();
-            if (!cat.userPickable || (!cat.hasInterval() && !owner)) continue;
-            Double kmLimit = cfg.kmInterval(cat);
-            Integer dayLimit = cfg.dayInterval(cat);
-            if (kmLimit == null && dayLimit == null) continue; // disabled (Off) in Settings
-
-            Entry last = latestByCat.get(cat);
-            if (last == null) {
-                // No entry yet: the item counts from the day and the odometer the
-                // owner got the car (0 km for a new one).
-                Double kmSince = (currentOdoKm != null && currentOdoKm > 0)
-                    ? Math.max(0.0, currentOdoKm - cfg.pickupKm) : null;
-                // The months count only with a pick-up date, and only for long
-                // items: a monthly check with no entry is not "late since delivery".
-                boolean byTime = cfg.pickupMs > 0 && cfg.pickupMs <= nowMs
-                    && dayLimit != null && dayLimit >= PICKUP_MIN_INTERVAL_DAYS;
-                if (byTime) {
-                    Double kmRem = (kmLimit != null && kmSince != null) ? (kmLimit - kmSince) : null;
-                    int daysSince = (int) Math.floor((nowMs - cfg.pickupMs) / MS_PER_DAY);
-                    int daysRem = dayLimit - daysSince;
-                    boolean overdue = (kmRem != null && kmRem <= 0.0) || daysRem <= 0;
-                    boolean soon = !overdue && ((kmRem != null && kmRem <= kmLimit * 0.10)
-                        || daysRem <= Math.max(3, (int) Math.round(dayLimit * 0.10)));
-                    out.add(new DueStatus(cat, null, kmSince, kmRem, daysSince, daysRem,
-                        overdue, soon, false));
-                } else if (kmSince != null && kmLimit != null && kmSince < kmLimit) {
-                    // Without a date: count the km down, never a false overdue.
-                    double kmRem = kmLimit - kmSince;
-                    boolean soonKm = kmRem <= kmLimit * 0.10;
-                    out.add(new DueStatus(cat, null, kmSince, kmRem, null, null,
-                        false, soonKm, false));
-                } else {
-                    out.add(new DueStatus(cat, null, null, null, null, null, false, false, false));
-                }
-                continue;
-            }
-            // No odometer on the entry (or one above the current odometer): count from
-            // the odometer the car's history has for that date, so km-only items come due.
-            Double lastOdo = odoForReminder(last.odoKm, last.estOdoKm, currentOdoKm);
-            Double kmSince = (currentOdoKm != null && lastOdo != null)
-                ? (currentOdoKm - lastOdo) : null;
-            Double kmRem = (kmLimit != null && kmSince != null)
-                ? (kmLimit - kmSince) : null;
-
-            int daysSince = (int) Math.max(0, Math.floor((nowMs - last.tsMs) / MS_PER_DAY));
-            Integer daysRem = dayLimit != null ? (dayLimit - daysSince) : null;
-            // A policy states its own end date: that date is the reminder, not
-            // "entry date + interval" (a renewal can cover less than a year).
-            Long validUntil = parseValidUntilMs(last.metaJson);
-            if (daysRem != null && validUntil != null && validUntil > last.tsMs) {
-                daysRem = (int) Math.ceil((validUntil - nowMs) / MS_PER_DAY);
-            }
-
-            boolean overdueKm = kmRem != null && kmRem <= 0.0;
-            boolean overdueTime = daysRem != null && daysRem <= 0;
-            boolean overdue = overdueKm || overdueTime;
-
-            boolean soonKm = !overdue && kmLimit != null && kmRem != null
-                && kmRem <= kmLimit * 0.10;
-            boolean soonTime = !overdue && dayLimit != null && daysRem != null
-                && daysRem <= Math.max(3, (int) Math.round(dayLimit * 0.10));
-
-            boolean coldSnap = cfg.coldSnapEnabled && cat == Category.TIRE_PRESSURE && !overdue
-                && currentOutTempC != null && last.outsideTempC != null
-                && (last.outsideTempC - currentOutTempC) >= COLD_SNAP_DROP_C;
-
-            out.add(new DueStatus(cat, last, kmSince, kmRem, daysSince, daysRem,
-                overdue, soonKm || soonTime || coldSnap, coldSnap));
-        }
-        for (int i = 0; i < out.size(); i++) {
-            DueStatus d = out.get(i);
-            Entry p = postponedByCat.get(d.category);
-            // A change entered after the postponement ends it.
-            if (p != null && (d.lastEntry == null || d.lastEntry.tsMs < p.tsMs)) {
-                d = postponed(d, p, currentOdoKm, nowMs,
-                    cfg.kmInterval(d.category), cfg.dayInterval(d.category));
-                out.set(i, d);
-            }
-            d.ownerScheduled = cfg.extras.containsKey(d.category) && !d.category.hasInterval();
-        }
-        return out;
+        return CareScheduleEngine.computeDueStatuses(entries, currentOdoKm, nowMs,
+            currentOutTempC, config);
     }
 
-    /** Pure: the due status of an item the shop postponed. The due point is
-     * the odometer or the day in the entry, in place of "last change + interval". */
+    /** Delegates to {@link CareScheduleEngine}. */
     static DueStatus postponed(DueStatus base, Entry p, Double currentOdoKm, long nowMs,
                                Double kmLimit, Integer dayLimit) {
-        Double untilKm = parsePostponedKm(p.metaJson);
-        Long untilDay = parsePostponedDay(p.metaJson);
-        Double kmRem = (untilKm != null && currentOdoKm != null) ? (untilKm - currentOdoKm) : null;
-        Integer daysRem = null;
-        if (untilDay != null) {
-            long untilMs = java.time.LocalDate.ofEpochDay(untilDay)
-                .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
-            daysRem = (int) Math.ceil((untilMs - nowMs) / MS_PER_DAY);
-        }
-        if (kmRem == null && daysRem == null) return base;   // nothing to count yet
-        boolean overdue = (kmRem != null && kmRem <= 0.0) || (daysRem != null && daysRem <= 0);
-        double soonKm = kmLimit != null ? kmLimit * 0.10 : 1_000.0;
-        int soonDays = dayLimit != null ? Math.max(3, (int) Math.round(dayLimit * 0.10)) : 14;
-        boolean soon = !overdue && ((kmRem != null && kmRem <= soonKm)
-            || (daysRem != null && daysRem <= soonDays));
-        DueStatus d = new DueStatus(base.category, base.lastEntry, base.kmSinceLast, kmRem,
-            base.daysSinceLast, daysRem, overdue, soon, false);
-        d.postponedBy = p;
-        return d;
+        return CareScheduleEngine.postponed(base, p, currentOdoKm, nowMs, kmLimit, dayLimit);
     }
 
     /** Meta of a "postponed" entry: {"postponeKm":30000} and/or {"postponeDay":20600}. */
@@ -1820,20 +1790,9 @@ public final class CarDiary {
         return metaLong(metaJson, "postponeDay");
     }
 
-    /** Magic-sort key: estimated days until due, combining both time and distance
-     * (using the car's driving pace avgDailyKm). Negative = overdue; +Inf = untracked. Pure. */
+    /** Delegates to {@link CareScheduleEngine}. Pure. */
     public static double estimatedDaysUntilDue(DueStatus d, double avgDailyKm) {
-        if (d == null) return Double.POSITIVE_INFINITY;
-        double pace = Math.max(1.0, avgDailyKm);
-        double est = Double.POSITIVE_INFINITY;
-        if (d.daysRemaining != null) {
-            est = Math.min(est, d.daysRemaining.doubleValue());
-        }
-        if (d.kmRemaining != null) {
-            est = Math.min(est, d.kmRemaining / pace);
-        }
-        if (d.coldSnapNudge && est > 2.0) est = 2.0;
-        return est;
+        return CareScheduleEngine.estimatedDaysUntilDue(d, avgDailyKm);
     }
 
     /** Picks the single most urgent DueStatus using Magic Sort (overdue first, then closest
@@ -1842,20 +1801,9 @@ public final class CarDiary {
         return mostUrgent(list, DEFAULT_AVG_DAILY_KM);
     }
 
+    /** Delegates to {@link CareScheduleEngine}. Pure. */
     public static DueStatus mostUrgent(List<DueStatus> list, double avgDailyKm) {
-        if (list == null || list.isEmpty()) return null;
-        DueStatus best = null;
-        double bestDays = Double.POSITIVE_INFINITY;
-        for (DueStatus d : list) {
-            if (!isScheduleCandidate(d)) continue;
-            double est = estimatedDaysUntilDue(d, avgDailyKm);
-            if (Double.isInfinite(est)) continue;
-            if (best == null || est < bestDays) {
-                best = d;
-                bestDays = est;
-            }
-        }
-        return best;
+        return CareScheduleEngine.mostUrgent(list, avgDailyKm);
     }
 
     /** Selects up to {@code limit} rows for the Care Schedule card in Magic Sort order
@@ -1864,39 +1812,9 @@ public final class CarDiary {
         return scheduleRows(all, DEFAULT_AVG_DAILY_KM, 4);
     }
 
+    /** Delegates to {@link CareScheduleEngine}. Pure. */
     public static List<DueStatus> scheduleRows(List<DueStatus> all, double avgDailyKm, int limit) {
-        if (all == null || all.isEmpty()) return Collections.emptyList();
-        List<DueStatus> candidates = new ArrayList<>();
-        for (DueStatus d : all) {
-            if (isScheduleCandidate(d)) candidates.add(d);
-        }
-        candidates.sort((a, b) -> {
-            double da = estimatedDaysUntilDue(a, avgDailyKm);
-            double db = estimatedDaysUntilDue(b, avgDailyKm);
-            int cmp = Double.compare(da, db);
-            if (cmp != 0) return cmp;
-            return Integer.compare(coreRank(a.category), coreRank(b.category));
-        });
-        if (candidates.size() <= limit) return candidates;
-        return new ArrayList<>(candidates.subList(0, limit));
-    }
-
-    private static boolean isScheduleCandidate(DueStatus d) {
-        return d.lastEntry != null || d.overdue || d.dueSoon || d.ownerScheduled
-            || coreRank(d.category) < SCHEDULE_CORE.length;
-    }
-
-    private static int coreRank(Category c) {
-        for (int i = 0; i < SCHEDULE_CORE.length; i++) {
-            if (SCHEDULE_CORE[i] == c) return i;
-        }
-        return SCHEDULE_CORE.length;
-    }
-
-    private static void considerLatest(Map<Category, Entry> map, Category cat, Entry e) {
-        if (cat == null) return;
-        Entry prev = map.get(cat);
-        if (prev == null || e.tsMs > prev.tsMs) map.put(cat, e);
+        return CareScheduleEngine.scheduleRows(all, avgDailyKm, limit);
     }
 
     // ---- Lightweight Pure meta_json Helpers (no org.json dependency in JVM unit tests) ----
@@ -2108,43 +2026,59 @@ public final class CarDiary {
      * a ticket is logged days later, at home. No hour or no route: no place. */
     public static void insertTicket(Context ctx, long tsMs, Integer minuteOfDay, Double odoKm,
                                     Double cost, String note, Runnable onDone) {
-        if (ctx == null) return;
+        if (ctx == null) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         final String uuid = UUID.randomUUID().toString();
-        CarDb.get(app).write(() -> {
-            try {
-                double[] p = minuteOfDay != null ? routePointAt(CarDb.get(app).db(), tsMs) : null;
-                Double speed = (p != null && !Double.isNaN(p[2])) ? (Double) p[2] : null;
-                insertNow(app, uuid, Category.TRAFFIC_TICKET, STATUS_DONE, tsMs, odoKm, null,
-                    p != null ? (Double) p[0] : null, p != null ? (Double) p[1] : null,
-                    cost, null, note, null, null, null, buildTicketMeta(minuteOfDay, speed));
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary ticket insert failed: " + t);
+        CarDb.get(app).writeTx(db -> {
+            double[] p = minuteOfDay != null ? routePointAt(db, tsMs) : null;
+            Double speed = (p != null && !Double.isNaN(p[2])) ? (Double) p[2] : null;
+            insertNow(db, uuid, Category.TRAFFIC_TICKET, STATUS_DONE, tsMs, odoKm, null,
+                p != null ? (Double) p[0] : null, p != null ? (Double) p[1] : null,
+                cost, null, note, null, null, null, buildTicketMeta(minuteOfDay, speed),
+                System.currentTimeMillis());
+        }, () -> {
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
     }
 
     /** After an edit of a ticket: looks its place up again for the (new) hour. */
     public static void relocateTicket(Context ctx, long id, long tsMs, Integer minuteOfDay, Runnable onDone) {
-        if (ctx == null || id <= 0) return;
+        if (ctx == null || id <= 0) {
+            return;
+        }
         final Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                double[] p = minuteOfDay != null ? routePointAt(db, tsMs) : null;
-                Double speed = (p != null && !Double.isNaN(p[2])) ? (Double) p[2] : null;
-                ContentValues v = new ContentValues();
-                if (p != null) { v.put("lat", p[0]); v.put("lon", p[1]); }
-                else { v.putNull("lat"); v.putNull("lon"); }
-                String meta = buildTicketMeta(minuteOfDay, speed);
-                if (meta != null) v.put("meta_json", meta); else v.putNull("meta_json");
-                db.update("diary_event", v, "id = ?", new String[]{String.valueOf(id)});
-                publishChanged();
-                if (onDone != null) onDone.run();
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "diary ticket place update failed: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            double[] p = minuteOfDay != null ? routePointAt(db, tsMs) : null;
+            Double speed = (p != null && !Double.isNaN(p[2])) ? (Double) p[2] : null;
+            ContentValues v = new ContentValues();
+            if (p != null) {
+                v.put("lat", p[0]);
+                v.put("lon", p[1]);
+            } else {
+                v.putNull("lat");
+                v.putNull("lon");
+            }
+            String meta = buildTicketMeta(minuteOfDay, speed);
+            if (meta != null) {
+                v.put("meta_json", meta);
+            } else {
+                v.putNull("meta_json");
+            }
+            v.put("updated_ms", now);
+            int rows = db.update("diary_event", v, "id = ?", new String[]{String.valueOf(id)});
+            if (rows > 0) {
+                SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, uuidForId(db, id), now);
+            }
+        }, () -> {
+            publishChanged();
+            if (onDone != null) {
+                onDone.run();
             }
         });
     }
@@ -2240,12 +2174,9 @@ public final class CarDiary {
     public static Double latestOdometerKm(Context ctx) {
         CarActor a = CarActor.get();
         if (a != null) {
-            CarActor.Reading tick = a.get("telemetry.tick");
-            if (tick != null && tick.status == CarActor.Reading.Status.OK && tick.value instanceof Map) {
-                Object o = ((Map<?, ?>) tick.value).get("odometer");
-                if (o instanceof Number && ((Number) o).doubleValue() > 0) {
-                    return ((Number) o).doubleValue();
-                }
+            TelemetryTick tick = TelemetryTick.fromReading(a.get("telemetry.tick"));
+            if (tick != null && tick.odometerKm != null && tick.odometerKm > 0) {
+                return tick.odometerKm;
             }
         }
         if (ctx == null) return null;
