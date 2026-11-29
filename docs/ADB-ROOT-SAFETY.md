@@ -37,6 +37,7 @@ A normal USB installation has four identifiable parts, plus two optional parts y
 | ModeHelper | `com.geely.modehelper` | A small privileged companion used for supported system and vehicle operations. It has much greater access than an ordinary app. |
 | Drive Assist Installer | `com.geely.installer` | Installs the two packages above, then removes itself when setup succeeds. It should not remain installed. |
 | CAN reader (`roadcastd`) | Not an Android package | A small program that ModeHelper starts as root through the car's local ADB. It reads the car's CAN bus and never sends anything to it. It is always on while Drive Assist and ModeHelper are installed: there is no switch. **Settings → System** shows its status under **Car data (CAN)**. |
+| Gesture reader (`da_gestures`) | Not an Android package | Only while **Settings → Gestures → Also on other apps' screens** is on. ModeHelper starts Drive Assist's own code as root through the car's local ADB (`app_process`, with Drive Assist's installed apk). It only reads the touchscreen, to see multi-finger gestures on other apps' screens, and tells Drive Assist which gesture it saw. It writes no file. It stops by itself when Drive Assist is updated, and ModeHelper starts it again. **Cleanup** stops it. You can check with `adb shell pidof da_gestures`. |
 | Car app translations | Not an Android package | Only after you tap Install in **Settings → Integrations → Car app translations**. ModeHelper puts patched copies of the car's Energy, Wi-Fi and Settings apps in `/data/local/oem-i18n` and mounts them over the originals as root, through the car's local ADB. Only the apps' text differs. `/system` is not changed. Remove, or **Cleanup**, unmounts them and deletes the folder. You can check with `adb shell grep oem-i18n /proc/self/mountinfo`. |
 | Bluetooth PIN mount | Not an Android package | Only while you pair a Bluetooth device that needs a PIN other than `0000`: `bt-pin-fix/apply-pin-1234.sh`, or ModeHelper's `BT_PAIR` command. A copy of `/system/etc/bluetooth/btDefSetting.json` with the other PIN, in `/data/local/bt-pin`, is mounted over the original as root. `/system` is not changed. `BT_PAIR` takes it off after the pairing; `bt-pin-fix/revert-pin-0000.sh`, **Cleanup** or a reboot also take it off. You can check with `adb shell grep bt-pin /proc/self/mountinfo`. |
 
@@ -66,8 +67,8 @@ explanation of what will be installed.
 3. Keep network ADB off when you are not actively using it. ModeHelper opens it
    for 5 minutes after the head unit boots, keeps it open while the car is on
    the Wi-Fi you named as home, and closes it on a timer otherwise. Darkest
-   mode and the CAN reader also open it for a few seconds to do their root
-   step, and close it again right after. **Keep ADB
+   mode, the CAN reader and the gesture reader also open it for a few seconds
+   to do their root step, and close it again right after. **Keep ADB
    always on** (Settings → System) removes that timer: leave it off unless
    another app needs ADB. Check that ADB is off when you expect it to be.
 4. Put the car on an isolated guest or IoT Wi-Fi network. Do not give the head

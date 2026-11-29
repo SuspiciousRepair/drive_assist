@@ -26,10 +26,8 @@ A tela inicial foi feita para uso rápido enquanto você dirige:
   Para ir longe de uma vez, toque na barra: toque em uma marca, ou deslize o
   dedo pela barra e solte. Com o clima desligado, a barra mostra as 10 marcas
   de resfriar;
-- você também pode deslizar três dedos em qualquer lugar da tela inicial para
-  ajustar o clima do próprio carro. Para cima e para baixo mudam a temperatura
-  em 1 °C. Para a direita e para a esquerda mudam o ventilador em um nível.
-  Não precisa procurar um botão. Comece longe das bordas da tela;
+- você também pode deslizar três dedos para ajustar o clima, sem procurar um
+  botão. Veja [Gestos com os dedos](#gestos-com-os-dedos);
 - botões grandes fazem resfriar, aquecer, recirculação e abrir um vão nos vidros;
 - um botão do desembaçador traseiro pode ficar junto deles: ligue em Config → Elementos;
 - durante a recarga, um cartão de recarga fica no lugar do cartão Estacionado.
@@ -324,6 +322,39 @@ Os clipes trazem etiquetas coloridas e filtros (**Todos**, **Eventos**,
 **Estacionado**, **Protegidos**), vão para um pen drive ou baixam para o
 celular. Leia o [guia da dashcam](DASHCAM.md) antes: as regras de armazenamento
 e de gravação variam por região.
+
+## Gestos com os dedos
+
+Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um e dois dedos
+funcionam como sempre. Comece o gesto longe das bordas da tela.
+
+| Gesto | O que faz |
+|---|---|
+| 3 dedos para cima / baixo | A temperatura do carro sobe / desce 1 °C |
+| 3 dedos para a direita / esquerda | O ventilador do carro sobe / desce um nível |
+| 4 dedos para o lado | Troca o Drive Assist e o CarPlay ou Android Auto |
+| Toque com 4 dedos | O que você escolher (nada no começo) |
+| Toque com 5 dedos | O que você escolher (nada no começo) |
+
+Ajuste em **Config → Gestos**:
+
+- **Gestos com vários dedos** liga ou desliga todos. Vêm ligados.
+- **Também nas telas de outros apps** faz os gestos funcionarem sobre o mapa,
+  a música, o CarPlay e o Android Auto. Esse app também recebe seus dedos: deslizar no mapa
+  também move o mapa. Isso precisa de um leitor pequeno que o ModeHelper
+  inicia como root (veja [Segurança do ADB e do root](ADB-ROOT-SAFETY.pt-BR.md)).
+  Depois de ligar, pode levar um minuto para começar. Vem desligado.
+- **Deslizar ajusta** escolhe o que os 3 dedos mudam: **Clima do carro** (a
+  temperatura e o ventilador, como na tela de clima do próprio carro) ou
+  **Régua de conforto** (para cima é uma marca mais quente, para baixo uma
+  marca mais fria; direita e esquerda não fazem nada).
+- **Deslizar 4 dedos para o lado** liga ou desliga a troca com o CarPlay ou
+  o Android Auto (o que estiver conectado).
+- **Toque com 4 dedos** e **Toque com 5 dedos** fazem uma ação cada: o
+  desembaçador traseiro, a recirculação, abrir um vão nos vidros, desligar o
+  clima, Turbo, Regeneração, silenciar o AVAS, um clipe da dashcam, abrir o
+  CarPlay ou Android Auto, ou abrir o Drive Assist. O toque é rápido, com todos os dedos
+  juntos, sem mover.
 
 ## Mais coisas que dá para fazer
 

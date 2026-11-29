@@ -1173,4 +1173,37 @@
     <string name="companion_status_syncing">สถานะ: กำลังซิงค์…</string>
     <string name="companion_status_ok">ซิงค์ล่าสุด: %1$s — สำเร็จ (%2$d รายการ)</string>
     <string name="companion_status_fail">พยายามล่าสุด: %1$s — ล้มเหลว: %2$s</string>
+    <!-- Config > ท่าทาง (TelemetryGesturesSection) -->
+    <string name="cfg_nav_gestures">ท่าทาง</string>
+    <string name="cfg_gestures_header">ท่าทาง</string>
+    <string name="cfg_gestures_card">ท่าทางด้วยนิ้ว</string>
+    <string name="cfg_gestures_on">ท่าทางหลายนิ้ว</string>
+    <string name="cfg_gestures_on_hint">สามนิ้วขึ้นไปบนหน้าจอ Drive Assist หนึ่งและสองนิ้วใช้งานได้ตามปกติ</string>
+    <string name="cfg_gestures_any_screen">ใช้บนหน้าจอแอปอื่นด้วย</string>
+    <string name="cfg_gestures_any_screen_hint">ใช้ได้บนแผนที่ เพลง และ %1$s แอปนั้นจะได้รับนิ้วของคุณด้วย</string>
+    <string name="cfg_gestures_swipe3_card">ปัดสามนิ้ว</string>
+    <string name="cfg_gestures_climate">การปัดปรับ</string>
+    <string name="cfg_gestures_climate_car">แอร์ของรถ</string>
+    <string name="cfg_gestures_climate_ruler">ไม้บรรทัดความสบาย</string>
+    <string name="cfg_gestures_climate_hint">แอร์ของรถ: ขึ้น/ลง 1 °C ขวา/ซ้าย พัดลม ไม้บรรทัด: ขึ้นอุ่นขึ้น ลงเย็นลง</string>
+    <string name="cfg_gestures_more_card">สี่และห้านิ้ว</string>
+    <string name="cfg_gestures_carplay">ปัดสี่นิ้วไปด้านข้าง: %1$s</string>
+    <string name="cfg_gestures_carplay_hint">สลับระหว่าง Drive Assist กับ %1$s</string>
+    <string name="cfg_gestures_tap4">แตะสี่นิ้ว</string>
+    <string name="cfg_gestures_tap5">แตะห้านิ้ว</string>
+    <string name="cfg_gestures_tap_hint">แตะเร็ว ๆ ด้วยทุกนิ้วพร้อมกัน โดยไม่ขยับ</string>
+    <string name="gesture_act_none">ไม่มี</string>
+    <string name="gesture_act_rear_defrost">ไล่ฝ้ากระจกหลัง</string>
+    <string name="gesture_act_recirc">หมุนเวียนอากาศภายใน</string>
+    <string name="gesture_act_purge">เปิดกระจกเล็กน้อย</string>
+    <string name="gesture_act_climate_off">ปิดแอร์</string>
+    <string name="gesture_act_turbo">เทอร์โบ</string>
+    <string name="gesture_act_regen">ระบบชาร์จคืน</string>
+    <string name="gesture_act_avas">ปิดเสียง AVAS</string>
+    <string name="gesture_act_dashcam">คลิปกล้องติดรถ</string>
+    <string name="gesture_act_carplay">เปิด %1$s</string>
+    <string name="phone_carplay">CarPlay</string>
+    <string name="phone_android_auto">Android Auto</string>
+    <string name="phone_either">CarPlay หรือ Android Auto</string>
+    <string name="gesture_act_home">เปิด Drive Assist</string>
 </resources>

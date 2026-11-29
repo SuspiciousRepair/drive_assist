@@ -90,6 +90,7 @@ public final class AppGraph {
         BatteryHealth.ensureSubscribed(app);
         Aux12vMonitor.ensureSubscribed(app);
         CanEnergyReader.ensureStarted(app);
+        com.geely.drivemem.gesture.GestureLink.ensureStarted(app);
         ImuHub.ensureStarted(app);
         DashBrake.ensureSubscribed(app);
         DashcamStatusIcon.clearStale(app);

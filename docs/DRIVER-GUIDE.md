@@ -25,10 +25,8 @@ The home screen is made for quick use while you drive:
   mark does the same thing in all weather. To go far in one move, touch the
   bar: touch a mark, or slide a finger along the bar and lift it. When the
   climate is off, the bar shows the 10 cooling marks.
-- You can also swipe with three fingers anywhere on the home screen to set
-  the car's own climate. Up and down change the temperature by 1 °C. Right
-  and left change the fan by one level. You do not have to look for a
-  button. Start the swipe away from the screen edges.
+- You can also swipe with three fingers to set the climate, without looking
+  for a button. See [Finger gestures](#finger-gestures).
 - Large buttons do cooling, heating, recirculation and a window clear.
 - A rear defroster button can join them: turn it on in Config → Elements.
 - While the car charges, a charging card takes the place of the Parked card. It
@@ -314,6 +312,38 @@ The dashcam works only on cars with the 360 cameras. Drive Assist asks the car.
 If the car does not report them, the dashcam stays off and the Dashcam page
 shows what the car reported. **Settings → System → Car equipment** shows the
 same values on every car.
+
+## Finger gestures
+
+Three, four or five fingers on the screen do things without a button. One
+and two fingers work as always. Start a gesture away from the screen edges.
+
+| Gesture | What it does |
+|---|---|
+| 3 fingers up / down | The car's temperature 1 °C up / down |
+| 3 fingers right / left | The car's fan one level up / down |
+| 4 fingers sideways | Drive Assist and CarPlay or Android Auto swap places |
+| 4-finger tap | What you pick (nothing at first) |
+| 5-finger tap | What you pick (nothing at first) |
+
+Set them in **Config → Gestures**:
+
+- **Multi-finger gestures** turns them all on or off. They are on at first.
+- **Also on other apps' screens** makes them work over the map, the music
+  CarPlay and Android Auto too. That app also gets your fingers: a swipe on the map also
+  moves the map. This needs a small reader that ModeHelper starts as root
+  (see [ADB and root safety](ADB-ROOT-SAFETY.md)). After you turn it on, it
+  can take a minute to start. It is off at first.
+- **Swipes set** picks what 3-finger swipes change: **Car climate** (the
+  temperature and the fan, as on the car's own climate screen) or **Comfort
+  ruler** (up is one mark warmer, down is one mark cooler; right and left do
+  nothing).
+- **4-finger sideways swipe** turns the swap with CarPlay or Android Auto
+  (whichever is connected) on or off.
+- **4-finger tap** and **5-finger tap** each run one action: the rear
+  defroster, recirculation, the window purge, climate off, Turbo, Regen,
+  AVAS mute, a dashcam clip, open CarPlay or Android Auto, or open Drive Assist. A tap is
+  quick, with all fingers at once, without moving.
 
 ## More you can do
 

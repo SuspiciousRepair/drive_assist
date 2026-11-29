@@ -162,7 +162,12 @@ public class CarAccess {
     public float nudgeSetpoint(float deltaC) {
         float cur = readHvacTempArea(1);
         if (Float.isNaN(cur)) return Float.NaN;
-        float target = setpointTarget(cur, deltaC);
+        return setSetpoint(setpointTarget(cur, deltaC));
+    }
+
+    // sets the setpoint (whole degrees, 17..32) in both zones; returns what was written.
+    public float setSetpoint(float c) {
+        float target = setpointTarget(c, 0f);
         writeHvacTemp(target, 1);
         writeHvacTemp(target, 4); // ghost zone, harmless
         return target;
@@ -188,7 +193,12 @@ public class CarAccess {
     public int nudgeFan(int delta) {
         int cur = readFan();
         if (cur < 0) return -1;
-        int target = Math.max(Modes.FAN_MIN, Math.min(Modes.FAN_MAX, cur + delta));
+        return setFan(cur + delta);
+    }
+
+    // sets the fan level, clamped to the car's range. returns the new level or -1
+    public int setFan(int level) {
+        int target = Math.max(Modes.FAN_MIN, Math.min(Modes.FAN_MAX, level));
         for (int a : Modes.FAN_AREAS) {
             try { cpm.setIntProperty(Modes.HVAC_FAN, a, target); Log.i(TAG, "fan set area=" + a + " = " + target); return target; }
             catch (Throwable ignored) {}

@@ -106,6 +106,8 @@ public class TelemetryActivity extends Activity {
     static final int SEC_TOLLS = 18;
     // Self-hosted DriveCompanion sync integration (TelemetryCompanionSection). Appended.
     static final int SEC_COMPANION = 19;
+    // Multi-finger gestures (TelemetryGesturesSection). Appended.
+    static final int SEC_GESTURES = 20;
 
     private final List<TextView> navItems = new ArrayList<>();
     private TextView status;                  // recreated by each panel that needs it
@@ -207,6 +209,7 @@ public class TelemetryActivity extends Activity {
         nav.addView(sideGroupLabel(getString(R.string.cfg_group_car)));
         nav.addView(navItem(getString(R.string.cfg_nav_drive), SEC_DRIVE));
         nav.addView(navItem(getString(R.string.cfg_nav_doors), SEC_DOORS));
+        nav.addView(navItem(getString(R.string.cfg_nav_gestures), SEC_GESTURES));
         nav.addView(navItem(getString(R.string.cfg_nav_diary), SEC_DIARY));
         nav.addView(navItem(getString(R.string.cfg_nav_clips), SEC_CLIPS));
 
@@ -361,6 +364,7 @@ public class TelemetryActivity extends Activity {
                 content.addView(mqttSection);
                 break;
             case SEC_DOORS: content.addView(new TelemetryDoorsSection(this)); break;
+            case SEC_GESTURES: content.addView(new TelemetryGesturesSection(this)); break;
             case SEC_CLIPS:
                 clipsSection = new TelemetryClipsSection(this, () -> selectSection(SEC_CLIPS));
                 content.addView(clipsSection);
