@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- **Three-finger swipe for the climate.** On the home screen, swipe with
+  three fingers to set the car's own climate: up and down change the
+  temperature by 0.5 °C, right and left change the fan by one level. It works
+  anywhere on the screen, so you do not have to look for a button. Not
+  car-tested.
 - **CarPlay button on the left bar.** It shows while CarPlay is connected.
   Touch it to go to the CarPlay screen.
 

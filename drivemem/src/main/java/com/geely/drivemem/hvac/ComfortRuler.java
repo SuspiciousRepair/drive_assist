@@ -163,6 +163,27 @@ public class ComfortRuler {
     }
 
     /**
+     * A three-finger swipe: one step of the car's own setting, not a mark.
+     * Temperature by 0.5 C (deltaC) or fan by one level (deltaFan), the same as
+     * a hand on the car's climate screen. The ruler then reads the car back, so
+     * the mark follows (hollow when the settings are off the list) and the next
+     * tap starts from what the car really has.
+     */
+    public void nudge(float deltaC, int deltaFan) {
+        CarActor.get(ctx).runOnCarThread(() -> {
+            if (!armed && !armOnCarThread()) { notifyUi(); return; }
+            // A late re-check of our last apply() would put the old mark back.
+            CarActor.get(ctx).cancelOnCarThread(verify);
+            float sp = deltaC != 0 ? car().nudgeSetpoint(deltaC) : Float.NaN;
+            int fan = deltaFan != 0 ? car().nudgeFan(deltaFan) : -1;
+            ComfortEvents.event(ctx, "swipe", ComfortEvents.snap(car(), level),
+                (deltaC != 0 ? "temp=" + sp : "fan=" + fan));
+            refit();
+            notifyUi();
+        });
+    }
+
+    /**
      * True when a tap should re-read the car before moving: the last tap was
      * longer than {@link #QUIET_AFTER_TAP_MS} ago (or there was none) and no
      * write of ours is pending or in flight. Inside a burst the level is ours,
