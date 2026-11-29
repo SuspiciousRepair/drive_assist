@@ -6,6 +6,8 @@ import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
+import com.geely.drivemem.car.SyncJournal;
+import com.geely.drivemem.car.SyncUids;
 import com.geely.drivemem.controls.TurboMode;
 import com.geely.drivemem.services.TelemetryService;
 import com.geely.drivemem.util.Clips;
@@ -165,6 +167,7 @@ public final class ChargeSession {
     private static final String PREF_CHARGE_OPEN_START_SAMPLE_ID = "charge_open_start_sample_id";
     private static final String PREF_CHARGE_OPEN_WH_ACCUM = "charge_open_wh_accum";
     private static final String PREF_CHARGE_OPEN_ROW_ID = "charge_open_row_id";
+    private static final String PREF_CHARGE_OPEN_UID = "charge_open_uid";
     private static final String PREF_CHARGE_OPEN_ODO_START = "charge_open_odo_start";
     private static final String PREF_CHARGE_OPEN_MAX_V = "charge_open_max_v";
     private static final String PREF_CHARGE_OPEN_SAMPLE_COUNT = "charge_open_sample_count";
@@ -258,9 +261,10 @@ public final class ChargeSession {
     private static double odoStart = -1;
     private static int sampleCount = 0;
     private static boolean wasCharging = false;
-    private static boolean sessionActive = false;
-    private static long currentSessionRowId = -1;
-    private static Double currentCost = null;
+    private static volatile boolean sessionActive = false;
+    private static volatile long currentSessionRowId = -1;
+    private static volatile String currentSessionUid = null;
+    private static volatile Double currentCost = null;
     private static Runnable chargeGraceRunnable = null;
 
     private ChargeSession() {}
@@ -424,6 +428,7 @@ public final class ChargeSession {
                 sampleCount = 0;
                 odoStart = -1;
                 currentSessionRowId = -1;
+                currentSessionUid = SyncUids.newUid();
                 currentCost = null;
                 wasCharging = true;
                 sessionActive = true;
@@ -499,78 +504,114 @@ public final class ChargeSession {
             return;
         }
         final long endSampleId = CarDb.get(ctx).latestSampleId();
-        CarDb.get(ctx).write(() -> {
-            try {
-                android.content.ContentValues v = new android.content.ContentValues();
-                v.put("start_ms", snap.startWallMs);
-                v.put("end_ms", snap.endWallMs);
-                v.put("start_sample_id", snap.startSampleId);
-                v.put("end_sample_id", endSampleId);
-                v.put("soc_start", snap.socStart);
-                v.put("soc_end", snap.socEnd);
-                v.put("kwh", snap.kwh);
-                v.put("avg_power_w", snap.avgPowerW);
-                if (!Double.isNaN(snap.maxChargeV)) v.put("max_charge_v", snap.maxChargeV);
-                v.put("samples", snap.sampleCount);
-                if (snap.odoStart >= 0) v.put("odo_start_km", snap.odoStart);
-                v.put("dismissed", 0);
-                if (snap.cost != null) v.put("cost", snap.cost);
-                if (battKwh != null) v.put("kwh_battery", battKwh);
-                // Where the charge was (issue #19), same switch as the trip
-                // routes, saved in the car only. First the last route point
-                // before the charge (CarDb.CHARGE_PLACE_SQL: the car has not
-                // moved since), else the hub's GPS fix. The fix alone was
-                // empty for every charge: by the end of a charge the GPS is
-                // long off.
-                if (com.geely.drivemem.util.Prefs.getRecordRoutes(ctx)) {
-                    double[] place = null;
-                    android.database.Cursor pc = CarDb.get(ctx).db().rawQuery(CarDb.CHARGE_PLACE_SQL,
-                        new String[]{String.valueOf(snap.startWallMs), String.valueOf(snap.startWallMs)});
-                    try { if (pc.moveToFirst()) place = new double[]{pc.getDouble(0), pc.getDouble(1)}; }
-                    finally { pc.close(); }
-                    if (place == null) {
-                        com.geely.drivemem.sensors.LocationHub.Fix fix =
-                            com.geely.drivemem.sensors.LocationHub.get(ctx);
-                        if (fix != null) place = new double[]{fix.lat, fix.lon};
+        final String sessionUid = (currentSessionUid != null) ? currentSessionUid
+            : SyncUids.newUid();
+        currentSessionUid = sessionUid;
+        CarDb.get(ctx).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("start_ms", snap.startWallMs);
+            v.put("end_ms", snap.endWallMs);
+            v.put("start_sample_id", snap.startSampleId);
+            v.put("end_sample_id", endSampleId);
+            v.put("soc_start", snap.socStart);
+            v.put("soc_end", snap.socEnd);
+            v.put("kwh", snap.kwh);
+            v.put("avg_power_w", snap.avgPowerW);
+            if (!Double.isNaN(snap.maxChargeV)) {
+                v.put("max_charge_v", snap.maxChargeV);
+            }
+            v.put("samples", snap.sampleCount);
+            if (snap.odoStart >= 0) {
+                v.put("odo_start_km", snap.odoStart);
+            }
+            v.put("dismissed", 0);
+            if (snap.cost != null) {
+                v.put("cost", snap.cost);
+            }
+            if (battKwh != null) {
+                v.put("kwh_battery", battKwh);
+            }
+            v.put("updated_ms", now);
+            String curve = ChargeCurveCodec.buildFromDb(db, snap.startWallMs, snap.endWallMs);
+            if (curve != null) {
+                v.put("curve_json", curve);
+            }
+            if (com.geely.drivemem.util.Prefs.getRecordRoutes(ctx)) {
+                double[] place = null;
+                android.database.Cursor pc = db.rawQuery(CarDb.CHARGE_PLACE_SQL,
+                    new String[]{String.valueOf(snap.startWallMs), String.valueOf(snap.startWallMs)});
+                try {
+                    if (pc.moveToFirst()) {
+                        place = new double[]{pc.getDouble(0), pc.getDouble(1)};
                     }
-                    if (place != null) { v.put("lat", place[0]); v.put("lon", place[1]); }
+                } finally {
+                    pc.close();
                 }
-
-                long rowId = snap.sessionRowId;
-                if (rowId <= 0) {
-                    rowId = CarDb.get(ctx).db().insert("charge_session", null, v);
-                } else {
-                    CarDb.get(ctx).db().update("charge_session", v, "id = ?", new String[]{String.valueOf(rowId)});
-                }
-
-                Summary complete = snap.toSummary(rowId);
-                android.content.ContentValues event = new android.content.ContentValues();
-                event.put("session_id", rowId); event.put("occurred_ms", snap.endWallMs);
-                event.put("soc", snap.socEnd); event.put("kwh", snap.kwh);
-                CarDb.get(ctx).db().insertWithOnConflict("charge_stop_event", null, event,
-                    android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE);
-
-                final long finalRowId = rowId;
-                CarActor actor = CarActor.get(ctx);
-                Runnable publishRunnable = () -> {
-                    if (currentSessionRowId <= 0 && sessionActive) {
-                        currentSessionRowId = finalRowId;
-                        persistOpenSession(ctx);
+                if (place == null) {
+                    com.geely.drivemem.sensors.LocationHub.Fix fix =
+                        com.geely.drivemem.sensors.LocationHub.get(ctx);
+                    if (fix != null) {
+                        place = new double[]{fix.lat, fix.lon};
                     }
-                    Listener l = listener;
-                    if (l != null) l.onSession(complete);
-                    ProgressListener pl = progressListener;
-                    if (pl != null) pl.onCompleted(complete);
-                    com.geely.drivemem.sensors.DailyStatsProvider.forgetDays();
-                    EntityBus.publish("charge.completed", CarActor.Reading.ok(complete));
-                };
-                if (actor != null) {
-                    actor.runOnCarThread(publishRunnable);
-                } else {
-                    publishRunnable.run();
                 }
-            } catch (Throwable t) {
-                Log.w(TAG, "chargesession commitOrUpdateSession: " + t);
+                if (place != null) {
+                    v.put("lat", place[0]);
+                    v.put("lon", place[1]);
+                }
+            }
+
+            long rowId = snap.sessionRowId;
+            String effectiveUid = sessionUid;
+            if (rowId <= 0) {
+                v.put("uid", effectiveUid);
+                rowId = db.insert("charge_session", null, v);
+            } else {
+                String existingUid = uidForId(db, rowId);
+                if (existingUid != null) {
+                    effectiveUid = existingUid;
+                } else {
+                    v.put("uid", effectiveUid);
+                }
+                db.update("charge_session", v, "id = ?", new String[]{String.valueOf(rowId)});
+            }
+
+            Summary complete = snap.toSummary(rowId);
+            android.content.ContentValues event = new android.content.ContentValues();
+            event.put("session_id", rowId);
+            event.put("occurred_ms", snap.endWallMs);
+            event.put("soc", snap.socEnd);
+            event.put("kwh", snap.kwh);
+            db.insertWithOnConflict("charge_stop_event", null, event,
+                android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE);
+            SyncJournal.recordUpsert(db, SyncJournal.COL_CHARGE_SESSION, effectiveUid, now);
+            SyncJournal.markTimestampDirty(db, snap.startWallMs, now);
+
+            final long finalRowId = rowId;
+            final String finalUid = effectiveUid;
+            CarActor actor = CarActor.get(ctx);
+            Runnable publishRunnable = () -> {
+                if (currentSessionRowId <= 0 && sessionActive) {
+                    currentSessionRowId = finalRowId;
+                    currentSessionUid = finalUid;
+                    persistOpenSession(ctx);
+                }
+                Listener l = listener;
+                if (l != null) {
+                    l.onSession(complete);
+                }
+                ProgressListener pl = progressListener;
+                if (pl != null) {
+                    pl.onCompleted(complete);
+                }
+                com.geely.drivemem.sensors.DailyStatsProvider.forgetDay(
+                    SyncJournal.formatLocalDate(snap.startWallMs, java.time.ZoneId.systemDefault()));
+                EntityBus.publish("charge.completed", CarActor.Reading.ok(complete));
+            };
+            if (actor != null) {
+                actor.runOnCarThread(publishRunnable);
+            } else {
+                publishRunnable.run();
             }
         });
     }
@@ -642,6 +683,7 @@ public final class ChargeSession {
         sampleCount = 0;
         odoStart = -1;
         currentSessionRowId = -1;
+        currentSessionUid = null;
         currentCost = null;
     }
 
@@ -846,52 +888,101 @@ public final class ChargeSession {
     public static void updateCost(Context ctx, long id, double cost) {
         if (id == currentSessionRowId) {
             currentCost = cost;
-            if (ctx != null) persistOpenSession(ctx);
+            if (ctx != null) {
+                persistOpenSession(ctx);
+            }
         }
-        if (ctx == null) return;
-        CarDb.get(ctx).write(() -> {
-            try {
-                android.content.ContentValues v = new android.content.ContentValues();
-                v.put("cost", cost);
-                CarDb.get(ctx).db().update("charge_session", v, "id = ?", new String[]{String.valueOf(id)});
-                CarDb.get(ctx).db().execSQL(
-                    "UPDATE daily_stat SET charge_cost = ("
-                  + "  SELECT COALESCE(SUM(cost), 0) FROM charge_session "
-                  + "  WHERE date(charge_session.start_ms/1000,'unixepoch','localtime') = daily_stat.date"
-                  + ") WHERE date IN ("
-                  + "  SELECT date(start_ms/1000,'unixepoch','localtime') FROM charge_session WHERE id = ?"
-                  + ")", new Object[]{id});
+        if (ctx == null) {
+            return;
+        }
+        CarDb.get(ctx).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("cost", cost);
+            v.put("updated_ms", now);
+            int updated = db.update("charge_session", v, "id = ?",
+                new String[]{String.valueOf(id)});
+            if (updated <= 0) {
+                Log.w(TAG, "chargesession updateCost: session not found id=" + id);
+                return;
+            }
+            String dayDate = startDateForId(db, id);
+            db.execSQL(
+                "UPDATE daily_stat SET charge_cost = ("
+              + "  SELECT COALESCE(SUM(cost), 0) FROM charge_session "
+              + "  WHERE dismissed = 0 AND date(charge_session.start_ms/1000,'unixepoch','localtime') = daily_stat.date"
+              + "), updated_ms = ? WHERE date = ?",
+                new Object[]{now, dayDate});
+            String uid = uidForId(db, id);
+            SyncJournal.recordUpsert(db, SyncJournal.COL_CHARGE_SESSION, uid, now);
+            if (dayDate != null) {
+                SyncJournal.markDateDirty(db, dayDate, now);
+                com.geely.drivemem.sensors.DailyStatsProvider.forgetDay(dayDate);
+            } else {
                 com.geely.drivemem.sensors.DailyStatsProvider.forgetDays();
-                CarActor actor = CarActor.get(ctx);
-                if (actor != null) {
-                    actor.runOnCarThread(() -> EntityBus.publish("charge.cost_updated", CarActor.Reading.ok(id)));
-                } else {
-                    EntityBus.publish("charge.cost_updated", CarActor.Reading.ok(id));
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "chargesession updateCost: " + t);
+            }
+            CarActor actor = CarActor.get(ctx);
+            if (actor != null) {
+                actor.runOnCarThread(() -> EntityBus.publish("charge.cost_updated", CarActor.Reading.ok(id)));
+            } else {
+                EntityBus.publish("charge.cost_updated", CarActor.Reading.ok(id));
             }
         });
     }
 
     /** Dismisses a completed charge session from remaining on the main dashboard card. */
     public static void dismissSession(Context ctx, long id) {
-        if (ctx == null) return;
-        CarDb.get(ctx).write(() -> {
-            try {
-                android.content.ContentValues v = new android.content.ContentValues();
-                v.put("dismissed", 1);
-                CarDb.get(ctx).db().update("charge_session", v, "id = ?", new String[]{String.valueOf(id)});
-                CarActor actor = CarActor.get(ctx);
-                if (actor != null) {
-                    actor.runOnCarThread(() -> EntityBus.publish("charge.dismissed", CarActor.Reading.ok(id)));
-                } else {
-                    EntityBus.publish("charge.dismissed", CarActor.Reading.ok(id));
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "chargesession dismissSession: " + t);
+        if (ctx == null) {
+            return;
+        }
+        CarDb.get(ctx).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("dismissed", 1);
+            v.put("updated_ms", now);
+            int updated = db.update("charge_session", v, "id = ?",
+                new String[]{String.valueOf(id)});
+            if (updated <= 0) {
+                Log.w(TAG, "chargesession dismissSession: session not found id=" + id);
+                return;
+            }
+            String uid = uidForId(db, id);
+            SyncJournal.recordUpsert(db, SyncJournal.COL_CHARGE_SESSION, uid, now);
+            String dayDate = startDateForId(db, id);
+            if (dayDate != null) {
+                SyncJournal.markDateDirty(db, dayDate, now);
+                com.geely.drivemem.sensors.DailyStatsProvider.forgetDay(dayDate);
+            }
+            CarActor actor = CarActor.get(ctx);
+            if (actor != null) {
+                actor.runOnCarThread(() -> EntityBus.publish("charge.dismissed", CarActor.Reading.ok(id)));
+            } else {
+                EntityBus.publish("charge.dismissed", CarActor.Reading.ok(id));
             }
         });
+    }
+
+    private static String uidForId(android.database.sqlite.SQLiteDatabase db, long id) {
+        try (android.database.Cursor c = db.rawQuery(
+                "SELECT uid FROM charge_session WHERE id = ?",
+                new String[]{String.valueOf(id)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String startDateForId(android.database.sqlite.SQLiteDatabase db, long id) {
+        try (android.database.Cursor c = db.rawQuery(
+                "SELECT start_ms FROM charge_session WHERE id = ?",
+                new String[]{String.valueOf(id)})) {
+            if (c.moveToFirst() && !c.isNull(0)) {
+                return SyncJournal.formatLocalDate(c.getLong(0), java.time.ZoneId.systemDefault());
+            }
+            return null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     public static void recoverOpenSession(Context ctx) {
@@ -918,6 +1009,7 @@ public final class ChargeSession {
         long persistedStartSampleId = p.getLong(PREF_CHARGE_OPEN_START_SAMPLE_ID, -1);
         double persistedWhAccum = Double.longBitsToDouble(p.getLong(PREF_CHARGE_OPEN_WH_ACCUM, 0L));
         long persistedRowId = p.getLong(PREF_CHARGE_OPEN_ROW_ID, -1);
+        String persistedUid = p.getString(PREF_CHARGE_OPEN_UID, null);
         double persistedOdoStart = Double.longBitsToDouble(p.getLong(PREF_CHARGE_OPEN_ODO_START, Double.doubleToRawLongBits(-1.0)));
         double persistedMaxV = Double.longBitsToDouble(p.getLong(PREF_CHARGE_OPEN_MAX_V, Double.doubleToRawLongBits(Double.NaN)));
         int persistedSampleCount = p.getInt(PREF_CHARGE_OPEN_SAMPLE_COUNT, 0);
@@ -932,6 +1024,7 @@ public final class ChargeSession {
         battWhAccum = Double.longBitsToDouble(p.getLong(PREF_CHARGE_OPEN_BATT_WH, 0L));
         battSamples = p.getInt(PREF_CHARGE_OPEN_BATT_SAMPLES, 0);
         currentSessionRowId = persistedRowId;
+        currentSessionUid = (persistedUid != null && !persistedUid.isEmpty()) ? persistedUid : null;
         odoStart = persistedOdoStart;
         maxChargeV = persistedMaxV;
         sampleCount = persistedSampleCount;
@@ -1066,6 +1159,7 @@ public final class ChargeSession {
             .putLong(PREF_CHARGE_OPEN_START_SAMPLE_ID, startSampleId)
             .putLong(PREF_CHARGE_OPEN_WH_ACCUM, Double.doubleToRawLongBits(whAccum))
             .putLong(PREF_CHARGE_OPEN_ROW_ID, currentSessionRowId)
+            .putString(PREF_CHARGE_OPEN_UID, currentSessionUid)
             .putLong(PREF_CHARGE_OPEN_ODO_START, Double.doubleToRawLongBits(odoStart))
             .putLong(PREF_CHARGE_OPEN_MAX_V, Double.doubleToRawLongBits(maxChargeV))
             .putInt(PREF_CHARGE_OPEN_SAMPLE_COUNT, sampleCount)
@@ -1089,6 +1183,7 @@ public final class ChargeSession {
             .remove(PREF_CHARGE_OPEN_START_SAMPLE_ID)
             .remove(PREF_CHARGE_OPEN_WH_ACCUM)
             .remove(PREF_CHARGE_OPEN_ROW_ID)
+            .remove(PREF_CHARGE_OPEN_UID)
             .remove(PREF_CHARGE_OPEN_ODO_START)
             .remove(PREF_CHARGE_OPEN_MAX_V)
             .remove(PREF_CHARGE_OPEN_SAMPLE_COUNT)

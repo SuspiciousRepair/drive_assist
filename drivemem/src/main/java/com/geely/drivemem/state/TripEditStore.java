@@ -11,6 +11,8 @@ import android.util.Log;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
+import com.geely.drivemem.car.SyncJournal;
+import com.geely.drivemem.car.SyncUids;
 import com.geely.drivemem.sensors.DailyStatsProvider;
 import com.geely.drivemem.sensors.TripEdits;
 
@@ -34,32 +36,35 @@ public final class TripEditStore {
     public static void join(Context ctx, long firstStartMs, long lastEndMs, Runnable onDone) {
         TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                List<TripEdits.Join> old = new ArrayList<>();
-                try (Cursor c = db.rawQuery("SELECT id, start_ms, end_ms FROM trip_edit WHERE kind = ?",
-                        new String[]{TripEdits.KIND_JOIN})) {
-                    while (c.moveToNext()) old.add(new TripEdits.Join(c.getLong(0), c.getLong(1), c.getLong(2)));
+        CarDb.get(app).writeTx(db -> {
+            List<TripEdits.Join> old = new ArrayList<>();
+            try (Cursor c = db.rawQuery("SELECT id, start_ms, end_ms FROM trip_edit WHERE kind = ?",
+                    new String[]{TripEdits.KIND_JOIN})) {
+                while (c.moveToNext()) {
+                    old.add(new TripEdits.Join(c.getLong(0), c.getLong(1), c.getLong(2)));
                 }
-                long[] w = TripEdits.joinWindow(firstStartMs, lastEndMs, old);
-                db.beginTransaction();
-                try {
-                    db.delete("trip_edit", "kind = ? AND start_ms >= ? AND end_ms <= ?",
-                        new String[]{TripEdits.KIND_JOIN, String.valueOf(w[0]), String.valueOf(w[1])});
-                    ContentValues v = new ContentValues();
-                    v.put("kind", TripEdits.KIND_JOIN);
-                    v.put("start_ms", w[0]);
-                    v.put("end_ms", w[1]);
-                    v.put("created_ms", System.currentTimeMillis());
-                    db.insert("trip_edit", null, v);
-                    db.setTransactionSuccessful();
-                } finally {
-                    db.endTransaction();
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "trip edit: join: " + t);
             }
+            long[] w = TripEdits.joinWindow(firstStartMs, lastEndMs, old);
+            long now = System.currentTimeMillis();
+            List<String> deletedUids = collectUids(db,
+                "kind = ? AND start_ms >= ? AND end_ms <= ?",
+                new String[]{TripEdits.KIND_JOIN, String.valueOf(w[0]), String.valueOf(w[1])});
+            db.delete("trip_edit", "kind = ? AND start_ms >= ? AND end_ms <= ?",
+                new String[]{TripEdits.KIND_JOIN, String.valueOf(w[0]), String.valueOf(w[1])});
+            for (String delUid : deletedUids) {
+                SyncJournal.recordDelete(db, SyncJournal.COL_TRIP_EDIT, delUid, now);
+            }
+            String uid = SyncUids.newUid();
+            ContentValues v = new ContentValues();
+            v.put("uid", uid);
+            v.put("updated_ms", now);
+            v.put("kind", TripEdits.KIND_JOIN);
+            v.put("start_ms", w[0]);
+            v.put("end_ms", w[1]);
+            v.put("created_ms", now);
+            db.insert("trip_edit", null, v);
+            SyncJournal.recordUpsert(db, SyncJournal.COL_TRIP_EDIT, uid, now);
+            SyncJournal.markTimestampDirty(db, w[0], now);
             changed(onDone);
         });
     }
@@ -70,24 +75,27 @@ public final class TripEditStore {
     public static void cut(Context ctx, long tripId, long aMs, long bMs, Runnable onDone) {
         TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                long[] trip = tripSpan(CarDb.get(app).db(), tripId);
-                if (trip == null || Math.min(aMs, bMs) <= trip[0] || Math.max(aMs, bMs) >= trip[1]) {
-                    Log.w(TAG, "trip edit: cut outside trip " + tripId);
-                    changed(onDone);
-                    return;
-                }
-                ContentValues v = new ContentValues();
-                v.put("kind", TripEdits.KIND_CUT);
-                v.put("trip_id", tripId);
-                v.put("start_ms", Math.min(aMs, bMs));
-                v.put("end_ms", Math.max(aMs, bMs));
-                v.put("created_ms", System.currentTimeMillis());
-                CarDb.get(app).db().insert("trip_edit", null, v);
-            } catch (Throwable t) {
-                Log.w(TAG, "trip edit: cut: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long[] trip = tripSpan(db, tripId);
+            if (trip == null || Math.min(aMs, bMs) <= trip[0]
+                    || Math.max(aMs, bMs) >= trip[1]) {
+                Log.w(TAG, "trip edit: cut outside trip " + tripId);
+                changed(onDone);
+                return;
             }
+            long now = System.currentTimeMillis();
+            String uid = SyncUids.newUid();
+            ContentValues v = new ContentValues();
+            v.put("uid", uid);
+            v.put("updated_ms", now);
+            v.put("kind", TripEdits.KIND_CUT);
+            v.put("trip_id", tripId);
+            v.put("start_ms", Math.min(aMs, bMs));
+            v.put("end_ms", Math.max(aMs, bMs));
+            v.put("created_ms", now);
+            db.insert("trip_edit", null, v);
+            SyncJournal.recordUpsert(db, SyncJournal.COL_TRIP_EDIT, uid, now);
+            SyncJournal.markTimestampDirty(db, trip[0], now);
             changed(onDone);
         });
     }
@@ -105,25 +113,27 @@ public final class TripEditStore {
     public static void undoCuts(Context ctx, long tripId, Runnable onDone) {
         TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                SQLiteDatabase db = CarDb.get(app).db();
-                long[] trip = tripSpan(db, tripId);
-                db.beginTransaction();
-                try {
-                    db.delete("trip_edit", "trip_id = ? AND kind = ?",
-                        new String[]{String.valueOf(tripId), TripEdits.KIND_CUT});
-                    if (trip != null) {
-                        String a = String.valueOf(trip[0]), b = String.valueOf(trip[1]);
-                        db.delete("trip_edit", "kind = ? AND ((start_ms > ? AND start_ms < ?) OR (end_ms > ? AND end_ms < ?))",
-                            new String[]{TripEdits.KIND_JOIN, a, b, a, b});
-                    }
-                    db.setTransactionSuccessful();
-                } finally {
-                    db.endTransaction();
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            long[] trip = tripSpan(db, tripId);
+            List<String> cutUids = collectUids(db, "trip_id = ? AND kind = ?",
+                new String[]{String.valueOf(tripId), TripEdits.KIND_CUT});
+            db.delete("trip_edit", "trip_id = ? AND kind = ?",
+                new String[]{String.valueOf(tripId), TripEdits.KIND_CUT});
+            for (String u : cutUids) {
+                SyncJournal.recordDelete(db, SyncJournal.COL_TRIP_EDIT, u, now);
+            }
+            if (trip != null) {
+                String a = String.valueOf(trip[0]);
+                String b = String.valueOf(trip[1]);
+                String joinWhere = "kind = ? AND ((start_ms > ? AND start_ms < ?) "
+                    + "OR (end_ms > ? AND end_ms < ?))";
+                String[] joinArgs = new String[]{TripEdits.KIND_JOIN, a, b, a, b};
+                for (String u : collectUids(db, joinWhere, joinArgs)) {
+                    SyncJournal.recordDelete(db, SyncJournal.COL_TRIP_EDIT, u, now);
                 }
-            } catch (Throwable t) {
-                Log.w(TAG, "trip edit: undo split: " + t);
+                db.delete("trip_edit", joinWhere, joinArgs);
+                SyncJournal.markTimestampDirty(db, trip[0], now);
             }
             changed(onDone);
         });
@@ -139,14 +149,29 @@ public final class TripEditStore {
 
     private static void delete(Context ctx, String where, String arg, Runnable onDone) {
         Context app = ctx.getApplicationContext();
-        CarDb.get(app).write(() -> {
-            try {
-                CarDb.get(app).db().delete("trip_edit", where, new String[]{arg});
-            } catch (Throwable t) {
-                Log.w(TAG, "trip edit: undo: " + t);
+        CarDb.get(app).writeTx(db -> {
+            long now = System.currentTimeMillis();
+            String[] args = new String[]{arg};
+            List<String> uids = collectUids(db, where, args);
+            db.delete("trip_edit", where, args);
+            for (String u : uids) {
+                SyncJournal.recordDelete(db, SyncJournal.COL_TRIP_EDIT, u, now);
             }
             changed(onDone);
         });
+    }
+
+    private static List<String> collectUids(SQLiteDatabase db, String where, String[] args) {
+        List<String> out = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT uid FROM trip_edit WHERE uid IS NOT NULL AND (" + where + ")", args)) {
+            while (c.moveToNext()) {
+                out.add(c.getString(0));
+            }
+        } catch (Throwable ignored) {
+            // ignore
+        }
+        return out;
     }
 
     /** A past day's sessions are kept in memory as frozen history; an edit

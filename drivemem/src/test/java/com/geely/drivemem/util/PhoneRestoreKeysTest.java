@@ -119,4 +119,15 @@ public class PhoneRestoreKeysTest {
         assertTrue(AppBackup.storesKey(AppBackup.Origin.CAR));
         assertFalse(AppBackup.storesKey(AppBackup.Origin.PHONE));
     }
+
+    @Test public void syncSettingsAreNeverPhoneRestorableAndTokenNotBackedUp() {
+        assertFalse(Prefs.isBackedUp(Prefs.KEY_SYNC_API_TOKEN));
+        assertTrue(Prefs.isBackedUp(Prefs.KEY_SYNC_SERVER_URL));
+        assertTrue(Prefs.isBackedUp(Prefs.KEY_SYNC_ENABLED));
+        assertTrue(Prefs.isBackedUp(Prefs.KEY_SYNC_VEHICLE_ID));
+        assertFalse(Prefs.isPhoneRestorable(Prefs.KEY_SYNC_ENABLED));
+        assertFalse(Prefs.isPhoneRestorable(Prefs.KEY_SYNC_SERVER_URL));
+        assertFalse(Prefs.isPhoneRestorable(Prefs.KEY_SYNC_VEHICLE_ID));
+        assertFalse(Prefs.isPhoneRestorable(Prefs.KEY_SYNC_API_TOKEN));
+    }
 }

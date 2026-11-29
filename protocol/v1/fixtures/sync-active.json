@@ -1,0 +1,24 @@
+{
+  "protocol_version": 1,
+  "encoding": "plain",
+  "server_id": "drive-companion-demo",
+  "server_time_ms": 1795914120000,
+  "capabilities": ["blobs.v1", "inbox.v1"],
+  "dataset_epoch": "e7f2a8c1-44b0-4d91-9b0d-8e5210c19d44",
+  "committed_seq": 1000,
+  "max_batch_records": 250,
+  "max_batch_bytes": 2097152,
+  "inbox": [
+    {
+      "mutation_id": "mut-9b4a8c12-11de-4a2b-8c1f-900123456789",
+      "encoding": "plain",
+      "type": "charge.set_cost",
+      "created_ms": 1795914005000,
+      "payload": {
+        "charge_uid": "8f21b1e4-6b3e-5a12-8b91-1f8e2b3c4d5e",
+        "cost": 42.80,
+        "updated_ms": 1795914005000
+      }
+    }
+  ]
+}

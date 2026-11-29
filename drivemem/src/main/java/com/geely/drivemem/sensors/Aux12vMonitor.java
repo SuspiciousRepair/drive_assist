@@ -252,48 +252,61 @@ public final class Aux12vMonitor {
             scheduleFaultRecheck(ctx);
         }
 
-        CarDb.get(ctx).write(() -> {
-            try {
-                // The odometer can fall back to a database read: keep it off the hub thread.
-                Double odo = CarDiary.latestOdometerKm(ctx);
-                SQLiteDatabase db = CarDb.get(ctx).db();
-                ContentValues cv = new ContentValues();
-                cv.put("ts_ms", nowMs);
-                if (odo != null && odo > 0) cv.put("odo_km", odo);
-                cv.put("voltage_v", v);
-                cv.put("phase", phase);
-                cv.put("dcdc_active", dcdc);
-                if (outC != null) cv.put("outside_temp_c", outC);
-                if (pHours != null) cv.put("parked_hours", pHours);
-                cv.put("source", SOURCE_VHAL);
-                db.insert("aux_12v_reading", null, cv);
-                relabel(db, nowMs - 6L * 3600_000L);
-                maybeAutoLogHealthTransition(ctx, nowMs);
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "aux12v store failed: " + t);
+        CarDb.get(ctx).writeTx(db -> {
+            // The odometer can fall back to a database read: keep it off the hub thread.
+            Double odo = CarDiary.latestOdometerKm(ctx);
+            ContentValues cv = new ContentValues();
+            String uid = com.geely.drivemem.car.SyncUids.newUid();
+            cv.put("uid", uid);
+            cv.put("updated_ms", nowMs);
+            cv.put("ts_ms", nowMs);
+            if (odo != null && odo > 0) {
+                cv.put("odo_km", odo);
             }
+            cv.put("voltage_v", v);
+            cv.put("phase", phase);
+            cv.put("dcdc_active", dcdc);
+            if (outC != null) {
+                cv.put("outside_temp_c", outC);
+            }
+            if (pHours != null) {
+                cv.put("parked_hours", pHours);
+            }
+            cv.put("source", SOURCE_VHAL);
+            db.insert("aux_12v_reading", null, cv);
+            com.geely.drivemem.car.SyncJournal.recordUpsert(
+                db, com.geely.drivemem.car.SyncJournal.COL_HEALTH_READING, uid, nowMs);
+            relabel(db, nowMs - 6L * 3600_000L);
+            maybeAutoLogHealthTransition(ctx, nowMs);
         });
     }
 
     private static synchronized void onLowWarn(Context ctx, long nowMs) {
         Float v = Aux12vHub.latestVoltage();
         Double outC = CarDiary.latestOutsideTempC();
-        CarDb.get(ctx).write(() -> {
-            try {
-                Double odo = CarDiary.latestOdometerKm(ctx);
-                ContentValues cv = new ContentValues();
-                cv.put("ts_ms", nowMs);
-                if (odo != null && odo > 0) cv.put("odo_km", odo);
-                if (v != null) cv.put("voltage_v", v.doubleValue());
-                cv.put("phase", PHASE_WARN);
-                cv.put("dcdc_active", 0);
-                if (outC != null) cv.put("outside_temp_c", outC);
-                cv.put("source", SOURCE_VHAL);
-                CarDb.get(ctx).db().insert("aux_12v_reading", null, cv);
-                maybeAutoLogHealthTransition(ctx, nowMs);
-            } catch (Throwable t) {
-                Log.w(CarAccess.TAG, "aux12v warn store failed: " + t);
+        CarDb.get(ctx).writeTx(db -> {
+            Double odo = CarDiary.latestOdometerKm(ctx);
+            ContentValues cv = new ContentValues();
+            String uid = com.geely.drivemem.car.SyncUids.newUid();
+            cv.put("uid", uid);
+            cv.put("updated_ms", nowMs);
+            cv.put("ts_ms", nowMs);
+            if (odo != null && odo > 0) {
+                cv.put("odo_km", odo);
             }
+            if (v != null) {
+                cv.put("voltage_v", v.doubleValue());
+            }
+            cv.put("phase", PHASE_WARN);
+            cv.put("dcdc_active", 0);
+            if (outC != null) {
+                cv.put("outside_temp_c", outC);
+            }
+            cv.put("source", SOURCE_VHAL);
+            db.insert("aux_12v_reading", null, cv);
+            com.geely.drivemem.car.SyncJournal.recordUpsert(
+                db, com.geely.drivemem.car.SyncJournal.COL_HEALTH_READING, uid, nowMs);
+            maybeAutoLogHealthTransition(ctx, nowMs);
         });
     }
 

@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import com.geely.drivemem.R;
 import com.geely.drivemem.car.CarDb;
+import com.geely.drivemem.state.ChargeCurveCodec;
 import com.geely.drivemem.state.ChargeSession;
 import com.geely.drivemem.util.Style;
 import com.github.mikephil.charting.charts.LineChart;
@@ -335,7 +336,38 @@ public final class ChargeCurrentCurveDialog {
                 }
             }
         } finally { cursor.close(); }
+        if (out.power.isEmpty() && s.id > 0) {
+            fillFromCurveSnapshot(c, s.id, out);
+        }
         return out;
+    }
+
+    private static void fillFromCurveSnapshot(Context c, long sessionId, Curves out) {
+        String json = null;
+        try (Cursor sc = CarDb.get(c).db().rawQuery(
+                "SELECT curve_json FROM charge_session WHERE id = ?",
+                new String[]{String.valueOf(sessionId)})) {
+            if (sc.moveToFirst() && !sc.isNull(0)) {
+                json = sc.getString(0);
+            }
+        } catch (Throwable ignored) {
+            return;
+        }
+        for (ChargeCurveCodec.SamplePoint pt : ChargeCurveCodec.decode(json)) {
+            float minutes = pt.dtSeconds / 60.0f;
+            if (pt.powerKw != null) {
+                out.power.add(new Entry(minutes, pt.powerKw.floatValue()));
+            }
+            if (pt.outTempC != null) {
+                out.outsideTemp.add(new Entry(minutes, pt.outTempC.floatValue()));
+            }
+            if (pt.battTempC != null) {
+                out.batteryTemp.add(new Entry(minutes, pt.battTempC.floatValue()));
+            }
+            if (pt.socPct != null) {
+                out.soc.add(new Entry(minutes, pt.socPct.floatValue()));
+            }
+        }
     }
 
     private ChargeCurrentCurveDialog() {}

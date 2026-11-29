@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://driveassist.local/protocol/v1/inbox-mutation.schema.json",
+  "title": "DriveSync v1 Inbox Mutation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mutation_id", "encoding", "type", "created_ms", "payload"],
+  "properties": {
+    "mutation_id": { "type": "string", "minLength": 1 },
+    "encoding": { "type": "string", "const": "plain" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "diary.upsert",
+        "diary.delete",
+        "diary.add_occurrence",
+        "diary.resolve",
+        "charge.set_cost",
+        "parking_cost.upsert",
+        "parking_cost.delete",
+        "toll_booth.update",
+        "toll_passage.set_cost",
+        "trip_edit.create",
+        "trip_edit.delete",
+        "schedule_config.update"
+      ]
+    },
+    "created_ms": { "type": "integer", "minimum": 0 },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "diary.upsert" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "ts_ms", "kind", "category", "status", "updated_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "ts_ms": { "type": "integer", "minimum": 0 },
+              "kind": { "type": "string", "enum": ["CARE", "NOISE", "INCIDENT", "AUTO"] },
+              "category": { "type": "string", "minLength": 1 },
+              "status": { "type": "string", "enum": ["DONE", "OPEN", "RESOLVED"] },
+              "odo_km": { "type": ["number", "null"] },
+              "cost": { "type": ["number", "null"] },
+              "title": { "type": ["string", "null"] },
+              "note": { "type": ["string", "null"] },
+              "tags": { "type": ["string", "null"] },
+              "parent_uid": { "type": ["string", "null"] },
+              "meta": { "type": ["object", "null"] },
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "diary.delete" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "deleted_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "deleted_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "diary.add_occurrence" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "parent_uid", "ts_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "parent_uid": { "type": "string", "minLength": 1 },
+              "ts_ms": { "type": "integer", "minimum": 0 },
+              "odo_km": { "type": ["number", "null"] },
+              "outside_temp_c": { "type": ["number", "null"] },
+              "lat": { "type": ["number", "null"] },
+              "lon": { "type": ["number", "null"] },
+              "note": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "diary.resolve" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "status", "updated_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "charge.set_cost" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["charge_uid", "cost", "updated_ms"],
+            "properties": {
+              "charge_uid": { "type": "string", "minLength": 1 },
+              "cost": { "type": ["number", "null"] },
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "parking_cost.upsert" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "start_ms", "cost", "kind", "updated_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "start_ms": { "type": "integer", "minimum": 0 },
+              "end_ms": { "type": ["integer", "null"], "minimum": 0 },
+              "valet_uid": { "type": ["string", "null"] },
+              "cost": { "type": "number", "minimum": 0 },
+              "place_name": { "type": ["string", "null"] },
+              "kind": { "type": "string", "enum": ["lot", "street"] },
+              "note": { "type": ["string", "null"] },
+              "lat": { "type": ["number", "null"] },
+              "lon": { "type": ["number", "null"] },
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "parking_cost.delete" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "deleted_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "deleted_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "toll_booth.update" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "updated_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "user_price": { "type": ["number", "null"] },
+              "both_ways": { "type": ["boolean", "null"] },
+              "enabled": { "type": ["boolean", "null"] },
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "toll_passage.set_cost" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "updated_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "cost": { "type": ["number", "null"] },
+              "dismissed": { "type": ["boolean", "null"] },
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "trip_edit.create" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "kind", "start_ms", "end_ms", "created_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "enum": ["join", "cut"] },
+              "trip_uid": { "type": ["string", "null"] },
+              "start_ms": { "type": "integer", "minimum": 0 },
+              "end_ms": { "type": "integer", "minimum": 0 },
+              "created_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "trip_edit.delete" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["uid", "deleted_ms"],
+            "properties": {
+              "uid": { "type": "string", "minLength": 1 },
+              "deleted_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "schedule_config.update" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["updated_ms"],
+            "properties": {
+              "updated_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

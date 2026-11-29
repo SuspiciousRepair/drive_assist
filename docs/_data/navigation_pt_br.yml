@@ -25,6 +25,8 @@
       url: /DASHCAM.html
     - title: Referência MQTT (English)
       url: /MQTT-GUIDE.html
+    - title: Protocolo DriveSync v1 (English)
+      url: /DRIVESYNC-PROTOCOL.html
 
 - title: Projeto
   links:

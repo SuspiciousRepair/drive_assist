@@ -66,7 +66,9 @@ public final class SqliteTestDb {
                 "odo_start_km REAL," +
                 "cost REAL," +
                 "dismissed INTEGER NOT NULL DEFAULT 0," +
-                "kwh_battery REAL, lat REAL, lon REAL)",
+                "kwh_battery REAL, lat REAL, lon REAL, " +
+                com.geely.drivemem.car.CarDb.SYNC_META_COLUMNS_V41 + ", " +
+                com.geely.drivemem.car.CarDb.CHARGE_CURVE_COLUMN_V41 + ")",
 
             com.geely.drivemem.car.CarDb.TRIP_POINT_DDL,
 
@@ -85,7 +87,9 @@ public final class SqliteTestDb {
                 "net_kwh REAL," +
                 "energy_source TEXT, estimated_net_kwh REAL," +
                 "can_net_kwh REAL, drive_spent_kwh REAL, drive_regen_kwh REAL, climate_raw_kwh REAL, climate_on_s REAL, fan_kwh REAL, " +
-                com.geely.drivemem.car.CarDb.TRIP_SCORE_COLUMNS_V37 + ")",
+                com.geely.drivemem.car.CarDb.TRIP_SCORE_COLUMNS_V37 + ", " +
+                com.geely.drivemem.car.CarDb.TRIP_SUMMARY_COLUMNS_V41 + ", " +
+                com.geely.drivemem.car.CarDb.SYNC_META_COLUMNS_V41 + ")",
 
             "CREATE TABLE trip_energy_segment (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, trip_id INTEGER," +
@@ -106,7 +110,8 @@ public final class SqliteTestDb {
                 "ts_ms INTEGER NOT NULL," +
                 "odo_km REAL," +
                 "soh_pct REAL NOT NULL," +
-                "source TEXT NOT NULL)",
+                "source TEXT NOT NULL, " +
+                com.geely.drivemem.car.CarDb.SYNC_META_COLUMNS_V41 + ")",
 
             "CREATE TABLE valet_session (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
@@ -114,7 +119,8 @@ public final class SqliteTestDb {
                 "start_odo_km REAL, end_odo_km REAL," +
                 "start_soc INTEGER, end_soc INTEGER," +
                 "max_speed_kmh REAL, max_power_kw REAL, " +
-                com.geely.drivemem.car.CarDb.VALET_SCORE_COLUMNS_V37 + ")",
+                com.geely.drivemem.car.CarDb.VALET_SCORE_COLUMNS_V37 + ", " +
+                com.geely.drivemem.car.CarDb.SYNC_META_COLUMNS_V41 + ")",
 
             "CREATE TABLE charge_stop_event (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL," +
@@ -127,6 +133,7 @@ public final class SqliteTestDb {
             com.geely.drivemem.car.CarDb.TOLL_PASSAGE_DDL,
             com.geely.drivemem.car.CarDb.TOLL_REGION_DDL,
             com.geely.drivemem.car.CarDb.PARKING_COST_DDL,
+            com.geely.drivemem.car.CarDb.TRIP_EDIT_DDL,
 
             "CREATE TABLE daily_stat (" +
                 "date TEXT PRIMARY KEY," +
@@ -143,7 +150,19 @@ public final class SqliteTestDb {
                 "regen_kwh REAL NOT NULL DEFAULT 0," +
                 "net_kwh REAL NOT NULL DEFAULT 0," +
                 "energy_source TEXT," +
-                "moving_ms INTEGER)"
+                "moving_ms INTEGER, " +
+                com.geely.drivemem.car.CarDb.UPDATED_MS_COLUMN_V41 + ")",
+
+            com.geely.drivemem.car.SyncJournal.SYNC_CHANGE_DDL,
+            com.geely.drivemem.car.SyncJournal.SYNC_CHANGE_IDX_DDL,
+            com.geely.drivemem.car.SyncJournal.DIRTY_DATE_DDL,
+            com.geely.drivemem.car.SyncJournal.DOMAIN_CONFIG_DDL,
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_trip_uid ON trip(uid) WHERE uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_charge_session_uid ON charge_session(uid) WHERE uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_valet_session_uid ON valet_session(uid) WHERE uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_trip_edit_uid ON trip_edit(uid) WHERE uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_battery_health_uid ON battery_health_reading(uid) WHERE uid IS NOT NULL",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_aux_12v_uid ON aux_12v_reading(uid) WHERE uid IS NOT NULL"
         };
 
         for (String sql : createStatements) {

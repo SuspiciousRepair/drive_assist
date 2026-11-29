@@ -1,0 +1,71 @@
+{
+  "protocol_version": 1,
+  "encoding": "plain",
+  "batch_id": "b-01941234-9a00-7111-8b22-445566778899",
+  "mode": "append",
+  "dataset_epoch": "e7f2a8c1-44b0-4d91-9b0d-8e5210c19d44",
+  "base_seq": 11,
+  "next_seq": 12,
+  "has_more": false,
+  "sent_at_ms": 1795914200000,
+  "ack_inbox_ids": ["mut-9b4a8c12-11de-4a2b-8c1f-900123456789"],
+  "vehicle_state": {
+    "vin_suffix": "DEMO01",
+    "model": "Geely EX2 (IHU629G)",
+    "app_version": "0.5.0",
+    "app_version_code": 50,
+    "db_version": 41,
+    "timezone": "America/Sao_Paulo",
+    "currency": "BRL",
+    "captured_ms": 1795914199000,
+    "live": {
+      "parked": true,
+      "is_charging": false,
+      "soc_pct": 78,
+      "soc_raw_pct": 78.4,
+      "odo_km": 18422.6,
+      "range_km": 312.0,
+      "outside_temp_c": 22.5,
+      "lat": -23.55052,
+      "lon": -46.63331,
+      "hv_soh_pct": 98.6,
+      "aux_12v_v": 12.8,
+      "aux_12v_phase": "RESTING",
+      "aux_12v_health": "GOOD",
+      "active_trip": null,
+      "active_charge": null,
+      "active_valet": null
+    },
+    "schedule_config": {
+      "updated_ms": 1795800000000,
+      "balance_days": 30,
+      "tire_pressure_days": 30,
+      "cold_snap_enabled": true,
+      "tire_rotation_km": 10000,
+      "service_km": 20000,
+      "service_months": 12,
+      "cabin_filter_km": 20000,
+      "cabin_filter_months": 12,
+      "brake_fluid_km": 40000,
+      "brake_fluid_months": 24,
+      "coolant_km": 80000,
+      "coolant_months": 48,
+      "gear_oil_km": 80000,
+      "gear_oil_months": 48,
+      "wipers_months": 12,
+      "battery_12v_months": 48,
+      "pickup_ms": 1759276800000,
+      "pickup_km": 12.0,
+      "extras": {}
+    }
+  },
+  "changes": [
+    {
+      "seq": 12,
+      "collection": "trip_edit",
+      "uid": "a112c334-1204-4f10-8112-9c8811002233",
+      "op": "delete",
+      "updated_ms": 1795914198000
+    }
+  ]
+}
