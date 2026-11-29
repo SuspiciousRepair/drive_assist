@@ -745,6 +745,10 @@ public final class CarDiaryView extends LinearLayout {
         SpannableStringBuilder detail = new SpannableStringBuilder(fill(
             c.getString(R.string.diary_jolt_pending, MARK_1),
             Style.durationWithUnits(Math.max(0L, nowMs - j.tsMs), Style.UNIT_SCALE_ROW)));
+        String dirLbl = TelemetryClipsSection.directionLabel(c, j.direction);
+        if (dirLbl != null) {
+            detail.append(" · ").append(dirLbl);
+        }
         if (j.speedKmh != null) {
             detail.append(" · ").append(Style.valueWithUnit(
                 String.format(Locale.getDefault(), "%.0f", j.speedKmh), null, "km/h", Style.UNIT_SCALE_ROW));

@@ -12,10 +12,12 @@ import android.util.Log;
 public class DashReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent i) {
         int on = i.getIntExtra("on", -1);
-        Log.i(CarMode.TAG, "dashcam: broadcast on=" + on);
+        String mode = i.getStringExtra("mode");
+        Log.i(CarMode.TAG, "dashcam: broadcast mode=" + mode + " on=" + on);
         Intent svc = new Intent(ctx, ModeHelperService.class)
                         .setAction(ModeHelperService.ACTION_DASHCAM)
                         .putExtra("on", on);
+        if (mode != null) svc.putExtra("mode", mode);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(svc);
             else ctx.startService(svc);

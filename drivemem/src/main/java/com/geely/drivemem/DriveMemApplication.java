@@ -82,6 +82,8 @@ public final class DriveMemApplication extends Application {
         com.geely.drivemem.sensors.ImuHub.ensureStarted(this);
         // The brake pedal (can.brake) for the dashcam's subtitle line.
         com.geely.drivemem.sensors.DashBrake.ensureSubscribed(this);
+        // Clean up any stale dashcam status-bar notification from earlier builds.
+        com.geely.drivemem.services.DashcamStatusIcon.clearStale(this);
         AbrpUploader.ensureSubscribed(this);
         CarplayState.ensureSubscribed(this);
         com.geely.drivemem.util.SecurityLock.ensureSubscribed(this);

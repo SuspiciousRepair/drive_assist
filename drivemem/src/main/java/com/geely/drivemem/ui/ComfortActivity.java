@@ -103,8 +103,26 @@ public class ComfortActivity extends Activity {
     private static final int MODE_DIARY = 3;
     private int mainViewMode = MODE_CARDS;
 
-    private android.widget.ImageView haStatusIcon, abrpStatusIcon, obd2StatusIcon;
+    private android.widget.ImageView haStatusIcon, abrpStatusIcon, obd2StatusIcon, dashStatusIcon;
+    private LinearLayout statusCluster;
     private android.widget.ImageView cardsDockIcon, statsDockIcon, diaryDockIcon, phoneDockIcon;
+    private android.widget.ImageView dashRecIcon;
+    private TextView dashRecTimer;
+    private View dashRecWrap, dashRecDivider;
+    private volatile Boolean cachedHas360;
+    private volatile com.geely.drivemem.util.Clips.Status cachedDashStatus;
+    private volatile String cachedDashMode;
+    private final java.util.concurrent.atomic.AtomicBoolean dashReadBusy = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final com.geely.drivemem.sensors.DashEvents.Listener dashStateListener =
+        () -> ui.post(this::pollDashStatusAsync);
+    private final Runnable dashRecTick = new Runnable() {
+        @Override public void run() {
+            pollDashStatusAsync();
+            if (isManualCached()) {
+                ui.postDelayed(this, 1000);
+            }
+        }
+    };
     private View diaryBadgeDot;
     private DailyStatsView dailyStatsView;
     private FrameLayout statsContainer;
@@ -752,26 +770,28 @@ public class ComfortActivity extends Activity {
         bar.setPadding(0, Style.dp(this, 20), 0, Style.dp(this, 14));
         bar.setBackground(Style.card(Style.cardFillColor(), this));
 
-        // Small icons in one row: HA/MQTT, ABRP, OBD2. The rail is wide
-        // enough for all three now (it was a 2-wide grid at 84 dp).
+        // Status area at top of sidebar: HA/MQTT, ABRP, OBD2, and Dashcam.
+        // Arranged as one row for <=3 active icons or a clean 2x2 grid for 4.
         haStatusIcon = statusIcon(R.drawable.ic_home_assistant);
         abrpStatusIcon = statusIcon(R.drawable.ic_route);
         obd2StatusIcon = statusIcon(R.drawable.ic_bluetooth);
+        dashStatusIcon = statusIcon(R.drawable.ic_dashcam);
+        dashStatusIcon.setOnClickListener(v -> startActivity(
+            new Intent(this, TelemetryActivity.class)
+                .putExtra(TelemetryActivity.EXTRA_SECTION, TelemetryActivity.SEC_CLIPS)));
 
-        LinearLayout statusRow = new LinearLayout(this);
-        statusRow.setOrientation(LinearLayout.HORIZONTAL);
-        statusRow.setGravity(Gravity.CENTER_VERTICAL);
-        statusRow.addView(haStatusIcon, statusIconLp(0));
-        statusRow.addView(abrpStatusIcon, statusIconLp(4));
-        statusRow.addView(obd2StatusIcon, statusIconLp(4));
-        bar.addView(statusRow, new LinearLayout.LayoutParams(
+        statusCluster = new LinearLayout(this);
+        statusCluster.setOrientation(LinearLayout.VERTICAL);
+        statusCluster.setGravity(Gravity.CENTER_HORIZONTAL);
+        bar.addView(statusCluster, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Flexible space pushing dock to the middle of the rail
+        // Flexible spacers above and below keep the dock icons vertically
+        // clustered around the middle of the rail (no extra wrapper box).
         View spacerTop = new View(this);
         bar.addView(spacerTop, new LinearLayout.LayoutParams(0, 0, 1f));
 
-        // CarPlay-style middle dock with 3 focused icons: Home · Stats · Maintenance & Health
+        // CarPlay-style tight dock cluster: Home · Stats · Diary · CarPlay
         cardsDockIcon = createDockButton(R.drawable.ic_cards_view, () -> setMainViewMode(MODE_CARDS));
         statsDockIcon = createDockButton(R.drawable.ic_chart_bar, () -> setMainViewMode(MODE_DRIVING_STATS));
         diaryDockIcon = createDockButton(R.drawable.ic_diary, () -> setMainViewMode(MODE_DIARY));
@@ -796,9 +816,9 @@ public class ComfortActivity extends Activity {
         diaryWrap.addView(diaryBadgeDot, dotLp);
 
         bar.addView(cardsDockIcon);
-        Style.gap(bar, this, 20);
+        Style.gap(bar, this, 10);
         bar.addView(statsDockIcon);
-        Style.gap(bar, this, 20);
+        Style.gap(bar, this, 10);
         bar.addView(diaryWrap, dwLp);
 
         // Fourth button: goes to the phone's screen (CarPlay). Shown only
@@ -812,19 +832,63 @@ public class ComfortActivity extends Activity {
         phoneDockIcon = createDockButton(R.drawable.ic_phone_projection, () -> {
             if (com.geely.drivemem.state.CarplayState.openScreen(this)) moveTaskToBack(true);
         });
-        ((LinearLayout.LayoutParams) phoneDockIcon.getLayoutParams()).topMargin = Style.dp(this, 20);
+        ((LinearLayout.LayoutParams) phoneDockIcon.getLayoutParams()).topMargin = Style.dp(this, 10);
         phoneDockIcon.setColorFilter(Style.TEXT_DIM);
         phoneDockIcon.setVisibility(View.GONE);
         bar.addView(phoneDockIcon);
 
-        // Flexible space pushing settings cog to the bottom
+        // Flexible breathing space separating the middle cluster from the bottom controls
         View spacerBottom = new View(this);
         bar.addView(spacerBottom, new LinearLayout.LayoutParams(0, 0, 1f));
+
+        // Dedicated Camera Record / Stop button (manual long recording, auto-held in keep/).
+        LinearLayout camCol = new LinearLayout(this);
+        camCol.setOrientation(LinearLayout.VERTICAL);
+        camCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        dashRecIcon = new android.widget.ImageView(this);
+        dashRecIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        int camPad = Style.dp(this, 18);
+        dashRecIcon.setPadding(camPad, camPad, camPad, camPad);
+        int camSize = Style.dp(this, 72);
+        dashRecIcon.setLayoutParams(new LinearLayout.LayoutParams(camSize, camSize));
+        dashRecIcon.setOnClickListener(v -> {
+            boolean started = com.geely.drivemem.sensors.DashEvents.toggleManual(this);
+            android.widget.Toast.makeText(this,
+                getString(started ? R.string.clips_manual_started : R.string.clips_manual_stopped),
+                android.widget.Toast.LENGTH_SHORT).show();
+            refreshDashRecButton();
+            refreshDashStatusIcon();
+            ui.removeCallbacks(dashRecTick);
+            ui.postDelayed(dashRecTick, 1000);
+        });
+        camCol.addView(dashRecIcon);
+        dashRecTimer = new TextView(this);
+        dashRecTimer.setTextColor(Style.WARN);
+        dashRecTimer.setTextSize(14f);
+        dashRecTimer.setTypeface(null, android.graphics.Typeface.BOLD);
+        dashRecTimer.setGravity(Gravity.CENTER);
+        dashRecTimer.setVisibility(View.GONE);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.topMargin = Style.dp(this, 4);
+        camCol.addView(dashRecTimer, tLp);
+        dashRecWrap = camCol;
+        bar.addView(camCol, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        dashRecDivider = new View(this);
+        dashRecDivider.setBackgroundColor(Style.TEXT_DIM);
+        dashRecDivider.getBackground().setAlpha(55);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(Style.dp(this, 44), Style.dp(this, 1));
+        dLp.topMargin = Style.dp(this, 14);
+        dLp.bottomMargin = Style.dp(this, 12);
+        bar.addView(dashRecDivider, dLp);
 
         // Config asks for the PIN itself when it opens (TelemetryActivity.checkGate).
         bar.addView(Style.cogButton(this,
             () -> startActivity(new Intent(this, TelemetryActivity.class))));
 
+        refreshDashRecButton();
         refreshStatusSidebar();
         return bar;
     }
@@ -895,6 +959,103 @@ public class ComfortActivity extends Activity {
             diaryDockIcon.setBackground(Style.card(mainViewMode == MODE_DIARY ? Style.CARD_ON : 0x00000000, this, 22));
             diaryDockIcon.setColorFilter(mainViewMode == MODE_DIARY ? Style.onFill(Style.CARD_ON) : Style.TEXT_DIM);
         }
+        refreshDashRecButton();
+    }
+
+    private boolean isManualCached() {
+        Boolean opt = com.geely.drivemem.sensors.DashEvents.optimisticManualActive();
+        if (opt != null) return opt;
+        com.geely.drivemem.util.Clips.Status st = cachedDashStatus;
+        return st != null && st.isManual();
+    }
+
+    private long manualSinceCached() {
+        if (!isManualCached()) return 0L;
+        com.geely.drivemem.util.Clips.Status st = cachedDashStatus;
+        if (st != null && st.isManual() && st.manualSinceMs > 0) return st.manualSinceMs;
+        return com.geely.drivemem.sensors.DashEvents.localManualSinceMs();
+    }
+
+    /** Reads CarCaps + recorder.state off the UI thread so taps never stall on /sdcard I/O. */
+    private void pollDashStatusAsync() {
+        if (!dashReadBusy.compareAndSet(false, true)) return;
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (cachedHas360 == null) {
+                    cachedHas360 = !com.geely.drivemem.util.CarCaps.blocksDashcam(
+                        com.geely.drivemem.util.CarCaps.read(app));
+                }
+                if (Boolean.TRUE.equals(cachedHas360)) {
+                    cachedDashStatus = com.geely.drivemem.util.Clips.recorderStatus(app);
+                    cachedDashMode = com.geely.drivemem.util.Clips.shownMode(app);
+                } else {
+                    cachedDashStatus = null;
+                    cachedDashMode = "off";
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                dashReadBusy.set(false);
+            }
+            ui.post(() -> {
+                refreshDashRecButton();
+                refreshStatusSidebar();
+            });
+        }, "dash-ui-state").start();
+    }
+
+    private void refreshDashRecButton() {
+        if (dashRecWrap == null || dashRecIcon == null) return;
+        boolean show = Boolean.TRUE.equals(cachedHas360)
+            && Prefs.getDashcamManualBtn(this)
+            && !ValetSession.isActive(this);
+        dashRecWrap.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (dashRecDivider != null) dashRecDivider.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+
+        boolean active = isManualCached();
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        if (active) {
+            bg.setColor((Style.WARN & 0x00FFFFFF) | 0x35000000);
+            bg.setStroke(Style.dp(this, 2), Style.WARN);
+            dashRecIcon.setImageResource(R.drawable.ic_stop_square);
+            dashRecIcon.setColorFilter(Style.WARN);
+            long since = manualSinceCached();
+            long sec = since > 0 ? Math.max(0L, (System.currentTimeMillis() - since) / 1000L) : 0L;
+            dashRecTimer.setText(com.geely.drivemem.services.DashcamStatusIcon.formatTimer(sec));
+            dashRecTimer.setVisibility(View.VISIBLE);
+        } else {
+            bg.setColor(Style.CARD_HI);
+            bg.setStroke(Style.dp(this, 1), Style.tileStrokeColor());
+            dashRecIcon.setImageResource(R.drawable.ic_dashcam);
+            dashRecIcon.setColorFilter(Style.TEXT);
+            dashRecTimer.setVisibility(View.GONE);
+        }
+        dashRecIcon.setBackground(bg);
+    }
+
+    private boolean refreshDashStatusIcon() {
+        if (dashStatusIcon == null) return false;
+        if (!Boolean.TRUE.equals(cachedHas360)) {
+            dashStatusIcon.setVisibility(View.GONE);
+            return false;
+        }
+        com.geely.drivemem.util.Clips.Status st = cachedDashStatus;
+        boolean manual = isManualCached();
+        String mode = cachedDashMode != null ? cachedDashMode : Prefs.getDashcamMode(this);
+        boolean active = manual || (st != null && (st.isWriting() || st.isStandby() || st.isWatching() || st.isPausedPark()))
+            || !"off".equals(mode);
+        if (!active) {
+            dashStatusIcon.setVisibility(View.GONE);
+            return false;
+        }
+        dashStatusIcon.setVisibility(View.VISIBLE);
+        boolean writing = manual || (st != null && st.isWriting());
+        boolean paused = !writing && st != null && st.isPausedPark();
+        int tint = writing ? 0xFFE53935 : (paused ? Style.TEXT_DIM : Style.ACCENT);
+        dashStatusIcon.setColorFilter(tint);
+        return true;
     }
 
     // Diary dock badge. The answer is cached; it is worked out again only on
@@ -966,25 +1127,79 @@ public class ComfortActivity extends Activity {
     // is what makes the HA/MQTT icon react to a WiFi drop immediately
     // instead of waiting for the next poll.
     private void refreshStatusSidebar() {
-        if (haStatusIcon == null) return;
+        if (haStatusIcon == null || statusCluster == null) return;
 
         // Each icon only exists on screen when its service is actually
         // turned on — an icon for a service you never enabled is noise,
         // not status.
+        java.util.List<android.widget.ImageView> visible = new java.util.ArrayList<>(4);
         boolean haOn = Prefs.getTeleEnabled(this);
         haStatusIcon.setVisibility(haOn ? View.VISIBLE : View.GONE);
-        if (haOn) haStatusIcon.setColorFilter(GateState.connected() ? Style.ACCENT : Style.TEXT_DIM);
+        if (haOn) {
+            haStatusIcon.setColorFilter(GateState.connected() ? Style.ACCENT : Style.TEXT_DIM);
+            visible.add(haStatusIcon);
+        }
 
         boolean abrpOn = Prefs.getAbrpEnabled(this);
         abrpStatusIcon.setVisibility(abrpOn ? View.VISIBLE : View.GONE);
-        if (abrpOn) abrpStatusIcon.setColorFilter(AbrpUploader.lastAttemptOk() ? Style.ACCENT : Style.TEXT_DIM);
+        if (abrpOn) {
+            abrpStatusIcon.setColorFilter(AbrpUploader.lastAttemptOk() ? Style.ACCENT : Style.TEXT_DIM);
+            visible.add(abrpStatusIcon);
+        }
 
         boolean obd2On = Prefs.getObd2Enabled(this);
         obd2StatusIcon.setVisibility(obd2On ? View.VISIBLE : View.GONE);
-        if (obd2On) obd2StatusIcon.setColorFilter(com.geely.drivemem.sensors.ObdHub.connected(CarActor.get(this)) ? Style.ACCENT : Style.TEXT_DIM);
+        if (obd2On) {
+            obd2StatusIcon.setColorFilter(com.geely.drivemem.sensors.ObdHub.connected(CarActor.get(this)) ? Style.ACCENT : Style.TEXT_DIM);
+            visible.add(obd2StatusIcon);
+        }
 
+        if (refreshDashStatusIcon()) {
+            visible.add(dashStatusIcon);
+        }
+
+        layoutStatusCluster(visible);
         updateDockButtons();
         applyDiaryBadge();
+    }
+
+    /** Packs 1..3 status icons into a single row (30 dp) or 4 icons into a balanced
+     * 2x2 grid (28 dp) so everything fits inside the 110 dp sidebar cleanly. */
+    private void layoutStatusCluster(java.util.List<android.widget.ImageView> visible) {
+        statusCluster.removeAllViews();
+        for (android.widget.ImageView v : visible) {
+            if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+        }
+        if (visible.isEmpty()) return;
+        if (visible.size() <= 3) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            for (int i = 0; i < visible.size(); i++) {
+                row.addView(visible.get(i), statusIconLp(i == 0 ? 0 : 4));
+            }
+            statusCluster.addView(row);
+        } else {
+            int size = Style.dp(this, 28);
+            int hGap = Style.dp(this, 8);
+            int vGap = Style.dp(this, 4);
+            for (int r = 0; r < 2; r++) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                for (int col = 0; col < 2; col++) {
+                    int idx = r * 2 + col;
+                    if (idx >= visible.size()) break;
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+                    if (col > 0) lp.leftMargin = hGap;
+                    row.addView(visible.get(idx), lp);
+                }
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (r > 0) rlp.topMargin = vGap;
+                statusCluster.addView(row, rlp);
+            }
+        }
     }
 
     // Gate availability: available() (HA's zone call — "is the car home")
@@ -2721,6 +2936,7 @@ public class ComfortActivity extends Activity {
 
     private void refresh() {
         refreshStatusSidebar();
+        pollDashStatusAsync();
         refreshJourneyCard();
         // Outside temp already lives in CarActor's own cache (kept fresh by
         // its always-on 15s poll, independent of this screen) — no need for
@@ -3525,6 +3741,9 @@ public class ComfortActivity extends Activity {
         EntityBus.subscribe(TripSession.LIVE_KEY, journeyBusListener);
         EntityBus.subscribe(com.geely.drivemem.state.CarDiary.EVENT_CHANGED, diaryBusListener);
         EntityBus.subscribe(com.geely.drivemem.state.CarplayState.HUB_KEY, phoneBusListener);
+        com.geely.drivemem.sensors.DashEvents.addListener(dashStateListener);
+        ui.removeCallbacks(dashRecTick);
+        ui.post(dashRecTick);
         recomputeDiaryBadge();
         // Same "did it actually change while this screen was away" re-check
         // as the gate and music cards just above, and the same reason: a
@@ -3597,6 +3816,8 @@ public class ComfortActivity extends Activity {
         EntityBus.unsubscribe(TripSession.LIVE_KEY, journeyBusListener);
         EntityBus.unsubscribe(com.geely.drivemem.state.CarDiary.EVENT_CHANGED, diaryBusListener);
         EntityBus.unsubscribe(com.geely.drivemem.state.CarplayState.HUB_KEY, phoneBusListener);
+        com.geely.drivemem.sensors.DashEvents.removeListener(dashStateListener);
+        ui.removeCallbacks(dashRecTick);
         try { unregisterReceiver(updateReceiver); } catch (Throwable ignored) {}
         if (activeUpdateDialog != null && activeUpdateDialog.isShowing()) {
             try { activeUpdateDialog.dismiss(); } catch (Throwable ignored) {}

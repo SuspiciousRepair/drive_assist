@@ -140,7 +140,11 @@ public final class CsvExport {
                 for (CarDiary.Entry e : list) {
                     if (e.clipName == null) continue;
                     File cf = DiaryClipTrimmer.resolveClip(app, e.clipName);
-                    if (cf != null && cf.exists()) clips.add(cf);
+                    if (cf != null && cf.exists()) {
+                        clips.add(cf);
+                        File vtt = new File(cf.getParentFile(), Clips.name(cf) + ".vtt");
+                        if (vtt.exists()) clips.add(vtt);
+                    }
                 }
                 if (!clips.isEmpty()) {
                     UsbExport.exportNow(DIARY_CLIPS_USB_DIR, false, (o, d, n) -> {

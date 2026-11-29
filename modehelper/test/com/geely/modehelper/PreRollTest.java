@@ -67,6 +67,17 @@ public final class PreRollTest {
         frame(n, 0, true);
         frame(n, PreRoll.HOLE_MS, false);
         check(n.frames().size() == 2, "frames HOLE_MS apart are still one piece");
+
+        // Dynamic buffer resizing (6 s <-> 10 s): growing keeps more GOPs,
+        // shrinking immediately drops older GOPs.
+        PreRoll r = new PreRoll(6_000);
+        r.setSpanMs(10_000);
+        for (long ms = 0; ms < 16_000; ms += 40) frame(r, ms, ms % 1000 == 0);
+        long longSpan = 15_960 - r.firstUptimeMs();
+        check(longSpan >= 10_000 && longSpan < 11_000, "10 s buffer span: " + longSpan);
+        r.setSpanMs(6_000);
+        long shrunkSpan = 15_960 - r.firstUptimeMs();
+        check(shrunkSpan >= 6_000 && shrunkSpan < 7_000, "shrunk to 6 s immediately: " + shrunkSpan);
         System.out.println("PreRollTest OK");
     }
 }

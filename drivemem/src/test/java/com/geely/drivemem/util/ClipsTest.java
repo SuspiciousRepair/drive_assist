@@ -78,4 +78,58 @@ public class ClipsTest {
         assertFalse(Clips.shown(tap, true, tap + Clips.RECHECK_MS, () -> false));
         assertTrue(Clips.shown(tap, false, tap + Clips.RECHECK_MS, () -> true));
     }
+
+    @Test public void clipTypeAndDirectionParseAllSuffixes() {
+        org.junit.Assert.assertEquals(Clips.ClipType.DRIVE, Clips.parseType("dash_20261128_120000"));
+        org.junit.Assert.assertEquals(Clips.ClipType.PARKED, Clips.parseType("dash_20261128_120000_park"));
+        org.junit.Assert.assertEquals(Clips.ClipType.VALET, Clips.parseType("dash_20261128_120000_valet"));
+        org.junit.Assert.assertEquals(Clips.ClipType.MANUAL, Clips.parseType("dash_20261128_120000_manual"));
+        org.junit.Assert.assertEquals(Clips.ClipType.EMERGENCY_BRAKE, Clips.parseType("dash_20261128_120000_brake"));
+        org.junit.Assert.assertEquals(Clips.ClipType.CRASH, Clips.parseType("dash_20261128_120000_crash"));
+        org.junit.Assert.assertEquals(Clips.ClipType.IMPACT, Clips.parseType("dash_20261128_120000_jolt_front"));
+        org.junit.Assert.assertEquals(Clips.Direction.FRONT, Clips.parseDirection("dash_20261128_120000_jolt_front"));
+        org.junit.Assert.assertEquals(Clips.Direction.REAR, Clips.parseDirection("dash_20261128_120000_jolt_rear"));
+        org.junit.Assert.assertEquals(Clips.Direction.LEFT, Clips.parseDirection("dash_20261128_120000_jolt_left"));
+        org.junit.Assert.assertEquals(Clips.Direction.RIGHT, Clips.parseDirection("dash_20261128_120000_jolt_right"));
+        org.junit.Assert.assertEquals(Clips.Direction.BUMP, Clips.parseDirection("dash_20261128_120000_jolt_bump"));
+        org.junit.Assert.assertEquals(Clips.Direction.NONE, Clips.parseDirection("dash_20261128_120000_jolt"));
+    }
+
+    @Test public void extendedRecorderStateReportsEventsStandbyPausedAndManual() throws Exception {
+        long now = 1_790_000_000_000L;
+        File d1 = Files.createTempDirectory("clips").toFile();
+        try (java.io.FileWriter w = new java.io.FileWriter(new File(d1, "recorder.state"))) {
+            w.write("state=standby\nstem=\nbeat=" + (now - 2_000) + "\nerror=\nmode=events\n");
+        }
+        org.junit.Assert.assertEquals("events", Clips.recorderMode(d1, now));
+        org.junit.Assert.assertEquals(Boolean.TRUE, Clips.recorderOn(d1, now));
+        assertTrue(Clips.recorderStatus(d1, now).isStandby());
+
+        File d2 = Files.createTempDirectory("clips").toFile();
+        try (java.io.FileWriter w = new java.io.FileWriter(new File(d2, "recorder.state"))) {
+            w.write("state=paused_park\nstem=\nbeat=" + (now - 2_000) + "\nerror=\nmode=events\n");
+        }
+        org.junit.Assert.assertEquals("events", Clips.recorderMode(d2, now));
+        assertTrue(Clips.recorderStatus(d2, now).isPausedPark());
+
+        File d3 = Files.createTempDirectory("clips").toFile();
+        try (java.io.FileWriter w = new java.io.FileWriter(new File(d3, "recorder.state"))) {
+            w.write("state=manual\nstem=dash_20261128_120000_manual\nbeat=" + (now - 1_000)
+                + "\nerror=\nmode=events\nmanual_since=" + (now - 15_000) + "\n");
+        }
+        Clips.Status st = Clips.recorderStatus(d3, now);
+        assertTrue(st.isManual());
+        assertTrue(st.isWriting());
+        org.junit.Assert.assertEquals("dash_20261128_120000_manual", Clips.liveStem(d3, now));
+        org.junit.Assert.assertEquals(now - 15_000, st.manualSinceMs);
+
+        // Legacy helper without mode= line infers continuous from recording
+        org.junit.Assert.assertEquals("continuous", Clips.recorderMode(state("recording", "dash_1", now - 2_000), now));
+    }
+
+    @Test public void shownModeRespectsGraceWindow() {
+        long tap = 1_790_000_000_000L;
+        org.junit.Assert.assertEquals("events", Clips.shownMode(tap, "events", tap + 2_000, () -> "continuous"));
+        org.junit.Assert.assertEquals("continuous", Clips.shownMode(tap, "events", tap + Clips.RECHECK_MS, () -> "continuous"));
+    }
 }

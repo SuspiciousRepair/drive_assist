@@ -57,6 +57,16 @@ public final class DashRecorder {
     private volatile Seg activeSegment;
     private volatile boolean rotateRequested;
     private volatile boolean closeNow;
+    private volatile String recordMode = RecordPolicy.MODE_CONTINUOUS;
+    private volatile int bufferSec = RecordPolicy.DEFAULT_BUFFER_S;
+    private volatile long eventUntilUpMs;
+    private volatile String eventTag;
+    private volatile String eventCue;
+    private volatile long eventCueUntilUpMs;
+    private volatile boolean manualActive;
+    private volatile long manualStartUpMs;
+    private volatile long manualStartWallMs;
+    private volatile String stopStateOverride;
     private Thread thread;
     private Thread sampler;
     // Closes finished segments: the moov write, a thumbnail decoded from a
@@ -84,13 +94,14 @@ public final class DashRecorder {
     public synchronized void start() {
         if (running) return;
         running = true;
+        stopStateOverride = null;
         startedUptimeMs = SystemClock.uptimeMillis();
         lastError = null;
         thread = new Thread(this::loop, "dashcam");
         thread.start();
         sampler = new Thread(this::sample, "dashcam-tele");
         sampler.start();
-        Log.i(TAG, "dashcam: starting");
+        Log.i(TAG, "dashcam: starting (mode=" + recordMode + ", buf=" + bufferSec + "s)");
     }
 
     public synchronized void stop() {
@@ -102,11 +113,101 @@ public final class DashRecorder {
      * the last fragment and the index are written before Android can kill
      * the helper. */
     public void stopAndWait(long timeoutMs) {
+        stopAndWait(timeoutMs, "stopped");
+    }
+
+    /** Stops the recorder and writes {@code finalState} (e.g. "paused_park" or "stopped")
+     * to recorder.state once closed. */
+    public void stopAndWait(long timeoutMs, String finalState) {
+        stopStateOverride = finalState;
         stop();
         Thread t = thread;
         if (t != null && t != Thread.currentThread()) {
             try { t.join(timeoutMs); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
         }
+    }
+
+    public void setRecordMode(String mode) {
+        String norm = RecordPolicy.normalizeMode(mode, true);
+        if (!norm.equals(recordMode)) {
+            recordMode = norm;
+            Log.i(TAG, "dashcam: mode -> " + norm);
+        }
+    }
+
+    public String recordMode() { return recordMode; }
+
+    public void setBufferSec(int sec) {
+        int norm = RecordPolicy.normalizeBufferSec(sec);
+        if (norm != bufferSec) {
+            bufferSec = norm;
+            Log.i(TAG, "dashcam: buffer -> +/-" + norm + "s");
+        }
+    }
+
+    public boolean isManualActive() { return manualActive; }
+    public long manualStartWallMs() { return manualStartWallMs; }
+
+    /** Automatic event trigger (impact, emergency brake, crash). In Events mode,
+     * flushes PreRoll and records through the post-event window. In Continuous mode,
+     * stamps the event cue into the live subtitle track (and auto-holds on crash). */
+    public void triggerEvent(String rawTag, String rawCue) {
+        long nowUp = SystemClock.uptimeMillis();
+        String tag = RecordPolicy.sanitizeTag(rawTag);
+        if (tag == null) tag = "jolt";
+        String cue = RecordPolicy.sanitizeCue(rawCue);
+        long postMs = RecordPolicy.postWindowMs(bufferSec);
+        eventTag = tag;
+        eventUntilUpMs = Math.max(eventUntilUpMs, nowUp + postMs);
+        if (cue != null) {
+            eventCue = cue;
+            eventCueUntilUpMs = nowUp + 2_500L;
+        }
+        Seg open = activeSegment;
+        if (open != null && RecordPolicy.autoHold(false, tag)) {
+            SegmentFiles.mark(dir(), open.stem);
+        }
+        Log.i(TAG, "dashcam: event triggered tag=" + tag + " cue=" + cue + " post=" + (postMs / 1000) + "s");
+    }
+
+    /** Starts a manual long recording (auto-held in keep/, overrides Park pause). */
+    public void startManual() {
+        long nowUp = SystemClock.uptimeMillis();
+        long nowWall = System.currentTimeMillis();
+        manualStartUpMs = nowUp;
+        manualStartWallMs = nowWall;
+        manualActive = true;
+        eventCue = "MANUAL";
+        eventCueUntilUpMs = nowUp + 2_500L;
+        Seg open = activeSegment;
+        if (open != null && !open.manual) {
+            SegmentFiles.mark(dir(), open.stem);
+            rotateRequested = true;
+        }
+        RecorderState.write(dir(), "manual", open != null ? open.stem : "", nowWall, null, recordMode, nowWall);
+        Log.i(TAG, "dashcam: manual long recording started");
+    }
+
+    /** Stops an active manual long recording and closes its held segment immediately. */
+    public void stopManual() {
+        if (!manualActive) return;
+        manualActive = false;
+        manualStartUpMs = 0L;
+        manualStartWallMs = 0L;
+        Seg open = activeSegment;
+        if (open != null && open.manual) {
+            closeNow = true;
+        }
+        Log.i(TAG, "dashcam: manual long recording stopped");
+    }
+
+    private String currentCueText(long nowUp) {
+        String base = tele;
+        String cue = eventCue;
+        if (cue != null && nowUp <= eventCueUntilUpMs) {
+            return (base == null || base.isEmpty()) ? cue : base + " · " + cue;
+        }
+        return base;
     }
 
     // ------------------------------------------------------------ parked motion
@@ -236,11 +337,11 @@ public final class DashRecorder {
         long lastSpeedUpMs = 0;
         while (running) {
             Seg open = activeSegment;
-            if (tick++ % 5 == 0 && open != null)
-                RecorderState.write(dir(), "recording", open.stem, System.currentTimeMillis(), null);
-            else if (tick % 5 == 1 && open == null && motionWanted)
-                // Parked, nothing moving: alive, but no segment is open.
-                RecorderState.write(dir(), "watching", "", System.currentTimeMillis(), null);
+            if (tick++ % 5 == 0) {
+                String state = RecordPolicy.runningStateName(recordMode, manualActive, open != null, motionWanted);
+                RecorderState.write(dir(), state, open != null ? open.stem : "",
+                    System.currentTimeMillis(), null, recordMode, manualActive ? manualStartWallMs : 0L);
+            }
             try {
                 if (car.isReady()) {
                     boolean valet = new File(dir(), "valet.active").exists();
@@ -339,6 +440,12 @@ public final class DashRecorder {
                 // key frame; frames before it cannot start a playable file.
                 if (config || buf == null || outFmt == null) { codec.releaseOutputBuffer(idx, false); continue; }
                 long nowUp = SystemClock.uptimeMillis();
+                preRoll.setSpanMs(bufferSec * 1000L);
+                if (manualActive && manualStartUpMs > 0
+                        && nowUp - manualStartUpMs >= RecordPolicy.MANUAL_MAX_MS) {
+                    Log.i(TAG, "dashcam: manual recording hit 30 min safety cap");
+                    stopManual();
+                }
                 // Watched whether or not anything is being written.
                 boolean watched = motion != null;
                 if (key) motionFrame(outFmt, buf, info);
@@ -346,12 +453,16 @@ public final class DashRecorder {
                 // during an event. What follows is a drive and gets its own
                 // clip (this is a key frame, so the rotation below does it).
                 if (watched && motion == null && seg != null && seg.park) rotateArmed = true;
-                // Read once: the motion thread changes it at any moment.
-                boolean event = motion != null && motionEvent;
+                // Read volatiles once per frame.
+                String mode = recordMode;
+                boolean manual = manualActive;
+                boolean eventActive = !manual && nowUp < eventUntilUpMs;
+                boolean mEvent = motion != null && motionEvent;
+                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, motion != null, mEvent);
 
-                // Armed and nothing moving: close what is open, keep the last
-                // seconds in memory, write nothing.
-                if (motion != null && !event) {
+                // Standby (Events mode idle, or Park motion armed and quiet):
+                // close any open segment, keep the last N seconds in RAM, write nothing.
+                if (!writing) {
                     if (seg != null) {
                         final Seg old = seg;
                         closer.execute(() -> { old.finish(); enforceBudget(ctx, null); });
@@ -360,16 +471,22 @@ public final class DashRecorder {
                         rotateArmed = false;
                         rotateRequested = false;
                         lastCue = -1;
+                        String st = RecordPolicy.runningStateName(mode, false, false, motionWanted);
+                        RecorderState.write(dir(), st, "", System.currentTimeMillis(), null, mode, 0L);
                     }
-                    preRoll.add(buf, info.offset, info.size, key, nowUp, System.currentTimeMillis(), tele);
+                    if (!eventActive) eventTag = null;
+                    preRoll.add(buf, info.offset, info.size, key, nowUp, System.currentTimeMillis(), currentCueText(nowUp));
                     codec.releaseOutputBuffer(idx, false);
                     continue;
                 }
 
-                // An event just started, or the watch just ended: the clip
-                // begins with the pre-roll (a parked clip only for an event).
+                boolean isParkMotion = !manual && !eventActive && mEvent;
+                String segTag = (!manual && eventActive) ? eventTag : null;
+
+                // An event/manual recording just started, or the watch just ended:
+                // open the clip with the RAM pre-roll and its synchronized VTT cues.
                 if (seg == null && !preRoll.isEmpty()) {
-                    seg = new Seg(outFmt, preRoll.firstUptimeMs(), preRoll.firstWallMs(), event);
+                    seg = new Seg(outFmt, preRoll.firstUptimeMs(), preRoll.firstWallMs(), manual, segTag, isParkMotion);
                     activeSegment = seg;
                     lastCue = -1;
                     for (PreRoll.Frame f : preRoll.frames()) {
@@ -381,7 +498,7 @@ public final class DashRecorder {
                 }
                 preRoll.clear();
                 if (seg == null && key) {
-                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), event);
+                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), manual, segTag, isParkMotion);
                     activeSegment = seg;
                     lastCue = -1;
                 }
@@ -400,7 +517,7 @@ public final class DashRecorder {
                         Seg live = activeSegment;
                         enforceBudget(ctx, live == null ? null : live.stem);
                     });
-                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), event);
+                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), manual, segTag, isParkMotion);
                     activeSegment = seg;
                     rotateArmed = false;
                     lastCue = -1;
@@ -416,7 +533,7 @@ public final class DashRecorder {
                 // second and stays synchronized despite frame timing variations.
                 long sec = (pts / CUE_US) * CUE_US;
                 if (sec > lastCue) {
-                    seg.cue(sec, sec + CUE_US, tele);
+                    seg.cue(sec, sec + CUE_US, currentCueText(nowUp));
                     lastCue = sec;
                 }
 
@@ -436,6 +553,9 @@ public final class DashRecorder {
             lastError = String.valueOf(t);
         } finally {
             running = false;
+            manualActive = false;
+            manualStartUpMs = 0L;
+            manualStartWallMs = 0L;
             stopMotion();
             preRoll.clear();
             if (seg != null) seg.finish();
@@ -448,8 +568,9 @@ public final class DashRecorder {
             try { if (codec != null) { codec.stop(); codec.release(); } } catch (Throwable ignored) { }
             try { if (input != null) input.release(); } catch (Throwable ignored) { }
             enforceBudget(ctx, null);
-            RecorderState.write(dir(), "stopped", "", System.currentTimeMillis(), lastError);
-            Log.i(TAG, "dashcam: stopped");
+            String finalState = stopStateOverride != null ? stopStateOverride : "stopped";
+            RecorderState.write(dir(), finalState, "", System.currentTimeMillis(), lastError, recordMode, 0L);
+            Log.i(TAG, "dashcam: " + finalState);
         }
     }
 
@@ -463,29 +584,34 @@ public final class DashRecorder {
         final File mp4, vtt, mp4Tmp, vttTmp, raw, jpg;
         // Use uptimeMillis, not elapsedRealtime: suspension doesn't interrupt the
         // timeline. Ensures video duration reflects actual recording time.
-        // Earlier than now for a parked clip, which starts with its pre-roll.
+        // Earlier than now for a parked/event clip, which starts with its pre-roll.
         final long startMs;
         // Wall-clock start; the name is this second. See the rotation check.
         final long startWallMs;
         // A parked-motion clip; closed when the watch ends, see the loop.
         final boolean park;
+        // A manual long-recording clip (auto-held in keep/ on close).
+        final boolean manual;
         FragmentedMp4.Writer out;
         Vtt sub;
         long lastPts = -1;
         boolean done;
 
-        /** `park`: a parked-motion clip, named `_park`. `startUptimeMs` and
-         * `startWallMs` are those of its first frame. */
-        Seg(MediaFormat f, long startUptimeMs, long startWall, boolean park) throws Exception {
+        /** `manual`: user-started long recording (`_manual`, auto-held).
+         * `eventTag`: sanitized event suffix (`brake`, `jolt_front`, etc.).
+         * `park`: a parked-motion clip (`_park`). */
+        Seg(MediaFormat f, long startUptimeMs, long startWall,
+            boolean manual, String eventTag, boolean park) throws Exception {
             startMs = startUptimeMs;
             this.park = park;
+            this.manual = manual;
             // A segment is named after the second it starts in, and only one
             // may start per second (see the rotation check). A recorder
             // restarting within the second its last segment started would
             // meet a used name: it waits for the next second instead of
             // writing over that clip.
-            String suffix = new File(dir(), "valet.active").exists() ? "_valet"
-                          : park ? PARK_SUFFIX : "";
+            boolean valet = new File(dir(), "valet.active").exists();
+            String suffix = RecordPolicy.segmentSuffix(valet, manual, eventTag, park);
             long now = startWall;
             String name = "dash_" + NAME.get().format(new Date(now)) + suffix;
             for (int tries = 0; SegmentFiles.taken(dir(), name) && tries < 3; tries++) {
@@ -502,6 +628,9 @@ public final class DashRecorder {
             vttTmp = new File(d, stem + ".vtt.tmp");
             raw    = new File(d, stem + ".h264");   // legacy name, never written now
             jpg    = new File(d, stem + ".jpg");
+            if (RecordPolicy.autoHold(manual, eventTag)) {
+                SegmentFiles.mark(d, stem);
+            }
             // Fragmented MP4, one fragment per key frame, each forced to
             // storage: the .mp4.tmp is a playable video at every moment, so a
             // crash costs at most the last second and there is nothing to
@@ -510,7 +639,9 @@ public final class DashRecorder {
             out = new FragmentedMp4.Writer(mp4Tmp, W, H, parameterSet(f, "csd-0"), parameterSet(f, "csd-1"));
             try { sub = new Vtt(vttTmp); } catch (Throwable t) { sub = null; }
             Log.i(TAG, "dashcam: segment " + mp4.getName());
-            RecorderState.write(dir(), "recording", stem, System.currentTimeMillis(), null);
+            String st = manual ? "manual" : "recording";
+            RecorderState.write(dir(), st, stem, System.currentTimeMillis(), null,
+                recordMode, manual ? manualStartWallMs : 0L);
         }
 
         long ageMs() { return SystemClock.uptimeMillis() - startMs; }

@@ -42,10 +42,54 @@ public final class Clips {
         ORPHAN      // .h264 with no .mp4 beside it: a segment that never closed
     }
 
+    /** Semantic class of a clip, decoded from its filename suffix. */
+    public enum ClipType {
+        DRIVE,           // ordinary continuous segment
+        PARKED,          // _park: parked motion detection
+        VALET,           // _valet: recorded while Valet mode active
+        MANUAL,          // _manual: user-triggered long recording (auto-held)
+        EMERGENCY_BRAKE, // _brake: emergency braking / AEB / panic stop
+        IMPACT,          // _jolt[_front|_rear|_left|_right|_bump]: IMU impact
+        CRASH            // _crash: crash / airbag output
+    }
+
+    /** General direction of an IMU impact, when known. */
+    public enum Direction { NONE, BUMP, FRONT, REAR, LEFT, RIGHT }
+
+    /** Live recorder snapshot parsed from dashcam/recorder.state. */
+    public static final class Status {
+        public final String state;       // recording | manual | watching | standby | paused_park | stopped
+        public final String stem;
+        public final String mode;        // off | events | continuous | "" (legacy helper)
+        public final String error;
+        public final long beatMs;
+        public final long manualSinceMs;
+        public final boolean fresh;
+
+        Status(String state, String stem, String mode, String error,
+               long beatMs, long manualSinceMs, boolean fresh) {
+            this.state = state == null ? "" : state;
+            this.stem = stem == null ? "" : stem;
+            this.mode = mode == null ? "" : mode;
+            this.error = error == null ? "" : error;
+            this.beatMs = beatMs;
+            this.manualSinceMs = manualSinceMs;
+            this.fresh = fresh;
+        }
+
+        public boolean isManual() { return fresh && "manual".equals(state); }
+        public boolean isWriting() { return fresh && ("recording".equals(state) || "manual".equals(state)); }
+        public boolean isPausedPark() { return fresh && "paused_park".equals(state); }
+        public boolean isStandby() { return fresh && "standby".equals(state); }
+        public boolean isWatching() { return fresh && "watching".equals(state); }
+    }
+
     /** A dashcam video clip with metadata. */
     public static final class Clip {
         public final File mp4, vtt, thumb;
         public final Kind kind;
+        public final ClipType type;
+        public final Direction direction;
         public final boolean held;
         public final long bytes;
         public final long whenMs;
@@ -59,15 +103,23 @@ public final class Clips {
             this.mp4 = mp4;
             this.held = held;
             this.kind = kind;
-            this.vtt = new File(mp4.getParentFile(), name(mp4) + ".vtt");
+            String stem = stemOf(mp4);
+            this.vtt = new File(mp4.getParentFile(), stem + ".vtt");
             // Written once by the recorder at segment close, never here: opening a
             // 600 MB container per row is what this whole class avoids.
-            this.thumb = new File(mp4.getParentFile(), name(mp4) + ".jpg");
+            this.thumb = new File(mp4.getParentFile(), stem + ".jpg");
             this.bytes = mp4.length();
-            this.whenMs = parseStamp(name(mp4), mp4.lastModified());
-            this.valet = name(mp4).endsWith("_valet");
-            this.motion = name(mp4).endsWith("_park");
+            this.whenMs = parseStamp(stem, mp4.lastModified());
+            this.type = parseType(stem);
+            this.direction = parseDirection(stem);
+            this.valet = type == ClipType.VALET;
+            this.motion = type == ClipType.PARKED;
             this.seconds = cueCount(this.vtt);
+        }
+
+        public boolean isEvent() {
+            return type == ClipType.MANUAL || type == ClipType.EMERGENCY_BRAKE
+                || type == ClipType.IMPACT || type == ClipType.CRASH;
         }
 
         public String title() { return SHOWN.get().format(new Date(whenMs)); }
@@ -79,21 +131,49 @@ public final class Clips {
             if (seconds > 0) b.append(seconds / 60).append(':')
                               .append(String.format(Locale.US, "%02d", seconds % 60));
             else b.append("--:--");
-            b.append("   ").append(mb(bytes));
-            if (kind == Kind.DONE && !vtt.exists()) b.append("   (no data)");
-            if (valet) b.append("   · Valet");
+            b.append(" · ").append(mb(bytes));
+            if (kind == Kind.DONE && !vtt.exists()) b.append(" · (no data)");
             return b.toString();
         }
+    }
+
+    static String stemOf(File f) {
+        String n = f.getName();
+        if (n.endsWith(".mp4.tmp")) return n.substring(0, n.length() - 8);
+        return name(f);
+    }
+
+    public static ClipType parseType(String stem) {
+        if (stem == null) return ClipType.DRIVE;
+        if (stem.endsWith("_manual")) return ClipType.MANUAL;
+        if (stem.endsWith("_brake")) return ClipType.EMERGENCY_BRAKE;
+        if (stem.endsWith("_crash")) return ClipType.CRASH;
+        if (stem.endsWith("_jolt") || stem.endsWith("_jolt_bump")
+                || stem.endsWith("_jolt_front") || stem.endsWith("_jolt_rear")
+                || stem.endsWith("_jolt_left") || stem.endsWith("_jolt_right")) {
+            return ClipType.IMPACT;
+        }
+        if (stem.endsWith("_valet")) return ClipType.VALET;
+        if (stem.endsWith("_park")) return ClipType.PARKED;
+        return ClipType.DRIVE;
+    }
+
+    public static Direction parseDirection(String stem) {
+        if (stem == null) return Direction.NONE;
+        if (stem.endsWith("_jolt_bump")) return Direction.BUMP;
+        if (stem.endsWith("_jolt_front")) return Direction.FRONT;
+        if (stem.endsWith("_jolt_rear")) return Direction.REAR;
+        if (stem.endsWith("_jolt_left")) return Direction.LEFT;
+        if (stem.endsWith("_jolt_right")) return Direction.RIGHT;
+        return Direction.NONE;
     }
 
     // WHETHER THE RECORDER IS RUNNING, asked of the disk rather than of
     // modehelper (a different process with no state to query).
     //
     // recorder.state first. A live .mp4.tmp alone is not enough: in Park with
-    // Park monitoring armed the recorder is on but writes NO segment until
-    // something moves (state=watching), so the Record switch read "off" and
-    // flipped back the moment the owner turned it on. The .mp4.tmp test stays
-    // as the fallback for when the state file says nothing usable.
+    // Park monitoring armed or in Events standby the recorder is on but writes
+    // NO segment until triggered, so the state file is authoritative.
     public static boolean recording(Context c) {
         Boolean s = recorderOn(dir(c), System.currentTimeMillis());
         if (s != null) return s;
@@ -101,29 +181,68 @@ public final class Clips {
         return false;
     }
 
-    /** What recorder.state says: TRUE for recording or watching with a fresh
-     * beat, FALSE for stopped, null when there is no file or the beat is stale
-     * (a recorder that died without writing "stopped"). */
-    static Boolean recorderOn(File dir, long nowMs) {
-        String[] st = readState(dir);
-        if (st == null || st[0] == null) return null;
-        if (st[0].equals("stopped")) return Boolean.FALSE;
-        if (!st[0].equals("recording") && !st[0].equals("watching")) return null;
-        return Math.abs(nowMs - Long.parseLong(st[2])) <= BEAT_MS ? Boolean.TRUE : null;
+    /** Full live status parsed from recorder.state, or null when missing/unreadable. */
+    public static Status recorderStatus(Context c) {
+        return recorderStatus(dir(c), System.currentTimeMillis());
     }
 
-    // After a tap on the switch, how long to show what was asked for instead
-    // of the disk. Starting takes seconds (camera, encoder, first key frame),
-    // and recorder.state is rewritten only every 5 s.
+    static Status recorderStatus(File dir, long nowMs) {
+        String[] st = readState(dir);
+        if (st == null || st[0] == null) return null;
+        long beat = parseLong(st[2], 0L);
+        long manualSince = parseLong(st[5], 0L);
+        boolean fresh = !"stopped".equals(st[0]) && Math.abs(nowMs - beat) <= BEAT_MS;
+        return new Status(st[0], st[1], st[4], st[3], beat, manualSince, fresh);
+    }
+
+    /** Resolved active mode from recorder.state ("off" | "events" | "continuous"),
+     * or null when the state file is absent or stale. */
+    static String recorderMode(File dir, long nowMs) {
+        Status s = recorderStatus(dir, nowMs);
+        if (s == null) return null;
+        if ("stopped".equals(s.state)) {
+            return "off".equals(s.mode) || s.mode.isEmpty() ? "off" : s.mode;
+        }
+        if (!s.fresh) return null;
+        if ("off".equals(s.mode) || "events".equals(s.mode) || "continuous".equals(s.mode)) {
+            return s.mode;
+        }
+        // Older modehelper without mode= line: infer from state.
+        if ("standby".equals(s.state) || "paused_park".equals(s.state)) return "events";
+        if ("recording".equals(s.state) || "watching".equals(s.state) || "manual".equals(s.state)) return "continuous";
+        return null;
+    }
+
+    /** What recorder.state says: TRUE for recording, manual, watching, standby,
+     * or paused_park with a fresh beat; FALSE for stopped; null when missing/stale. */
+    static Boolean recorderOn(File dir, long nowMs) {
+        Status s = recorderStatus(dir, nowMs);
+        if (s == null) return null;
+        if ("stopped".equals(s.state)) return Boolean.FALSE;
+        if (!"recording".equals(s.state) && !"watching".equals(s.state)
+                && !"standby".equals(s.state) && !"paused_park".equals(s.state)
+                && !"manual".equals(s.state)) return null;
+        return s.fresh ? Boolean.TRUE : null;
+    }
+
+    // After a tap on the switch/mode pills, how long to show what was asked for
+    // instead of the disk. Starting takes seconds (camera, encoder, first key
+    // frame), and recorder.state is rewritten only every 5 s.
     public static final long ASK_GRACE_MS = 10_000;
     /** When the screen looks again after a tap: just past the grace, so the
-     * switch then shows the real state. */
+     * control then shows the real state. */
     public static final long RECHECK_MS = ASK_GRACE_MS + 500;
     private static volatile long askedAtMs;
     private static volatile boolean askedOn;
+    private static volatile String askedModeStr;
 
     public static void asked(boolean on) {
-        askedOn = on;
+        askedMode(on ? "continuous" : "off");
+    }
+
+    public static void askedMode(String mode) {
+        askedModeStr = mode;
+        askedOn = !"off".equals(mode);
         askedAtMs = System.currentTimeMillis();
     }
 
@@ -133,10 +252,25 @@ public final class Clips {
         return shown(askedAtMs, askedOn, System.currentTimeMillis(), () -> recording(c));
     }
 
+    /** The Dashcam mode selector's position: requested mode during grace, then
+     * live recorder.state mode, falling back to saved Prefs when state is absent. */
+    public static String shownMode(Context c) {
+        return shownMode(askedAtMs, askedModeStr, System.currentTimeMillis(), () -> {
+            String live = recorderMode(dir(c), System.currentTimeMillis());
+            return live != null ? live : Prefs.getDashcamMode(c);
+        });
+    }
+
     static boolean shown(long askedAt, boolean askedOn, long nowMs, java.util.function.BooleanSupplier live) {
         long age = nowMs - askedAt;
         if (askedAt > 0 && age >= 0 && age < ASK_GRACE_MS) return askedOn;
         return live.getAsBoolean();
+    }
+
+    static String shownMode(long askedAt, String requested, long nowMs, java.util.function.Supplier<String> live) {
+        long age = nowMs - askedAt;
+        if (askedAt > 0 && requested != null && age >= 0 && age < ASK_GRACE_MS) return requested;
+        return live.get();
     }
 
     public static File dir(Context c) {
@@ -237,20 +371,18 @@ public final class Clips {
     static final long BEAT_MS = 30_000;
 
     public static String liveStem(File dir, long nowMs) {
-        String[] st = readState(dir);
-        if (st == null) return null;
-        String state = st[0], stem = st[1];
-        if (!"recording".equals(state) || stem == null || stem.isEmpty()) return null;
-        return Math.abs(nowMs - Long.parseLong(st[2])) <= BEAT_MS ? stem : null;
+        Status s = recorderStatus(dir, nowMs);
+        if (s == null || !s.isWriting() || s.stem.isEmpty()) return null;
+        return s.stem;
     }
 
-    // recorder.state as {state, stem, beat}; beat is "0" when absent or bad.
+    // recorder.state as {state, stem, beat, error, mode, manual_since};
     // null when there is no file or it cannot be read.
     private static String[] readState(File dir) {
         File f = new File(dir, "recorder.state");
         if (!f.isFile()) return null;
-        String state = null, stem = null;
-        long beat = 0;
+        String state = null, stem = null, error = "", mode = "";
+        long beat = 0, manualSince = 0;
         try (BufferedReader r = new BufferedReader(new FileReader(f))) {
             String line;
             while ((line = r.readLine()) != null) {
@@ -259,10 +391,18 @@ public final class Clips {
                 String k = line.substring(0, eq), v = line.substring(eq + 1);
                 if (k.equals("state")) state = v;
                 else if (k.equals("stem")) stem = v;
-                else if (k.equals("beat")) { try { beat = Long.parseLong(v); } catch (NumberFormatException ignored) { } }
+                else if (k.equals("beat")) beat = parseLong(v, 0L);
+                else if (k.equals("error")) error = v;
+                else if (k.equals("mode")) mode = v;
+                else if (k.equals("manual_since")) manualSince = parseLong(v, 0L);
             }
         } catch (Exception e) { return null; }
-        return new String[] {state, stem, String.valueOf(beat)};
+        return new String[] {state, stem, String.valueOf(beat), error, mode, String.valueOf(manualSince)};
+    }
+
+    private static long parseLong(String s, long def) {
+        if (s == null || s.isEmpty()) return def;
+        try { return Long.parseLong(s); } catch (NumberFormatException e) { return def; }
     }
 
     private static void collect(File d, boolean held, List<Clip> out) {

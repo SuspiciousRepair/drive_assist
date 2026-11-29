@@ -84,7 +84,7 @@ public final class HelperSync {
     public static void pushRestored(Context ctx, java.util.Map<String, Object> s) {
         Intent i = base();
         boolean any = false;
-        for (String k : new String[]{"drive", "regen", "dashcam_limit_gb"}) {
+        for (String k : new String[]{"drive", "regen", "dashcam_limit_gb", Prefs.KEY_DASHCAM_BUFFER_S}) {
             Object v = s.get(k);
             if (v instanceof Integer) { i.putExtra(k, (int) (Integer) v); any = true; }
         }
@@ -95,11 +95,21 @@ public final class HelperSync {
                 .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.ParkedMonitoringReceiver")
                 .putExtra("on", (Boolean) parked ? 1 : 0));
         }
-        Object dash = s.get(Prefs.KEY_DASHCAM_ON);
-        if (dash instanceof Boolean) {
+        Object dashMode = s.get(Prefs.KEY_DASHCAM_MODE);
+        if (dashMode instanceof String) {
+            String m = (String) dashMode;
+            int on = "off".equals(m) ? 0 : "events".equals(m) ? 2 : 1;
             send(ctx, new Intent("com.geely.modehelper.DASHCAM")
                 .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.DashReceiver")
-                .putExtra("on", (Boolean) dash ? 1 : 0));
+                .putExtra("mode", m)
+                .putExtra("on", on));
+        } else {
+            Object dash = s.get(Prefs.KEY_DASHCAM_ON);
+            if (dash instanceof Boolean) {
+                send(ctx, new Intent("com.geely.modehelper.DASHCAM")
+                    .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.DashReceiver")
+                    .putExtra("on", (Boolean) dash ? 1 : 0));
+            }
         }
     }
 
