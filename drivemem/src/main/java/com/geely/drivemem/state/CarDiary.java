@@ -799,15 +799,22 @@ public final class CarDiary {
         public final Float speedKmh;
         public final Double odoKm;
         public final Double lat, lon;
+        public final String direction;   // "bump" | "front" | "rear" | "left" | "right" | null
 
         public PendingJolt(String id, long tsMs, float peakZG, float peakXG, float peakYG,
                            Float speedKmh, Double odoKm, Double lat, Double lon) {
-            this(id, tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon);
+            this(id, tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon, null);
         }
 
         public PendingJolt(String id, long tsMs, float peakZG, float peakXG, float peakYG,
                            float rmsZG, float peakJerkZGs,
                            Float speedKmh, Double odoKm, Double lat, Double lon) {
+            this(id, tsMs, peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon, null);
+        }
+
+        public PendingJolt(String id, long tsMs, float peakZG, float peakXG, float peakYG,
+                           float rmsZG, float peakJerkZGs,
+                           Float speedKmh, Double odoKm, Double lat, Double lon, String direction) {
             this.id = id;
             this.tsMs = tsMs;
             this.peakZG = peakZG;
@@ -819,6 +826,7 @@ public final class CarDiary {
             this.odoKm = odoKm;
             this.lat = lat;
             this.lon = lon;
+            this.direction = direction;
         }
 
         public float maxG() {
@@ -880,7 +888,8 @@ public final class CarDiary {
                 .append(';').append(j.speedKmh == null ? "" : j.speedKmh.toString())
                 .append(';').append(j.odoKm == null ? "" : j.odoKm.toString())
                 .append(';').append(j.lat == null ? "" : j.lat.toString())
-                .append(';').append(j.lon == null ? "" : j.lon.toString());
+                .append(';').append(j.lon == null ? "" : j.lon.toString())
+                .append(';').append(j.direction == null ? "" : j.direction);
         }
         return sb.toString();
     }
@@ -891,15 +900,17 @@ public final class CarDiary {
         if (raw == null || raw.isEmpty()) return out;
         for (String line : raw.split("\n")) {
             String[] f = line.split(";", -1);
-            if (f.length != 11 || f[0].isEmpty()) continue;
+            if ((f.length != 11 && f.length != 12) || f[0].isEmpty()) continue;
             try {
+                String dir = (f.length == 12 && !f[11].isEmpty()) ? f[11] : null;
                 out.add(new PendingJolt(f[0], Long.parseLong(f[1]),
                     Float.parseFloat(f[2]), Float.parseFloat(f[3]), Float.parseFloat(f[4]),
                     Float.parseFloat(f[5]), Float.parseFloat(f[6]),
                     f[7].isEmpty() ? null : Float.valueOf(f[7]),
                     f[8].isEmpty() ? null : Double.valueOf(f[8]),
                     f[9].isEmpty() ? null : Double.valueOf(f[9]),
-                    f[10].isEmpty() ? null : Double.valueOf(f[10])));
+                    f[10].isEmpty() ? null : Double.valueOf(f[10]),
+                    dir));
             } catch (NumberFormatException ignored) {}
         }
         return out;
@@ -909,13 +920,20 @@ public final class CarDiary {
     public static synchronized PendingJolt recordPendingJolt(
             long tsMs, float peakZG, float peakXG, float peakYG,
             Float speedKmh, Double odoKm, Double lat, Double lon) {
-        return recordPendingJolt(tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon);
+        return recordPendingJolt(tsMs, peakZG, peakXG, peakYG, 0f, 0f, speedKmh, odoKm, lat, lon, null);
     }
 
     public static synchronized PendingJolt recordPendingJolt(
             long tsMs, float peakZG, float peakXG, float peakYG,
             float rmsZG, float peakJerkZGs,
             Float speedKmh, Double odoKm, Double lat, Double lon) {
+        return recordPendingJolt(tsMs, peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon, null);
+    }
+
+    public static synchronized PendingJolt recordPendingJolt(
+            long tsMs, float peakZG, float peakXG, float peakYG,
+            float rmsZG, float peakJerkZGs,
+            Float speedKmh, Double odoKm, Double lat, Double lon, String direction) {
         loadJoltsLocked();
         pruneExpiredJoltsLocked(tsMs);
         if (!pendingJolts.isEmpty()) {
@@ -927,7 +945,7 @@ public final class CarDiary {
             }
         }
         PendingJolt j = new PendingJolt(UUID.randomUUID().toString(), tsMs,
-            peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon);
+            peakZG, peakXG, peakYG, rmsZG, peakJerkZGs, speedKmh, odoKm, lat, lon, direction);
         pendingJolts.add(0, j);
         while (pendingJolts.size() > MAX_PENDING_JOLTS) {
             pendingJolts.remove(pendingJolts.size() - 1);

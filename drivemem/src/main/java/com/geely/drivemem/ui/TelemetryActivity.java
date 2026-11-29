@@ -76,10 +76,11 @@ public class TelemetryActivity extends Activity {
     // open section survives a theme change as an intent extra and renumbering
     // would land somebody on the wrong page.
     private static final int SEC_DOORS = 4;
+    public static final String EXTRA_SECTION = "section";
     // The dashcam's recordings. A SECTION and not its own screen, so the sidebar
     // is always there to leave by — which is why this one needs no back button
     // while a standalone Activity did.
-    private static final int SEC_CLIPS = 5;
+    public static final int SEC_CLIPS = 5;
     // 6 and 7 were Charging and Stats. Both moved to the main screen's dock
     // and their sections were removed — the numbers stay retired, never
     // reused, by the same "never renumbered" rule.
@@ -340,6 +341,7 @@ public class TelemetryActivity extends Activity {
         // A section that is replaced must not act later (its Record switch
         // re-check). removeAllViews() detaches it; this also covers a section
         // that was never attached to a window.
+        if (idx != SEC_CLIPS && content != null) content.removeCallbacks(clipsRecheck);
         if (clipsSection != null) { clipsSection.cancelPending(); clipsSection = null; }
         content.removeAllViews();
         integrationsSection = null;
@@ -372,7 +374,7 @@ public class TelemetryActivity extends Activity {
                 content.addView(abrpSection);
                 break;
             case SEC_MUSIC: content.addView(new TelemetryMusicSection(this)); break;
-            case SEC_DIARY: content.addView(new TelemetryDiarySection(this)); break;
+            case SEC_DIARY: content.addView(new TelemetryDiarySection(this, () -> selectSection(SEC_CLIPS))); break;
             case SEC_OEM_TEXT: content.addView(new TelemetryOemTextSection(this)); break;
             case SEC_TOLLS: content.addView(new TelemetryTollsSection(this)); break;
             case SEC_SECURITY: content.addView(new TelemetrySecuritySection(this)); break;
@@ -631,8 +633,22 @@ public class TelemetryActivity extends Activity {
         if (integrationsSection != null) integrationsSection.refresh();
     }
 
+    private final Runnable clipsRecheck = () -> {
+        if (section == SEC_CLIPS && !isFinishing() && !isDestroyed()) {
+            selectSection(SEC_CLIPS);
+        }
+    };
+
+    /** Schedules one live re-check of recorder.state after a mode tap (survives refresh). */
+    void scheduleClipsRecheck() {
+        if (content == null) return;
+        content.removeCallbacks(clipsRecheck);
+        content.postDelayed(clipsRecheck, com.geely.drivemem.util.Clips.RECHECK_MS);
+    }
+
     @Override protected void onDestroy() {
         super.onDestroy();
+        if (content != null) content.removeCallbacks(clipsRecheck);
         if (clipsSection != null) { clipsSection.cancelPending(); clipsSection = null; }
         if (carActorSubscribed) {
             EntityBus.unsubscribe("car.drive_mode", driveListener);

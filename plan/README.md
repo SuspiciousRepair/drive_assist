@@ -8,6 +8,7 @@ work look pending.
 ## Active
 
 - [Dashcam reliability](active/DASHCAM-RELIABILITY-ROADMAP.md)
+- [Dashcam events mode, triggers and config redesign](active/DASHCAM-EVENTS-MODE-PLAN.md)
 - [Smarter dashcam sessions](active/DASHCAM-SMART-SESSIONS-ROADMAP.md)
 - [Parked monitoring](active/PARKED-MONITORING-PLAN.md) and its
   [on-car test protocol](active/PARKED-MONITORING-CAR-TEST-PROTOCOL.md).

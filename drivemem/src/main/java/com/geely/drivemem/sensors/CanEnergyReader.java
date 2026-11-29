@@ -39,6 +39,7 @@ public final class CanEnergyReader {
 
     private static final CanPower POWER = new CanPower();
     private static final CanBrake BRAKE = new CanBrake();
+    private static final CanSafetyMonitor SAFETY = new CanSafetyMonitor();
     private static final CanSpeed SPEED = new CanSpeed();
 
     /** Every CAN speed change (~10 Hz while moving), for a consumer the 2 s
@@ -59,6 +60,7 @@ public final class CanEnergyReader {
     /** Clears it only if it is still {@code l}, like the speed's. */
     public static synchronized void clearDriveListener(DriveListener l) { if (driveListener == l) driveListener = null; }
     private static volatile PowerListener powerListener;
+    private static volatile Context appCtx;
     private static volatile boolean wanted = false;
     private static volatile Thread thread;
     private static volatile LocalSocket socket;
@@ -81,6 +83,7 @@ public final class CanEnergyReader {
 
     /** Idempotent. The reader is always on: there is no switch. */
     public static synchronized void ensureStarted(Context ctx) {
+        if (ctx != null) appCtx = ctx.getApplicationContext();
         CanEventLog.init(ctx);
         wanted = true;
         // Hub first (CLAUDE.md rule 7): consumers read the can.* keys.
@@ -99,6 +102,7 @@ public final class CanEnergyReader {
         if (t != null) t.interrupt();
         POWER.reset();
         BRAKE.reset();
+        SAFETY.reset();
         SPEED.reset();
         setStatus("off", null);
         CanHub.unregister(com.geely.drivemem.car.CarActor.get());
@@ -109,6 +113,7 @@ public final class CanEnergyReader {
         Set<String> want = new HashSet<>(Arrays.asList(CanPower.SIGNALS));
         want.addAll(Arrays.asList(CanBrake.SIGNALS));
         want.addAll(Arrays.asList(CanSpeed.SIGNALS));
+        want.addAll(Arrays.asList(CanSafetyMonitor.SIGNALS));
         while (wanted) {
             LocalSocket s = new LocalSocket();
             socket = s;
@@ -129,6 +134,21 @@ public final class CanEnergyReader {
                         long now = SystemClock.elapsedRealtime();
                         CarActor.Reading brake = BRAKE.onSignal(name, physical, valid);
                         if (brake != null) { injectBrake(brake); return; }
+                        CarActor.Reading haz = SAFETY.onSignal(name, raw, valid);
+                        if (haz != null) {
+                            CarActor a = CarActor.get();
+                            if (a != null) a.injectReading(CanHub.ESC_HAZ, haz);
+                            Context cctx = appCtx;
+                            if (cctx != null && com.geely.drivemem.util.Prefs.getDashcamBrakeTrigger(cctx)) {
+                                CarActor.Reading br = BRAKE.current();
+                                Integer bv = (br.status == CarActor.Reading.Status.OK && br.value instanceof Number)
+                                    ? ((Number) br.value).intValue() : null;
+                                if (SAFETY.shouldTriggerEscHaz(raw, liveSpeedKmh(), bv, System.currentTimeMillis())) {
+                                    DashEvents.triggerEvent(cctx, "brake", "EMERGENCY BRAKE (ESC)", System.currentTimeMillis());
+                                }
+                            }
+                            return;
+                        }
                         if (SPEED.onSignal(name, raw, valid)) { deliverSpeed(); return; }
                         Double kw = POWER.onSignal(name, physical, valid, now);
                         if (kw != null && sub[0]) deliver(now, kw);
@@ -163,6 +183,7 @@ public final class CanEnergyReader {
                 closeSocket();
                 POWER.reset();
                 BRAKE.reset();
+                SAFETY.reset();
                 SPEED.reset();
                 if (wanted) injectBrake(BRAKE.current());   // NOT_AVAILABLE until it reconnects
             }

@@ -45,11 +45,14 @@ The dashcam is implemented as a headless, privileged background service running 
 The recorder is controlled via explicit broadcast intents:
 
 ```bash
-# Start recording
-am broadcast -a com.geely.modehelper.DASHCAM --ei on 1
+# Start continuous recording
+am broadcast -a com.geely.modehelper.DASHCAM --es mode continuous --ei on 1
+
+# Events-only mode (RAM pre-roll, writes only on triggers)
+am broadcast -a com.geely.modehelper.DASHCAM --es mode events --ei on 2
 
 # Stop recording
-am broadcast -a com.geely.modehelper.DASHCAM --ei on 0
+am broadcast -a com.geely.modehelper.DASHCAM --es mode off --ei on 0
 ```
 
 ### Cars It Runs On
@@ -91,10 +94,12 @@ car has confirmed what the values mean.
 ### Operational Lifecycle
 
 1. **Auto-Start**: Triggers once on system boot after the first successful vehicle property read. Only on a car that reports the 360 cameras (see above).
-2. **Continuous Operation**: Records continuously across all vehicle states, including `PARK`, with one exception: **Park monitoring**.
-   - With the Park monitoring switch on, after 30 uninterrupted seconds in `PARK` the recorder writes nothing until something moves. The encoder keeps running; a hardware decoder turns one key frame a second back into a picture (`KeyframeMotion`), and `MotionGate` compares it with the scene it has learned. The last 6 s of video wait in memory (`PreRoll`).
+2. **Recording Modes (`Off` · `Events` · `Continuous`)**:
+   - **Continuous**: Records continuously in 5-minute segments across all vehicle states, except when **Park monitoring** is on.
+   - **Events**: Keeps the last **6 s or 10 s** (`dashcam_buffer_s`, configurable in Config → Dashcam) in RAM (`PreRoll`) with **zero continuous flash writes**, flushing pre-roll + post-event video with synchronized `.vtt` telemetry subtitles only when triggered by an **Impact** (with car-frame direction: Front, Rear, Left, Right, Underbody), **Emergency Braking** (IMU + CAN brake / ESC hazard), **Parked motion**, or a **Manual long recording** (tapped from the side rail or floating panel, auto-held in `keep/` with a 30-minute safety cap). In Park with Park monitoring off, `Events` mode pauses EVS + encoder after 30 s (`state=paused_park`) and resumes automatically when leaving Park.
+   - **Park monitoring** (works **only while the car is awake** — car on, charging, or Parking Mode; cameras power off when the car sleeps): after 30 uninterrupted seconds in `PARK` the recorder writes nothing until something moves. The encoder keeps running; a hardware decoder turns one key frame a second back into a picture (`KeyframeMotion`), and `MotionGate` compares it with the scene it has learned. The last `N` s of video wait in memory (`PreRoll`).
    - On motion a clip named `dash_<time>_park` opens with that pre-roll and closes when it has been quiet for about 14 s. These are ordinary ring-buffer clips; nothing is held.
-   - When the car leaves `PARK` the watch ends (within about 5 s: the helper reads the gear every 4 s) and the pre-roll opens the ordinary clip that follows, so a drive starts a few seconds before the shift. A parked clip still open then is closed, and the drive gets its own clip.
+   - When the car leaves `PARK` the watch ends (within about 5 s: the helper reads the gear every 4 s) and in Continuous mode the pre-roll opens the ordinary clip that follows, so a drive starts a few seconds before the shift. A parked clip still open then is closed, and the drive gets its own clip.
    - The pre-roll never spans a sleep: frames more than 2 s apart are not one piece of video, and what was kept before is dropped.
    - If the decoder cannot start, or analyses none of 15 key frames in a row (`MotionStall`), the watch is given up until the car leaves `PARK` and the recorder writes continuously. A dead detector must never mean no recording.
 3. **Close Before Sleep**: The unit suspends rather than shutting down. When the car goes off it first broadcasts `ACTION_SHUTDOWN_HU` (vendor) and the cameras stop at that moment; the screen goes off about three seconds later. On the first of these, or on CarPowerManager `SUSPEND_ENTER`, the open segment closes at once (a fragmented MP4 needs no key frame to end), and the next one starts at the first key frame when pictures return. `SHUTDOWN_ENTER` stops the recorder cleanly.

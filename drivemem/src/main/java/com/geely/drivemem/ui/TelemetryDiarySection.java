@@ -32,10 +32,16 @@ import com.geely.drivemem.util.Style;
 public final class TelemetryDiarySection extends LinearLayout {
 
     private final Activity activity;
+    private final Runnable openDashcam;
 
     public TelemetryDiarySection(Activity activity) {
+        this(activity, null);
+    }
+
+    public TelemetryDiarySection(Activity activity, Runnable openDashcam) {
         super(activity);
         this.activity = activity;
+        this.openDashcam = openDashcam;
         setOrientation(VERTICAL);
         rebuild();
     }
@@ -140,66 +146,84 @@ public final class TelemetryDiarySection extends LinearLayout {
             (a, m) -> Prefs.setDiaryWipersMonths(c, a))));
         addGroupRows(lookCard, CarDiary.Group.COSMETIC);
 
-        // ---- Right column: Jolt detection ----
+        // ---- Right column: Jolt / event detection ----
         LinearLayout joltCard = ConfigCards.card(c, c.getString(R.string.cfg_diary_jolt_title));
         ConfigCards.add(rightCol, joltCard);
         // No motion sensor, no impact detection: the card would set nothing.
-        if (!ImuHub.hasSensor(c)) joltCard.setVisibility(View.GONE);
-        joltCard.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_hint)));
+        if (!ImuHub.hasSensor(c)) {
+            joltCard.setVisibility(View.GONE);
+        } else if (openDashcam != null
+                && !com.geely.drivemem.util.CarCaps.blocksDashcam(com.geely.drivemem.util.CarCaps.read(c))) {
+            // Consolidated onto Config -> Dashcam on cars with 360 cameras: show a
+            // compact summary + 1-tap jump so there is one source of truth.
+            String curSens = Prefs.getDiaryJoltSensitivity(c);
+            String curLabel = ImuHub.JOLT_OFF.equals(curSens) ? c.getString(R.string.cfg_diary_off)
+                : ImuHub.JOLT_LOW.equals(curSens) ? c.getString(R.string.cfg_diary_jolt_low)
+                : ImuHub.JOLT_HIGH.equals(curSens) ? c.getString(R.string.cfg_diary_jolt_high)
+                : c.getString(R.string.cfg_diary_jolt_medium);
+            joltCard.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_moved_link, curLabel)));
+            TextView openBtn = Style.cardButton(c, c.getString(R.string.cfg_diary_jolt_open_dashcam), false, openDashcam);
+            LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            olp.topMargin = Style.dp(c, 6);
+            joltCard.addView(openBtn, olp);
+        } else {
+            joltCard.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_hint)));
 
-        String curSens = Prefs.getDiaryJoltSensitivity(c);
-        String[] sKeys = {ImuHub.JOLT_OFF, ImuHub.JOLT_LOW, ImuHub.JOLT_MEDIUM, ImuHub.JOLT_HIGH};
-        CharSequence[] sLabels = {
-            off,
-            nameFigure(c.getString(R.string.cfg_diary_jolt_low)),
-            nameFigure(c.getString(R.string.cfg_diary_jolt_medium)),
-            nameFigure(c.getString(R.string.cfg_diary_jolt_high))
-        };
-        joltCard.addView(stringPillRow(sLabels, sKeys, curSens, key -> {
-            Prefs.setDiaryJoltSensitivity(c, key);
-            rebuild();
-        }));
+            String curSens = Prefs.getDiaryJoltSensitivity(c);
+            String[] sKeys = {ImuHub.JOLT_OFF, ImuHub.JOLT_LOW, ImuHub.JOLT_MEDIUM, ImuHub.JOLT_HIGH};
+            CharSequence[] sLabels = {
+                off,
+                nameFigure(c.getString(R.string.cfg_diary_jolt_low)),
+                nameFigure(c.getString(R.string.cfg_diary_jolt_medium)),
+                nameFigure(c.getString(R.string.cfg_diary_jolt_high))
+            };
+            joltCard.addView(stringPillRow(sLabels, sKeys, curSens, key -> {
+                Prefs.setDiaryJoltSensitivity(c, key);
+                rebuild();
+            }));
 
-        // Live calibration feedback summary from driver's Logged / Dismissed verdicts
-        final LinearLayout fbBox = new LinearLayout(c);
-        fbBox.setOrientation(VERTICAL);
-        LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fblp.topMargin = Style.dp(c, 12);
-        joltCard.addView(fbBox, fblp);
-        new Thread(() -> {
-            com.geely.drivemem.sensors.JoltFeedback.Stats st =
-                com.geely.drivemem.sensors.JoltFeedback.readStats(c);
-            post(() -> {
-                fbBox.removeAllViews();
-                if (st.total() == 0) {
-                    fbBox.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_fb_empty)));
-                    return;
-                }
-                // The g figure goes in as number + smaller unit (STYLE-GUIDE "Numbers and units").
-                TextView summary = ConfigCards.hint(c, null);
-                summary.setText(CarDiaryView.fill(
-                    c.getString(R.string.cfg_diary_jolt_fb_summary,
-                        st.dismissedCount, CarDiaryView.MARK_1, st.loggedCount),
-                    Style.valueWithUnit(String.format(java.util.Locale.getDefault(), "%.2f", st.maxDismissedG),
-                        null, "g", Style.UNIT_SCALE_ROW)));
-                fbBox.addView(summary);
-                if (st.suggestedSensitivity != null) {
-                    String sugLabel = ImuHub.JOLT_LOW.equals(st.suggestedSensitivity)
-                        ? c.getString(R.string.cfg_diary_jolt_low)
-                        : c.getString(R.string.cfg_diary_jolt_medium);
-                    TextView applyBtn = Style.cardButton(c,
-                        c.getString(R.string.cfg_diary_jolt_fb_apply, sugLabel), true, () -> {
-                            Prefs.setDiaryJoltSensitivity(c, st.suggestedSensitivity);
-                            rebuild();
-                        });
-                    LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    alp.topMargin = Style.dp(c, 8);
-                    fbBox.addView(applyBtn, alp);
-                }
-            });
-        }, "jolt-fb-read").start();
+            // Live calibration feedback summary from driver's Logged / Dismissed verdicts
+            final LinearLayout fbBox = new LinearLayout(c);
+            fbBox.setOrientation(VERTICAL);
+            LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fblp.topMargin = Style.dp(c, 12);
+            joltCard.addView(fbBox, fblp);
+            new Thread(() -> {
+                com.geely.drivemem.sensors.JoltFeedback.Stats st =
+                    com.geely.drivemem.sensors.JoltFeedback.readStats(c);
+                post(() -> {
+                    fbBox.removeAllViews();
+                    if (st.total() == 0) {
+                        fbBox.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_fb_empty)));
+                        return;
+                    }
+                    // The g figure goes in as number + smaller unit (STYLE-GUIDE "Numbers and units").
+                    TextView summary = ConfigCards.hint(c, null);
+                    summary.setText(CarDiaryView.fill(
+                        c.getString(R.string.cfg_diary_jolt_fb_summary,
+                            st.dismissedCount, CarDiaryView.MARK_1, st.loggedCount),
+                        Style.valueWithUnit(String.format(java.util.Locale.getDefault(), "%.2f", st.maxDismissedG),
+                            null, "g", Style.UNIT_SCALE_ROW)));
+                    fbBox.addView(summary);
+                    if (st.suggestedSensitivity != null) {
+                        String sugLabel = ImuHub.JOLT_LOW.equals(st.suggestedSensitivity)
+                            ? c.getString(R.string.cfg_diary_jolt_low)
+                            : c.getString(R.string.cfg_diary_jolt_medium);
+                        TextView applyBtn = Style.cardButton(c,
+                            c.getString(R.string.cfg_diary_jolt_fb_apply, sugLabel), true, () -> {
+                                Prefs.setDiaryJoltSensitivity(c, st.suggestedSensitivity);
+                                rebuild();
+                            });
+                        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        alp.topMargin = Style.dp(c, 8);
+                        fbBox.addView(applyBtn, alp);
+                    }
+                });
+            }, "jolt-fb-read").start();
+        }
     }
 
     private void notifyChange() {

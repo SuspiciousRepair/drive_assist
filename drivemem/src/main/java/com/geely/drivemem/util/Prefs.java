@@ -90,11 +90,47 @@ public final class Prefs {
     // --- Dashcam ---
     public static int getDashcamLimitGb(Context ctx) { return file(ctx).getInt("dashcam_limit_gb", 10); }
     public static void setDashcamLimitGb(Context ctx, int v) { file(ctx).edit().putInt("dashcam_limit_gb", v).apply(); }
-    /** The owner's Record switch. modehelper owns the recorder and keeps its
-     * own copy; this one is here so a backup can give it back. Absent until
-     * the owner first touches the switch. */
+    /** Legacy Record switch key; kept for backup compatibility with older builds. */
     public static final String KEY_DASHCAM_ON = "dashcam_on";
     public static void setDashcamOn(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_DASHCAM_ON, v).apply(); }
+    /** Dashcam mode: "off", "events", or "continuous". Migrates from dashcam_on when absent. */
+    public static final String KEY_DASHCAM_MODE = "dashcam_mode";
+    public static String getDashcamMode(Context ctx) {
+        String m = file(ctx).getString(KEY_DASHCAM_MODE, null);
+        if ("off".equals(m) || "events".equals(m) || "continuous".equals(m)) return m;
+        return file(ctx).getBoolean(KEY_DASHCAM_ON, true) ? "continuous" : "off";
+    }
+    public static void setDashcamMode(Context ctx, String mode) {
+        String m = ("off".equals(mode) || "events".equals(mode) || "continuous".equals(mode)) ? mode : "continuous";
+        file(ctx).edit()
+            .putString(KEY_DASHCAM_MODE, m)
+            .putBoolean(KEY_DASHCAM_ON, !"off".equals(m))
+            .apply();
+    }
+    /** Symmetric pre/post clip buffer in Events mode: hardcoded presets 6 s or 10 s. */
+    public static final String KEY_DASHCAM_BUFFER_S = "dashcam_buffer_s";
+    public static int getDashcamBufferSec(Context ctx) {
+        return file(ctx).getInt(KEY_DASHCAM_BUFFER_S, 6) >= 10 ? 10 : 6;
+    }
+    public static void setDashcamBufferSec(Context ctx, int sec) {
+        file(ctx).edit().putInt(KEY_DASHCAM_BUFFER_S, sec >= 10 ? 10 : 6).apply();
+    }
+    /** Emergency braking event trigger (IMU + CAN brake / ESC hazard). On by default. */
+    public static final String KEY_DASHCAM_BRAKE_TRIGGER = "dashcam_brake_trigger";
+    public static boolean getDashcamBrakeTrigger(Context ctx) {
+        return file(ctx).getBoolean(KEY_DASHCAM_BRAKE_TRIGGER, true);
+    }
+    public static void setDashcamBrakeTrigger(Context ctx, boolean v) {
+        file(ctx).edit().putBoolean(KEY_DASHCAM_BRAKE_TRIGGER, v).apply();
+    }
+    /** Manual record button on the left dock rail & floating panel. On by default. */
+    public static final String KEY_DASHCAM_MANUAL_BTN = "dashcam_manual_btn";
+    public static boolean getDashcamManualBtn(Context ctx) {
+        return file(ctx).getBoolean(KEY_DASHCAM_MANUAL_BTN, true);
+    }
+    public static void setDashcamManualBtn(Context ctx, boolean v) {
+        file(ctx).edit().putBoolean(KEY_DASHCAM_MANUAL_BTN, v).apply();
+    }
 
     // --- Drive mode / regen / turbo ---
     public static int getDriveMode(Context ctx, int def) { return file(ctx).getInt("drive", def); }

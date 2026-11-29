@@ -22,6 +22,16 @@ public final class RecorderStateTest {
         s = new String(Files.readAllBytes(new File(d, "recorder.state").toPath()), "UTF-8");
         check(s.equals("state=stopped\nstem=\nbeat=5678\nerror=codec error\n"), "error not one line: " + s);
 
+        RecorderState.write(d, "manual", "dash_2_manual", 9000, null, "events", 8500);
+        s = new String(Files.readAllBytes(new File(d, "recorder.state").toPath()), "UTF-8");
+        check(s.equals("state=manual\nstem=dash_2_manual\nbeat=9000\nerror=\nmode=events\nmanual_since=8500\n"),
+            "extended format: " + s);
+
+        RecorderState.write(d, "standby", "", 9100, null, "events", 0);
+        s = new String(Files.readAllBytes(new File(d, "recorder.state").toPath()), "UTF-8");
+        check(s.equals("state=standby\nstem=\nbeat=9100\nerror=\nmode=events\n"),
+            "standby format: " + s);
+
         System.out.println("RecorderStateTest OK");
     }
 }

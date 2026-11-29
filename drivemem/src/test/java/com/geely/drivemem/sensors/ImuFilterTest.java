@@ -198,4 +198,42 @@ public class ImuFilterTest {
         assertEquals(1, stReal.loggedCount);
         assertNull(stReal.suggestedSensitivity);
     }
+
+    @Test public void impactDirectionClassifiesAxesAndBump() {
+        float g = ImuFilter.G;
+        // Vertical dominant -> bump
+        assertEquals("bump", ImuFilter.classifyImpactDirection(
+            new ImuFilter.Summary(10, true, true, 0.3f, 1.1f * g, 0f, -0.2f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f, -0.2f * g, 0.1f * g, 1.1f * g)));
+        // Uncalibrated horizontal -> bump
+        assertEquals("bump", ImuFilter.classifyImpactDirection(
+            new ImuFilter.Summary(10, true, false, 0.1f, 0.1f * g, 0f, -0.9f * g, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -0.9f * g, 0f, 0.1f * g)));
+        // -ax dominant -> front impact
+        assertEquals("front", ImuFilter.classifyImpactDirection(
+            new ImuFilter.Summary(10, true, true, 0.1f, 0.2f * g, -0.3f * g, -0.95f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f, -0.95f * g, 0.1f * g, 0.2f * g)));
+        // +ax dominant -> rear impact
+        assertEquals("rear", ImuFilter.classifyImpactDirection(
+            new ImuFilter.Summary(10, true, true, 0.1f, 0.2f * g, 0.3f * g, 0.9f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f, 0.9f * g, 0.1f * g, 0.2f * g)));
+        // +ay dominant -> struck from left (pushed right)
+        assertEquals("left", ImuFilter.classifyImpactDirection(
+            new ImuFilter.Summary(10, true, true, 0.1f, 0.2f * g, 0f, 0.1f * g, 0.3f * g, 0.9f * g, 0f, 0f, 0f, 0f, 0f, 0.1f * g, 0.9f * g, 0.2f * g)));
+        // -ay dominant -> struck from right (pushed left)
+        assertEquals("right", ImuFilter.classifyImpactDirection(
+            new ImuFilter.Summary(10, true, true, 0.1f, 0.2f * g, 0f, 0.1f * g, -0.3f * g, -0.9f * g, 0f, 0f, 0f, 0f, 0f, 0.1f * g, -0.9f * g, 0.2f * g)));
+    }
+
+    @Test public void emergencyBrakeRequiresSpeedBrakeAndDecel() {
+        float g = ImuFilter.G;
+        ImuFilter.Summary panic = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.48f * g, -0.62f * g, 0f, 0.05f * g, 0f, 0f, 0f, 0f, 0f);
+        ImuFilter.Summary normal = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.1f * g, -0.25f * g, -0.36f * g, 0f, 0.05f * g, 0f, 0f, 0f, 0f, 0f);
+        ImuFilter.Summary uncal = new ImuFilter.Summary(16, true, false,
+            0.1f, 0.2f * g, -0.48f * g, -0.62f * g, 0f, 0.05f * g, 0f, 0f, 0f, 0f, 0f);
+
+        assertTrue(ImuHub.shouldTriggerEmergencyBrake(panic, 50f, 1));
+        assertFalse(ImuHub.shouldTriggerEmergencyBrake(panic, 50f, 0));    // brake pedal not pressed
+        assertFalse(ImuHub.shouldTriggerEmergencyBrake(panic, 10f, 1));    // below min speed
+        assertFalse(ImuHub.shouldTriggerEmergencyBrake(normal, 50f, 1));   // normal brake
+        assertFalse(ImuHub.shouldTriggerEmergencyBrake(uncal, 50f, 1));    // horizontal uncalibrated
+    }
 }

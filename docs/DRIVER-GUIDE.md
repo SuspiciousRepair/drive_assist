@@ -147,10 +147,12 @@ the car and what it costs:
   and a 60-day chart of the 12 V battery at rest. Readings taken while the car
   wakes or just after a recharge are shown in other colours and do not count
   against the battery.
-- **Impacts**: the car's motion sensor notes a hard bump while driving. In
-  Park the diary asks whether to keep it. A kept impact has the place on the
-  map and, on a car with the dashcam, a 5-second clip. Set the sensitivity,
-  or turn it off, in **Config → Maintenance**.
+- **Impacts**: the car's motion sensor notes a hard bump while driving and
+  estimates which side it came from (Front, Rear, Left, Right, or Underbody).
+  In Park the diary asks whether to keep it. A kept impact has the place on the
+  map and, on a car with the dashcam, a trimmed clip with speed/time subtitles.
+  Set the sensitivity, or turn it off, in **Config → Dashcam** (or
+  **Config → Maintenance** on cars without 360 cameras).
 - **Tickets**: type the hour from the notice and the diary finds the place on
   that day's saved route.
 - **Export**: the diary as CSV, with its clips, to a USB stick or to your
@@ -268,8 +270,30 @@ With the switch off, the car sends nothing there.
 
 ### Dashcam
 
-The optional dashcam uses the car's own cameras and can burn in time, position
-and speed. Clips copy to a USB stick, or download to your phone. Read the
+The optional dashcam uses the car's own 360 cameras and saves telemetry
+subtitles (time, position, speed, and event tags) beside every clip, including
+trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
+**(i)** for a quick summary):
+
+- **Off**: cameras stay off.
+- **Events**: keeps the last **6 s or 10 s** in RAM with no flash wear, and
+  writes a clip (before and after) only when an event triggers — hard impact
+  (tagged with Front, Rear, Left, Right, or Underbody direction), emergency
+  braking, parked motion, or a manual recording.
+- **Continuous**: records 5-minute rolling clips while driving.
+
+Tap the **camera button** on the home screen's left rail (or in the floating
+panel) to start a **manual long recording** at any time — including after a
+bump before stepping out of the car. It pulls in the RAM buffer, stays
+recording in Park (up to 30 minutes), and holds every segment in **Held** so
+the rolling quota cannot overwrite it; tap again to stop. A small camera status
+icon in the top status area of the left sidebar shows when the dashcam is armed
+or actively recording (red); tap it to jump straight to **Config → Dashcam**.
+**Park monitoring** records motion while parked, **only while the car is awake**
+(cameras power off when the car sleeps).
+
+Clips are tagged and filterable (**All**, **Events**, **Parked**, **Held**) and
+copy to a USB stick or download to your phone. Read the
 [dashcam guide](DASHCAM.md) first: storage and local recording rules vary by
 region.
 

@@ -1,0 +1,71 @@
+package com.geely.modehelper;
+
+/** Dependency-free unit tests for {@link RecordPolicy}. */
+public final class RecordPolicyTest {
+    private static void check(boolean v, String msg) {
+        if (!v) throw new AssertionError(msg);
+    }
+
+    public static void main(String[] args) {
+        // Legacy migration
+        check(RecordPolicy.MODE_CONTINUOUS.equals(RecordPolicy.normalizeMode(null, true)), "legacy on -> continuous");
+        check(RecordPolicy.MODE_OFF.equals(RecordPolicy.normalizeMode(null, false)), "legacy off -> off");
+        check(RecordPolicy.MODE_EVENTS.equals(RecordPolicy.normalizeMode("events", false)), "explicit events");
+        check(RecordPolicy.MODE_OFF.equals(RecordPolicy.normalizeMode("off", true)), "explicit off");
+
+        // Broadcast parsing
+        check(RecordPolicy.MODE_OFF.equals(RecordPolicy.modeFromBroadcast(null, 0)), "on=0 -> off");
+        check(RecordPolicy.MODE_CONTINUOUS.equals(RecordPolicy.modeFromBroadcast(null, 1)), "on=1 -> continuous");
+        check(RecordPolicy.MODE_EVENTS.equals(RecordPolicy.modeFromBroadcast(null, 2)), "on=2 -> events");
+        check(RecordPolicy.MODE_EVENTS.equals(RecordPolicy.modeFromBroadcast("events", 0)), "mode beats on");
+        check(RecordPolicy.modeFromBroadcast("bogus", -1) == null, "unknown -> null");
+
+        // Buffer clamping to 6s / 10s
+        check(RecordPolicy.normalizeBufferSec(1) == 6, "small -> 6");
+        check(RecordPolicy.normalizeBufferSec(6) == 6, "6 -> 6");
+        check(RecordPolicy.normalizeBufferSec(9) == 6, "9 -> 6");
+        check(RecordPolicy.normalizeBufferSec(10) == 10, "10 -> 10");
+        check(RecordPolicy.normalizeBufferSec(30) == 10, "30 -> 10");
+        check(RecordPolicy.postWindowMs(6) == 7_000L, "post 6s + 1s margin");
+        check(RecordPolicy.postWindowMs(10) == 11_000L, "post 10s + 1s margin");
+
+        // Tag validation & suffixes
+        check("jolt_front".equals(RecordPolicy.sanitizeTag("jolt_front")), "valid tag");
+        check("brake".equals(RecordPolicy.sanitizeTag("brake")), "brake tag");
+        check(RecordPolicy.sanitizeTag("../evil") == null, "reject traversal");
+        check("_manual".equals(RecordPolicy.segmentSuffix(true, true, "jolt_front", true)), "manual wins");
+        check("_jolt_front".equals(RecordPolicy.segmentSuffix(true, false, "jolt_front", false)), "event wins over valet");
+        check("_valet".equals(RecordPolicy.segmentSuffix(true, false, null, true)), "valet wins over park");
+        check("_park".equals(RecordPolicy.segmentSuffix(false, false, null, true)), "park suffix");
+        check("".equals(RecordPolicy.segmentSuffix(false, false, null, false)), "continuous suffix");
+        check(RecordPolicy.autoHold(true, null), "manual auto-held");
+        check(RecordPolicy.autoHold(false, "crash"), "crash auto-held");
+        check(!RecordPolicy.autoHold(false, "jolt_front"), "jolt not auto-held");
+
+        // Recorder run policy (Park pause in Events when Park monitoring off)
+        check(!RecordPolicy.shouldRunRecorder("off", false, false, false), "off stays stopped");
+        check(RecordPolicy.shouldRunRecorder("off", true, true, false), "manual overrides off & park");
+        check(RecordPolicy.shouldRunRecorder("events", false, false, false), "events runs while driving");
+        check(!RecordPolicy.shouldRunRecorder("events", false, true, false), "events pauses in park when monitor off");
+        check(RecordPolicy.shouldRunRecorder("events", false, true, true), "events stays up in park when monitor on");
+        check(RecordPolicy.shouldRunRecorder("events", true, true, false), "events manual overrides park pause");
+        check(RecordPolicy.shouldRunRecorder("continuous", false, true, false), "continuous runs in park");
+
+        // Encoder write gate
+        check(!RecordPolicy.shouldWrite("events", false, false, false, false), "events idle -> RAM only");
+        check(RecordPolicy.shouldWrite("events", false, true, false, false), "events trigger -> write");
+        check(RecordPolicy.shouldWrite("events", false, false, true, true), "events park motion -> write");
+        check(!RecordPolicy.shouldWrite("events", false, false, true, false), "events park quiet -> RAM only");
+        check(RecordPolicy.shouldWrite("events", true, false, true, false), "manual overrides park quiet");
+        check(RecordPolicy.shouldWrite("continuous", false, false, false, false), "continuous drives -> write");
+        check(!RecordPolicy.shouldWrite("continuous", false, false, true, false), "continuous park quiet -> RAM only");
+
+        // State names
+        check("manual".equals(RecordPolicy.runningStateName("events", true, true, false)), "manual state");
+        check("recording".equals(RecordPolicy.runningStateName("events", false, true, false)), "recording state");
+        check("watching".equals(RecordPolicy.runningStateName("events", false, false, true)), "watching state");
+        check("standby".equals(RecordPolicy.runningStateName("events", false, false, false)), "standby state");
+
+        System.out.println("RecordPolicyTest OK");
+    }
+}

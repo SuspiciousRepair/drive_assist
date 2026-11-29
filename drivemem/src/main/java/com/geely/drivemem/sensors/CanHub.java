@@ -28,7 +28,9 @@ public final class CanHub {
     /** km/h, 0.1 steps (CanSpeed: raw x 0.05625). The art also gets every
      * change directly (CanEnergyReader.SpeedListener), in addition to this. */
     public static final String SPEED_KMH = "can.speed_kmh";
-    public static final String[] KEYS = {LIVE, PACK_V, PACK_A, POWER_KW, CLIMATE_KW, DRIVE_KW, CHARGER_W, BRAKE, SPEED_KMH};
+    /** ESC emergency-stop hazard active (ESC_HAZActive, frame 0x125): 1 active, 0 inactive. */
+    public static final String ESC_HAZ = "can.esc_haz";
+    public static final String[] KEYS = {LIVE, PACK_V, PACK_A, POWER_KW, CLIMATE_KW, DRIVE_KW, CHARGER_W, BRAKE, SPEED_KMH, ESC_HAZ};
 
     /** 2 s, like car.charge_a: enough for screens, MQTT and the 30 s
      * telemetry tick, and it does not pull CarActor's master tick below the

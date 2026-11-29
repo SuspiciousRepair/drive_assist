@@ -78,6 +78,8 @@ public final class ImuFilter {
     private float peakZ;          // signed value with largest |az|
     private float peakX;          // signed value with largest |ax|
     private float peakY;          // signed value with largest |ay|
+    private float peakMagSq;      // largest (ax^2 + ay^2 + az^2) sample in window
+    private float peakVecX, peakVecY, peakVecZ; // simultaneous vector at peakMagSq
     private float peakJerkZ;      // max |d(az)/dt| in m/s^3 (sharpness of vertical impact)
     private double sumSqJerk;
 
@@ -272,6 +274,13 @@ public final class ImuFilter {
         if (Math.abs(az) > Math.abs(peakZ)) peakZ = az;
         if (Math.abs(ax) > Math.abs(peakX)) peakX = ax;
         if (Math.abs(ay) > Math.abs(peakY)) peakY = ay;
+        float magSq = ax * ax + ay * ay + az * az;
+        if (magSq > peakMagSq) {
+            peakMagSq = magSq;
+            peakVecX = ax;
+            peakVecY = ay;
+            peakVecZ = az;
+        }
 
         if (hasPrevHoriz && dt > 0.005f) {
             float jx = (ax - prevAx) / dt;
@@ -292,6 +301,7 @@ public final class ImuFilter {
         public final float rmsZ, peakZ;
         public final float meanX, peakX;
         public final float meanY, peakY;
+        public final float peakVecX, peakVecY, peakVecZ;
         public final float jerkRms;
         public final float peakJerkZ;
         public final float rawX, rawY, rawZ;
@@ -301,13 +311,22 @@ public final class ImuFilter {
                 float meanY, float peakY, float jerkRms,
                 float rawX, float rawY, float rawZ) {
             this(count, calZ, calXy, rmsZ, peakZ, meanX, peakX, meanY, peakY,
-                jerkRms, 0f, rawX, rawY, rawZ);
+                jerkRms, 0f, rawX, rawY, rawZ, peakX, peakY, peakZ);
         }
 
         Summary(int count, boolean calZ, boolean calXy,
                 float rmsZ, float peakZ, float meanX, float peakX,
                 float meanY, float peakY, float jerkRms, float peakJerkZ,
                 float rawX, float rawY, float rawZ) {
+            this(count, calZ, calXy, rmsZ, peakZ, meanX, peakX, meanY, peakY,
+                jerkRms, peakJerkZ, rawX, rawY, rawZ, peakX, peakY, peakZ);
+        }
+
+        Summary(int count, boolean calZ, boolean calXy,
+                float rmsZ, float peakZ, float meanX, float peakX,
+                float meanY, float peakY, float jerkRms, float peakJerkZ,
+                float rawX, float rawY, float rawZ,
+                float peakVecX, float peakVecY, float peakVecZ) {
             this.count = count; this.calZ = calZ; this.calXy = calXy;
             this.rmsZ = rmsZ; this.peakZ = peakZ;
             this.meanX = meanX; this.peakX = peakX;
@@ -315,7 +334,32 @@ public final class ImuFilter {
             this.jerkRms = jerkRms;
             this.peakJerkZ = peakJerkZ;
             this.rawX = rawX; this.rawY = rawY; this.rawZ = rawZ;
+            this.peakVecX = peakVecX; this.peakVecY = peakVecY; this.peakVecZ = peakVecZ;
         }
+    }
+
+    /** Classifies the general origin direction of a jolt in car axes.
+     *
+     * Sign convention: +ax forward accel, -ax braking / front impact pushback,
+     * +ay rightward push (struck from left), -ay leftward push (struck from right),
+     * ±az vertical bump / underbody strike.
+     *
+     * Returns one of: "bump", "front", "rear", "left", "right". Pure. */
+    public static String classifyImpactDirection(Summary s) {
+        if (s == null) return "bump";
+        float vx = s.peakVecX, vy = s.peakVecY, vz = s.peakVecZ;
+        if (vx == 0f && vy == 0f && vz == 0f) {
+            vx = s.peakX; vy = s.peakY; vz = s.peakZ;
+        }
+        float horiz = (float) Math.hypot(vx, vy);
+        float absZ = Math.abs(vz);
+        if (!s.calXy || horiz < 1e-3f || absZ >= 1.5f * horiz) {
+            return "bump";
+        }
+        if (Math.abs(vx) >= Math.abs(vy)) {
+            return vx < 0f ? "front" : "rear";
+        }
+        return vy > 0f ? "left" : "right";
     }
 
     /** Snapshots and resets the current summary window. Returns null if no samples arrived. */
@@ -329,7 +373,8 @@ public final class ImuFilter {
             (float) (sumAy / n), peakY,
             winJerkCount > 0 ? (float) Math.sqrt(sumSqJerk / winJerkCount) : 0f,
             peakJerkZ,
-            (float) (sumRx / n), (float) (sumRy / n), (float) (sumRz / n)
+            (float) (sumRx / n), (float) (sumRy / n), (float) (sumRz / n),
+            peakVecX, peakVecY, peakVecZ
         );
         resetWindow();
         return s;
@@ -341,6 +386,7 @@ public final class ImuFilter {
         sumAx = sumAy = sumAz = 0;
         sumSqZ = sumSqJerk = 0;
         peakZ = peakX = peakY = peakJerkZ = 0f;
+        peakMagSq = peakVecX = peakVecY = peakVecZ = 0f;
     }
 
     /** Resets transient IIR/window state on Park->Drive without discarding learned calibration. */

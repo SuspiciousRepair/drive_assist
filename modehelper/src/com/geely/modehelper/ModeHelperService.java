@@ -43,6 +43,12 @@ public class ModeHelperService extends Service {
     private volatile int lastGear = -999;   // read by BT_PAIR on the main thread
     private long lastLog = 0;
     private final ParkedMonitorPolicy parkedMonitorPolicy = new ParkedMonitorPolicy();
+    // Separate 30 s Park settle tracker (independent of parked_monitoring switch),
+    // used to pause EVS/encoder in Events mode while parked with Park monitoring off.
+    private final ParkedMonitorPolicy parkSettlePolicy = new ParkedMonitorPolicy();
+    private volatile boolean parkSettled = false;
+    private volatile boolean manualRequested = false;
+    private volatile boolean dashWakeNow = false;
     // Saved settings are written only until this time (SystemClock.elapsedRealtime);
     // opened at service start and on every wake. See RestorePolicy.
     private static final long BEAT_WRITE_GAP_MS = 15_000L;
@@ -147,26 +153,32 @@ public class ModeHelperService extends Service {
         startAsForeground();
         if (i != null && ACTION_DASHCAM.equals(i.getAction())) {
             int on = i.getIntExtra("on", -1);
+            String mode = RecordPolicy.modeFromBroadcast(i.getStringExtra("mode"), on);
             // Persisted BEFORE acting, so superviseDash() never sees an
             // owner's stop as a recorder that died on its own.
-            if (on == 0 || on == 1) {
+            if (mode != null) {
                 getSharedPreferences("modehelper", MODE_PRIVATE).edit()
-                    .putBoolean("dashcam_on", on == 1).commit();
+                    .putString("dashcam_mode", mode)
+                    .putBoolean("dashcam_on", !RecordPolicy.MODE_OFF.equals(mode))
+                    .commit();
+            } else {
+                mode = dashcamMode();
             }
-            CarCaps.Cameras cam = on == 1 ? cameras() : CarCaps.Cameras.YES;
+            boolean wantOn = !RecordPolicy.MODE_OFF.equals(mode);
+            CarCaps.Cameras cam = wantOn ? cameras() : CarCaps.Cameras.YES;
             if (cam != CarCaps.Cameras.YES) {
                 // No 360 cameras, no dashcam (CarCaps). The wish above is kept:
                 // if the car's row was only not read yet, maybeAutoStart()
                 // starts the recorder when it is.
                 Log.i(TAG, "dashcam: not started, 360 cameras " + cam);
             } else {
-                if (dash == null) dash = new DashRecorder(getApplicationContext(), car);
-                // The car connection is the poll loop's, and it may not be up yet on
-                // a cold start — the recorder tolerates that for telemetry (cues just
-                // go quiet) but the ENGINE binder is separate and always available.
-                if (on == 1) dash.start();
-                else if (on == 0) dash.stopAndWait(5_000);
-                Log.i(TAG, "dashcam: now " + (dash.isRunning() ? "RUNNING" : "stopped"));
+                // Never block the system-uid main thread with stopAndWait(5_000):
+                // wake the poll loop so superviseDash() applies the mode off-thread.
+                dashAutoStarted = true;
+                if (RecordPolicy.MODE_OFF.equals(mode)) manualRequested = false;
+                dashWakeNow = true;
+                synchronized (tickLock) { tickLock.notifyAll(); }
+                Log.i(TAG, "dashcam: mode queued -> " + mode);
             }
         }
         if (i != null && ACTION_PARKED_MONITORING.equals(i.getAction())) {
@@ -233,6 +245,21 @@ public class ModeHelperService extends Service {
                             e.putInt("dashcam_limit_gb", gb);
                             log.append(" dashcam_limit_gb=").append(gb);
                         }
+                        if (it.hasExtra("dashcam_buffer_s")) {
+                            int bs = RecordPolicy.normalizeBufferSec(
+                                it.getIntExtra("dashcam_buffer_s", RecordPolicy.DEFAULT_BUFFER_S));
+                            e.putInt("dashcam_buffer_s", bs);
+                            if (dash != null) dash.setBufferSec(bs);
+                            log.append(" dashcam_buffer_s=").append(bs);
+                        }
+                        if (it.hasExtra("dashcam_mode")) {
+                            String m = RecordPolicy.modeFromBroadcast(it.getStringExtra("dashcam_mode"), -1);
+                            if (m != null) {
+                                e.putString("dashcam_mode", m);
+                                e.putBoolean("dashcam_on", !RecordPolicy.MODE_OFF.equals(m));
+                                log.append(" dashcam_mode=").append(m);
+                            }
+                        }
                         e.apply();
                         // State signals raised only AFTER apply(), so the poll thread
                         // can never consume them and read the previous value (review #7).
@@ -297,7 +324,11 @@ public class ModeHelperService extends Service {
                 @Override public void onReceive(Context c, Intent it) {
                     String why = ACTION_SHUTDOWN_HU.equals(it.getAction()) ? "head unit shutdown" : "screen off";
                     if (ACTION_SHUTDOWN_HU.equals(it.getAction())) closeRestore(why);
-                    if (dash != null && dash.isRunning()) dash.closeSegmentNow(why);
+                    manualRequested = false;
+                    if (dash != null && dash.isRunning()) {
+                        dash.stopManual();
+                        dash.closeSegmentNow(why);
+                    }
                 }
             }, off);
             // The brake pedal for the dashcam subtitle, from Drive Assist's
@@ -318,6 +349,24 @@ public class ModeHelperService extends Service {
                     BrakeSignal.SHARED.report(it.getIntExtra(BrakeSignal.EXTRA, -1), SystemClock.elapsedRealtime());
                 }
             }, new IntentFilter(BrakeSignal.ACTION));
+            // Authenticated dashcam event & manual long-recording control from Drive Assist.
+            registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent it) {
+                    String from = null;
+                    try {
+                        android.app.PendingIntent pi = it.getParcelableExtra(BrakeSignal.EXTRA_FROM);
+                        if (pi != null) from = pi.getCreatorPackage();
+                    } catch (Throwable ignored) {}
+                    if (!BrakeSignal.fromDriveAssist(from)) {
+                        Log.w(TAG, "dash event ignored: not from Drive Assist (" + from + ")");
+                        return;
+                    }
+                    handleDashEvent(
+                        it.getStringExtra(RecordPolicy.EXTRA_ACTION),
+                        it.getStringExtra(RecordPolicy.EXTRA_TAG),
+                        it.getStringExtra(RecordPolicy.EXTRA_CUE));
+                }
+            }, new IntentFilter(RecordPolicy.ACTION_EVENT));
             IntentFilter down = new IntentFilter(Intent.ACTION_SHUTDOWN);
             down.addAction(Intent.ACTION_REBOOT);
             registerReceiver(new BroadcastReceiver() {
@@ -454,8 +503,9 @@ public class ModeHelperService extends Service {
             }
             try {
                 synchronized (tickLock) {
-                    if (!toggleAvasNow && !reportAvasNow && !applyAebNow && !applyAvasNow)
+                    if (!toggleAvasNow && !reportAvasNow && !applyAebNow && !applyAvasNow && !dashWakeNow)
                         tickLock.wait(4000);
+                    dashWakeNow = false;
                 }
             } catch (InterruptedException e) { break; }
         }
@@ -468,16 +518,114 @@ public class ModeHelperService extends Service {
     private final RestartBackoff dashBackoff = new RestartBackoff();
     private volatile boolean shuttingDown;
 
+    private String dashcamMode() {
+        SharedPreferences p = getSharedPreferences("modehelper", MODE_PRIVATE);
+        return RecordPolicy.normalizeMode(p.getString("dashcam_mode", null), p.getBoolean("dashcam_on", true));
+    }
+
+    private int dashcamBufferSec() {
+        int raw = getSharedPreferences("modehelper", MODE_PRIVATE)
+            .getInt("dashcam_buffer_s", RecordPolicy.DEFAULT_BUFFER_S);
+        return RecordPolicy.normalizeBufferSec(raw);
+    }
+
+    private boolean parkedMonitoringEnabled() {
+        return getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean("parked_monitoring", false);
+    }
+
+    private synchronized void applyDashcamMode(String mode) {
+        if (RecordPolicy.MODE_OFF.equals(mode)) {
+            manualRequested = false;
+            if (dash != null) {
+                dash.setRecordMode(mode);
+                dash.stopManual();
+                dash.stopAndWait(5_000, "stopped");
+            } else {
+                RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
+            }
+            Log.i(TAG, "dashcam: mode=off, stopped");
+            return;
+        }
+        boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled, parkedMonitoringEnabled());
+        if (!shouldRun) {
+            if (dash != null) {
+                dash.setRecordMode(mode);
+                dash.setBufferSec(dashcamBufferSec());
+                if (dash.isRunning()) dash.stopAndWait(5_000, "paused_park");
+            }
+            RecorderState.write(DashRecorder.dir(), "paused_park", "", System.currentTimeMillis(), null, mode, 0L);
+            Log.i(TAG, "dashcam: mode=" + mode + " (paused in Park)");
+            return;
+        }
+        if (dash == null) dash = new DashRecorder(getApplicationContext(), car);
+        dash.setRecordMode(mode);
+        dash.setBufferSec(dashcamBufferSec());
+        dash.setMotionWatch(motionArmed);
+        if (!dash.isRunning()) dash.start();
+        Log.i(TAG, "dashcam: mode=" + mode + " -> " + (dash.isRunning() ? "RUNNING" : "stopped"));
+    }
+
+    private synchronized void handleDashEvent(String action, String tag, String cue) {
+        if (RecordPolicy.EV_MANUAL_START.equals(action)) {
+            if (cameras() != CarCaps.Cameras.YES) {
+                Log.i(TAG, "dashcam: manual start ignored (no 360 cameras)");
+                return;
+            }
+            manualRequested = true;
+            if (dash == null) dash = new DashRecorder(getApplicationContext(), car);
+            dash.setRecordMode(dashcamMode());
+            dash.setBufferSec(dashcamBufferSec());
+            dash.setMotionWatch(false);
+            if (!dash.isRunning()) dash.start();
+            dash.startManual();
+            dashWakeNow = true;
+            synchronized (tickLock) { tickLock.notifyAll(); }
+        } else if (RecordPolicy.EV_MANUAL_STOP.equals(action)) {
+            manualRequested = false;
+            if (dash != null) dash.stopManual();
+            dashWakeNow = true;
+            synchronized (tickLock) { tickLock.notifyAll(); }
+        } else if (RecordPolicy.EV_EVENT.equals(action)) {
+            if (dash != null && dash.isRunning()) {
+                dash.triggerEvent(tag, cue);
+            }
+        }
+    }
+
     private void superviseDash() {
-        if (!dashAutoStarted || shuttingDown || dash == null) return;
+        if (!dashAutoStarted || shuttingDown) return;
+        String mode = dashcamMode();
+        boolean manual = manualRequested || (dash != null && dash.isManualActive());
+        boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled, parkedMonitoringEnabled());
         long now = SystemClock.uptimeMillis();
-        if (dash.isRunning()) { dashBackoff.running(dash.startedUptimeMs(), now); return; }
-        if (!getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean("dashcam_on", true)) return;
-        if (cameras() != CarCaps.Cameras.YES) return;   // a stop request can leave a recorder object behind
+        if (dash != null) {
+            dash.setRecordMode(mode);
+            dash.setBufferSec(dashcamBufferSec());
+        }
+        if (!wantRun) {
+            if (dash != null && dash.isRunning()) {
+                String finalState = RecordPolicy.MODE_EVENTS.equals(mode) ? "paused_park" : "stopped";
+                Log.i(TAG, "dashcam: pausing recorder (" + finalState + ")");
+                dash.stopAndWait(5_000, finalState);
+            } else if (RecordPolicy.MODE_EVENTS.equals(mode)) {
+                // Keep beat fresh so Drive Assist knows Events mode is alive & paused in Park.
+                RecorderState.write(DashRecorder.dir(), "paused_park", "", System.currentTimeMillis(), null, mode, 0L);
+            }
+            return;
+        }
+        if (dash != null && dash.isRunning()) {
+            dashBackoff.running(dash.startedUptimeMs(), now);
+            return;
+        }
+        if (cameras() != CarCaps.Cameras.YES) return;
         if (!dashBackoff.due(now)) return;
-        Log.w(TAG, "dashcam: recorder stopped on its own — restarting");
+        Log.w(TAG, "dashcam: recorder not running (mode=" + mode + ") — starting");
         dash = new DashRecorder(getApplicationContext(), car);
+        dash.setRecordMode(mode);
+        dash.setBufferSec(dashcamBufferSec());
+        dash.setMotionWatch(motionArmed);
         dash.start();
+        if (manualRequested) dash.startManual();
     }
 
     // The car's own power states, once the car connection is up: a suspend
@@ -493,7 +641,11 @@ public class ModeHelperService extends Service {
                 Log.i(TAG, "power state " + state);
                 if (state == PowerWatch.SUSPEND_ENTER) {
                     closeRestore("suspend");
-                    if (dash != null && dash.isRunning()) dash.closeSegmentNow("suspend");
+                    manualRequested = false;
+                    if (dash != null && dash.isRunning()) {
+                        dash.stopManual();
+                        dash.closeSegmentNow("suspend");
+                    }
                 } else if (state == PowerWatch.SHUTDOWN_ENTER) {
                     closeRestore("car shutdown");
                     stopForShutdown("car shutdown");
@@ -590,12 +742,14 @@ public class ModeHelperService extends Service {
         dashStartHeld = false;
         dashAutoStarted = true;
         if (cam == CarCaps.Cameras.NO) { Log.i(TAG, "dashcam: this car reports no 360 cameras, not starting"); return; }
-        boolean wanted = getSharedPreferences("modehelper", MODE_PRIVATE)
-            .getBoolean("dashcam_on", true);
-        if (!wanted) { Log.i(TAG, "dashcam: system up — recording turned off, not starting"); return; }
-        if (dash == null) dash = new DashRecorder(getApplicationContext(), car);
-        Log.i(TAG, "dashcam: system up — starting");
-        dash.start();
+        String mode = dashcamMode();
+        if (RecordPolicy.MODE_OFF.equals(mode)) {
+            Log.i(TAG, "dashcam: system up — recording turned off, not starting");
+            RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
+            return;
+        }
+        Log.i(TAG, "dashcam: system up — applying mode=" + mode);
+        applyDashcamMode(mode);
     }
 
     // Parked motion watch (the "Park monitoring" switch): on after thirty
@@ -605,10 +759,11 @@ public class ModeHelperService extends Service {
     private boolean motionArmed;
 
     private void updateParkedMonitoring(boolean parked) {
-        boolean enabled = getSharedPreferences("modehelper", MODE_PRIVATE)
-            .getBoolean("parked_monitoring", false);
-        ParkedMonitorPolicy.State state = parkedMonitorPolicy.update(
-            SystemClock.elapsedRealtime(), enabled && parked && car.isReady());
+        long now = SystemClock.elapsedRealtime();
+        boolean readyParked = parked && car.isReady();
+        parkSettled = parkSettlePolicy.update(now, readyParked) == ParkedMonitorPolicy.State.ARMED;
+        boolean enabled = parkedMonitoringEnabled();
+        ParkedMonitorPolicy.State state = parkedMonitorPolicy.update(now, enabled && readyParked);
         boolean armed = state == ParkedMonitorPolicy.State.ARMED;
         if (armed != motionArmed) {
             motionArmed = armed;
@@ -628,9 +783,11 @@ public class ModeHelperService extends Service {
     // SegmentFiles.repair finishes.
     private void stopForShutdown(String why) {
         shuttingDown = true;
+        manualRequested = false;
         if (dash != null && dash.isRunning()) {
             Log.i(TAG, "dashcam: " + why + " — closing the segment");
-            dash.stopAndWait(5_000);
+            dash.stopManual();
+            dash.stopAndWait(5_000, "stopped");
         }
     }
 

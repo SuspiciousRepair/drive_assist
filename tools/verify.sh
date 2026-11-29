@@ -73,13 +73,15 @@ javac -d "$MH_OUT" \
   modehelper/src/com/geely/modehelper/InstallPolicy.java \
   modehelper/test/com/geely/modehelper/InstallPolicyTest.java \
   modehelper/src/com/geely/modehelper/BtPinPolicy.java \
-  modehelper/test/com/geely/modehelper/BtPinPolicyTest.java
+  modehelper/test/com/geely/modehelper/BtPinPolicyTest.java \
+  modehelper/src/com/geely/modehelper/RecordPolicy.java \
+  modehelper/test/com/geely/modehelper/RecordPolicyTest.java
 # The dashcam's own: parked motion (gate, events, pre-roll, the stalled
 # decoder), the segment files, the recorder's state and restarts, the
 # subtitle line and its brake pedal.
 for t in MotionGate MotionEventPolicy MotionStall ParkedMonitorPolicy PreRoll \
          FragmentedMp4 SegmentFiles RecorderState RestartBackoff PowerWatch Vtt \
-         SubtitleLine BrakeSignal InstallPolicy; do
+         SubtitleLine BrakeSignal InstallPolicy RecordPolicy; do
   java -cp "$MH_OUT" "com.geely.modehelper.${t}Test" >/dev/null
 done
 java -cp "$MH_OUT" com.geely.modehelper.RestorePolicyTest

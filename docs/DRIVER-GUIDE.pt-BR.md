@@ -156,9 +156,11 @@ você faz no carro e quanto custa:
   feitas enquanto o carro acorda ou logo após uma recarga aparecem em outra
   cor e não contam contra a bateria.
 - **Impactos**: o sensor de movimento do carro anota uma pancada forte durante
-  a condução. Em P, o diário pergunta se você quer guardar. Um impacto guardado
-  tem o lugar no mapa e, em carro com dashcam, um clipe de 5 segundos. Ajuste a
-  sensibilidade, ou desligue, em **Config → Manutenção**.
+  a condução e estima de que lado ela veio (Frente, Traseira, Esquerda, Direita
+  ou Embaixo). Em P, o diário pergunta se você quer guardar. Um impacto
+  guardado tem o lugar no mapa e, em carro com dashcam, um clipe recortado com
+  legendas de velocidade e hora. Ajuste a sensibilidade, ou desligue, em
+  **Config → Dashcam** (ou **Config → Manutenção** em carros sem câmeras 360).
 - **Multas**: digite a hora do auto de infração e o diário acha o lugar na rota
   gravada daquele dia.
 - **Exportar**: o diário em CSV, com os clipes, para um pen drive ou para o
@@ -283,10 +285,32 @@ lá.
 
 ### Dashcam
 
-A dashcam opcional usa as câmeras do próprio carro e pode gravar hora, posição e
-velocidade na imagem. Os clipes vão para um pen drive, ou baixam para o celular.
-Leia o [guia da dashcam](DASHCAM.md) antes: as regras de armazenamento e de
-gravação variam por região.
+A dashcam opcional usa as câmeras 360 do próprio carro e salva legendas de
+telemetria (hora, posição, velocidade e tipo de evento) ao lado de cada clipe,
+inclusive nos clipes recortados do Diário do carro. Escolha um dos três modos
+em **Config → Dashcam** (toque em **(i)** para ver o resumo):
+
+- **Desligada**: câmeras desligadas.
+- **Eventos**: mantém os últimos **6 s ou 10 s** na memória RAM sem gravar no
+  armazenamento e só salva um clipe (antes e depois) quando acontece um evento
+  — impacto forte (com direção: Frente, Traseira, Esquerda, Direita ou
+  Embaixo), frenagem de emergência, movimento estacionado ou gravação manual.
+- **Contínua**: grava clipes contínuos de 5 minutos enquanto dirige.
+
+Toque no **botão da câmera** na barra esquerda da tela inicial (ou no painel
+flutuante) para iniciar uma **gravação manual longa** a qualquer momento — por
+exemplo, logo após uma batida, antes de sair do carro. Ela inclui o buffer da
+RAM, continua gravando em P (até 30 minutos) e protege todos os segmentos em
+**Protegidos**; toque de novo para parar. Um pequeno ícone de câmera na área de
+status no topo da barra lateral indica quando a dashcam está armada ou gravando
+(vermelho); toque nele para abrir **Config → Dashcam**. O **Monitoramento em P**
+grava movimento estacionado **apenas enquanto o carro está acordado** (as
+câmeras desligam quando o carro dorme).
+
+Os clipes trazem etiquetas coloridas e filtros (**Todos**, **Eventos**,
+**Estacionado**, **Protegidos**), vão para um pen drive ou baixam para o
+celular. Leia o [guia da dashcam](DASHCAM.md) antes: as regras de armazenamento
+e de gravação variam por região.
 
 ## Mais coisas que dá para fazer
 
