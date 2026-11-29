@@ -4,7 +4,10 @@ import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
+import com.geely.drivemem.car.SyncJournal;
+import com.geely.drivemem.car.SyncUids;
 import com.geely.drivemem.car.Telemetry;
+import com.geely.drivemem.car.TelemetryTick;
 import com.geely.drivemem.sensors.AltitudeGate;
 import com.geely.drivemem.sensors.DrivingConsumption;
 import com.geely.drivemem.sensors.EnergyIntegrator;
@@ -84,10 +87,9 @@ public final class TripSession {
             }
         });
         EntityBus.subscribe("telemetry.tick", (key, reading) -> {
-            if (reading.status == CarActor.Reading.Status.OK) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> data = (Map<String, Object>) reading.value;
-                onTelemetryTick(app, data);
+            TelemetryTick tick = TelemetryTick.fromReading(reading);
+            if (tick != null) {
+                onTelemetryTick(app, tick);
             }
         });
         // The route (RoutePoints): published only when the car moved to
@@ -118,13 +120,19 @@ public final class TripSession {
     private static volatile double lastAltitudeOdoKm = Double.NaN;
     private static volatile double ascentM = 0;
     private static volatile double descentM = 0;
+    private static volatile double maxSpeedKmh = -1;
+    private static volatile double tempSum = 0;
+    private static volatile int tempCount = 0;
 
     private static volatile long currentDriveSegmentStartMs = 0;
     private static volatile long drivingDurationMs = 0;
     private static Runnable parkGraceRunnable = null;
     // The trip saved at the shift to Park, during the grace. Null when no
-    // trip waits. rowId is set by the DB writer once the row is in.
-    static final class Waiting { volatile long rowId = -1; }
+    // trip waits. rowId and uid are set by the DB writer once the row is in.
+    static final class Waiting {
+        volatile long rowId = -1;
+        volatile String uid = null;
+    }
     private static Waiting waiting = null;
     // Driving energy of the open trip, fed one telemetry.tick at a time --
     // the same rows and the same DrivingConsumption rules the stats pages
@@ -196,6 +204,9 @@ public final class TripSession {
         lastAltitudeOdoKm = Double.NaN;
         ascentM = 0;
         descentM = 0;
+        maxSpeedKmh = -1;
+        tempSum = 0;
+        tempCount = 0;
         RoutePoints.reset();
         if (ctx != null) {
             CarActor.Reading odoR = CarActor.get(ctx).get("telemetry.odometer");
@@ -222,14 +233,7 @@ public final class TripSession {
     }
 
     /** Closes the trip open right now and, if still driving, immediately opens
-     * a fresh one so the rest of THIS drive keeps being tracked. For Valet
-     * being turned off mid-drive: unlike the Park-side call to finalizeTrip()
-     * (parkGraceRunnable above), there is no upcoming Park->Drive edge here to
-     * start the next trip -- wasParked is already false and stays false, so
-     * without this, onGear() would never see an edge again until the car
-     * actually parks, and everything driven between "Valet off" and that park
-     * would go completely untracked, not merely mislabeled. A no-op (like
-     * finalizeTrip) if no trip is open. */
+     * a fresh one so the rest of THIS drive keeps being tracked. */
     public static synchronized boolean splitTrip(Context ctx, long now) {
         CarActor.assertCarThread();
         if (!tripActive) return false;
@@ -239,50 +243,76 @@ public final class TripSession {
         return qualified;
     }
 
-    private static void onTelemetryTick(Context ctx, Map<String, Object> data) {
+    private static void onTelemetryTick(Context ctx, TelemetryTick tick) {
         CarActor.assertCarThread();
-        if (!tripActive) return; // only track while a trip is actually open
-        if (waiting != null) return; // saved at Park: its row holds the numbers now
+        if (!tripActive || tick == null) {
+            return; // only track while a trip is actually open
+        }
+        if (waiting != null) {
+            return; // saved at Park: its row holds the numbers now
+        }
         boolean backfilled = false;
-        if (startOdoKm < 0 && data.containsKey("odometer")) {
-            Object o = data.get("odometer");
-            if (o instanceof Number) { startOdoKm = ((Number) o).doubleValue(); backfilled = true; }
+        if (startOdoKm < 0 && tick.odometerKm != null) {
+            startOdoKm = tick.odometerKm;
+            backfilled = true;
         }
-        if (startSoc < 0 && data.containsKey("battery")) {
-            Object b = data.get("battery");
-            if (b instanceof Integer) { startSoc = (Integer) b; backfilled = true; }
+        if (startSoc < 0 && tick.batteryPct != null) {
+            startSoc = tick.batteryPct;
+            backfilled = true;
         }
-        Object raw = data.get("battery_raw_pct");
-        boolean charging = data.get("is_charging") instanceof Integer && (Integer) data.get("is_charging") != 0;
-        if (!wasParked && !charging && raw instanceof Number) {
-            currentSocRaw = ((Number) raw).doubleValue();
-            if (!Double.isFinite(startSocRaw)) startSocRaw = currentSocRaw;
+        if (!wasParked && !tick.charging && tick.batteryRawPct != null) {
+            currentSocRaw = tick.batteryRawPct;
+            if (!Double.isFinite(startSocRaw)) {
+                startSocRaw = currentSocRaw;
+            }
         }
-        // Re-persist once the identity fields are actually known — a restart
-        // right after trip start but before the first odometer/SoC reading
-        // arrived would otherwise recover a marker with startOdoKm still -1.
-        if (backfilled && ctx != null) persistOpenTrip(ctx);
+        if (!wasParked && tick.speedKmh != null && tick.speedKmh > maxSpeedKmh) {
+            maxSpeedKmh = tick.speedKmh;
+        }
+        if (tick.outsideTempC != null) {
+            tempSum += tick.outsideTempC;
+            tempCount++;
+        }
+        if (backfilled && ctx != null) {
+            persistOpenTrip(ctx);
+        }
         long now = System.currentTimeMillis();
-        if (ctx != null) persistSplit(ctx, now);
-        feedLive(now, data);
-        if (ctx != null) publishLive(ctx, num(data.get("odometer"), -1),
-            data.get("battery") instanceof Integer ? (Integer) data.get("battery") : -1, now);
-        if (wasParked) return; // stationary in park debounce: don't accumulate altitude jitter
-        // GPS height is not trusted until it settles after the car starts.
-        if (now - startMs < AltitudeGate.WARM_UP_MS) return;
+        if (ctx != null) {
+            persistSplit(ctx, now);
+        }
+        feedLive(now, tick.raw());
+        if (ctx != null) {
+            publishLive(ctx,
+                tick.odometerKm != null ? tick.odometerKm : -1.0,
+                tick.batteryPct != null ? tick.batteryPct : -1,
+                now);
+        }
+        if (wasParked) {
+            return;
+        }
+        if (now - startMs < AltitudeGate.WARM_UP_MS) {
+            return;
+        }
         double[] loc = LocationHub.read(ctx);
-        if (loc == null) return;
+        if (loc == null) {
+            return;
+        }
         double alt = loc[2];
-        if (!Double.isFinite(alt)) return; // a fix with no altitude is not a height of 0
-        double odo = num(data.get("odometer"), Double.NaN);
+        if (!Double.isFinite(alt)) {
+            return;
+        }
+        double odo = tick.odometerKm != null ? tick.odometerKm : Double.NaN;
         if (lastAltitude != null) {
             double delta = alt - lastAltitude;
-            if (Math.abs(delta) <= ALTITUDE_NOISE_M) return; // within noise band — don't move the reference point either
-            // Steeper than a road: a GPS error. Not counted, but it becomes
-            // the reference, so the way back from it is not counted either.
+            if (Math.abs(delta) <= ALTITUDE_NOISE_M) {
+                return;
+            }
             if (!AltitudeGate.isOdoJump(delta, lastAltitudeOdoKm, odo, ALTITUDE_NOISE_M)) {
-                if (delta > 0) ascentM += delta;
-                else descentM += -delta;
+                if (delta > 0) {
+                    ascentM += delta;
+                } else {
+                    descentM += -delta;
+                }
             }
         }
         lastAltitude = alt;
@@ -373,7 +403,6 @@ public final class TripSession {
                 }
             }
         }
-
         return currentOdoKm;
     }
 
@@ -384,14 +413,27 @@ public final class TripSession {
 
     /** Builds the trip row as it stands and hands it to the store (insert,
      * or nothing to update: a waiting row is final as saved). w, when not
-     * null, gets the new row id. */
+     * null, gets the new row id and uid. */
     private static void writeTrip(Context ctx, long now, EnergyIntegrator.TripSnapshot ts,
             double socEstimatedNetKwh, com.geely.drivemem.sensors.DriveScorer.Snapshot imuScore, Waiting w) {
         final long endMs = now;
         final long startMs0 = startMs;   // resetTripState() runs before the writer does
+        final double currentOdoKm = currentOdoKm(ctx);
+        final double distanceKm = (currentOdoKm >= startOdoKm && startOdoKm >= 0) ? (currentOdoKm - startOdoKm) : 0;
+        int endSoc = -1;
+        if (ctx != null) {
+            CarActor.Reading battR = CarActor.get(ctx).get("telemetry.battery");
+            if (battR != null && battR.status == CarActor.Reading.Status.OK
+                    && battR.value instanceof Number) {
+                endSoc = ((Number) battR.value).intValue();
+            }
+        }
         final EnergySource tripSource = ctx != null
             ? classifyTripEnergySource(ctx, startMs, endMs, ts) : EnergySource.MEASURED;
+        final String uid = SyncUids.newUid();
         final ContentValues v = new ContentValues();
+        v.put("uid", uid);
+        v.put("updated_ms", endMs);
         v.put("start_ms", startMs);
         v.put("end_ms", endMs);
         v.put("start_sample_id", startSampleId);
@@ -400,6 +442,33 @@ public final class TripSession {
         v.put("spent_kwh", ts.spentKwh);
         v.put("regen_kwh", ts.regenKwh);
         v.put("net_kwh", ts.netKwh);
+        v.put("distance_km", distanceKm);
+        v.put("duration_s", Math.max(0L, (endMs - startMs0) / 1000L));
+        v.put("moving_s", Math.max(0L, drivingDurationMs / 1000L));
+        if (startOdoKm >= 0) {
+            v.put("odo_start_km", startOdoKm);
+        }
+        if (currentOdoKm >= 0) {
+            v.put("odo_end_km", currentOdoKm);
+        }
+        if (startSoc >= 0) {
+            v.put("soc_start_pct", startSoc);
+        }
+        if (endSoc >= 0) {
+            v.put("soc_end_pct", endSoc);
+        }
+        if (Double.isFinite(startSocRaw)) {
+            v.put("soc_raw_start_pct", startSocRaw);
+        }
+        if (Double.isFinite(currentSocRaw)) {
+            v.put("soc_raw_end_pct", currentSocRaw);
+        }
+        if (maxSpeedKmh >= 0) {
+            v.put("max_speed_kmh", maxSpeedKmh);
+        }
+        if (tempCount > 0) {
+            v.put("avg_temp_c", tempSum / tempCount);
+        }
         v.put("energy_source", tripSource == EnergySource.ESTIMATED ? "SOC_ESTIMATED"
             : tripSource == EnergySource.MIXED ? "MIXED" : "OBD_MEASURED");
         if (tripSource == EnergySource.ESTIMATED && Double.isFinite(socEstimatedNetKwh)) {
@@ -498,50 +567,58 @@ public final class TripSession {
 
     private static final Store DB_STORE = new Store() {
         @Override public void save(Context ctx, ContentValues v, long startMs0, long endMs, Waiting w) {
-            if (ctx == null) return;
-            CarDb.get(ctx).write(() -> {
-                try {
-                    v.put("end_sample_id", CarDb.get(ctx).latestSampleId());
-                    long tripId = CarDb.get(ctx).db().insert("trip", null, v);
-                    if (w != null) w.rowId = tripId;
-                    // Same writer, right after: the route points of this
-                    // trip get its id; older loose ones go. A failure
-                    // here keeps the trip.
-                    if (tripId > 0) try {
-                        CarDb.get(ctx).db().execSQL(CarDb.CLAIM_TRIP_POINTS_SQL,
-                            new Object[]{tripId, startMs0, endMs});
-                        CarDb.get(ctx).db().execSQL(CarDb.DROP_LOOSE_TRIP_POINTS_SQL, new Object[]{endMs});
+            if (ctx == null) {
+                return;
+            }
+            final String uid = v.getAsString("uid");
+            CarDb.get(ctx).writeTx(db -> {
+                v.put("end_sample_id", CarDb.get(ctx).latestSampleId());
+                long tripId = db.insert("trip", null, v);
+                if (w != null) {
+                    w.rowId = tripId;
+                    w.uid = uid;
+                }
+                // Same writer, right after: the route points of this
+                // trip get its id; older loose ones go. A failure
+                // here keeps the trip.
+                if (tripId > 0) {
+                    db.execSQL(CarDb.CLAIM_TRIP_POINTS_SQL,
+                        new Object[]{tripId, startMs0, endMs});
+                    db.execSQL(CarDb.DROP_LOOSE_TRIP_POINTS_SQL, new Object[]{endMs});
+                    if (uid != null && !uid.isEmpty()) {
+                        SyncJournal.recordUpsert(db, SyncJournal.COL_TRIP, uid, endMs);
+                        SyncJournal.recordUpsert(db, SyncJournal.COL_TRIP_ROUTE, uid, endMs);
+                    }
+                    try {
                         TollTracker.onTripFinalized(ctx, tripId, startMs0, endMs);
                         com.geely.drivemem.ui.MapPreload.onTripSaved(ctx, tripId);
-                    } catch (Throwable t) { Log.w(TAG, "trip points: " + t); }
-                } catch (Throwable t) {
-                    Log.w(TAG, "triplog: " + t);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "trip post-finalize: " + t);
+                    }
                 }
             });
         }
 
         @Override public void drop(Context ctx, Waiting w) {
-            if (ctx == null) return;
+            if (ctx == null || w == null) {
+                return;
+            }
             // Same writer queue as the save, so the save has run and set rowId.
-            CarDb.get(ctx).write(() -> {
+            CarDb.get(ctx).writeTx(db -> {
                 long id = w.rowId;
-                if (id <= 0) return;
-                try {
-                    android.database.sqlite.SQLiteDatabase db = CarDb.get(ctx).db();
-                    db.beginTransaction();
-                    try {
-                        Object[] arg = {id};
-                        db.execSQL("UPDATE trip_point SET trip_id = NULL WHERE trip_id = ?", arg);
-                        db.execSQL("UPDATE toll_passage SET trip_id = NULL WHERE trip_id = ?", arg);
-                        db.execSQL("DELETE FROM trip WHERE id = ?", arg);
-                        db.setTransactionSuccessful();
-                    } finally {
-                        db.endTransaction();
-                    }
-                    com.geely.drivemem.sensors.DailyStatsProvider.forgetDays();
-                } catch (Throwable t) {
-                    Log.w(TAG, "trip reopen: " + t);
+                if (id <= 0) {
+                    return;
                 }
+                Object[] arg = {id};
+                db.execSQL("UPDATE trip_point SET trip_id = NULL WHERE trip_id = ?", arg);
+                db.execSQL("UPDATE toll_passage SET trip_id = NULL WHERE trip_id = ?", arg);
+                db.execSQL("DELETE FROM trip WHERE id = ?", arg);
+                if (w.uid != null && !w.uid.isEmpty()) {
+                    long dropNow = System.currentTimeMillis();
+                    SyncJournal.recordDelete(db, SyncJournal.COL_TRIP, w.uid, dropNow);
+                    SyncJournal.recordDelete(db, SyncJournal.COL_TRIP_ROUTE, w.uid, dropNow);
+                }
+                com.geely.drivemem.sensors.DailyStatsProvider.forgetDays();
             });
         }
     };
@@ -875,6 +952,9 @@ public final class TripSession {
         lastAltitudeOdoKm = Double.NaN;
         ascentM = 0;
         descentM = 0;
+        maxSpeedKmh = -1;
+        tempSum = 0;
+        tempCount = 0;
     }
 
     /** Trip statistics for the last 7 days: count and total driving time. */

@@ -233,6 +233,15 @@ Drive Assist can send live battery and position to ABRP, so long-trip planning
 matches what the car is doing now. An optional Bluetooth OBD2 dongle gives finer
 battery data. See the [ABRP guide](ABRP.md).
 
+### DriveSync (build your own server)
+
+Completely optional and off by default. Drive Assist can sync your trips, routes,
+charges, car diary, maintenance costs, and incident clips to a server **you build
+or self-host** implementing the open [DriveSync v1 standard](DRIVESYNC-PROTOCOL.md)
+(configured in **Config → Integrations → DriveCompanion**). Drive Assist does not
+run a hosted server or include a backend in this repository; nothing leaves the car
+unless you enable it and enter your own server URL.
+
 ### Music
 
 Turn on **Config → Integrations → Music → Phone music** and the home screen

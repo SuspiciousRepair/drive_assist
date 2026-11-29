@@ -104,6 +104,8 @@ public class TelemetryActivity extends Activity {
     private static final int SEC_SECURITY = 17;
     // Automatic OSM tolls integration (TelemetryTollsSection). Appended.
     static final int SEC_TOLLS = 18;
+    // Self-hosted DriveCompanion sync integration (TelemetryCompanionSection). Appended.
+    static final int SEC_COMPANION = 19;
 
     private final List<TextView> navItems = new ArrayList<>();
     private TextView status;                  // recreated by each panel that needs it
@@ -115,6 +117,7 @@ public class TelemetryActivity extends Activity {
     private TelemetryDriveSection driveSection;
     private TelemetryObdSection obdSection;
     private TelemetryAbrpSection abrpSection;
+    private TelemetryCompanionSection companionSection;
     private TelemetryIntegrationsSection integrationsSection;
     private TelemetrySystemSection systemSection;
     private TelemetryBarSection barSection;
@@ -347,6 +350,7 @@ public class TelemetryActivity extends Activity {
         integrationsSection = null;
         obdSection = null;
         abrpSection = null;
+        companionSection = null;
         Integrations.Integration integration = Integrations.forSection(idx);
         if (integration != null) content.addView(integrationHeader(integration));
         switch (idx) {
@@ -372,6 +376,10 @@ public class TelemetryActivity extends Activity {
             case SEC_ABRP:
                 abrpSection = new TelemetryAbrpSection(this);
                 content.addView(abrpSection);
+                break;
+            case SEC_COMPANION:
+                companionSection = new TelemetryCompanionSection(this);
+                content.addView(companionSection);
                 break;
             case SEC_MUSIC: content.addView(new TelemetryMusicSection(this)); break;
             case SEC_DIARY: content.addView(new TelemetryDiarySection(this, () -> selectSection(SEC_CLIPS))); break;
@@ -414,6 +422,7 @@ public class TelemetryActivity extends Activity {
         return k.toArray(new String[0]);
     }
     private AbrpUploader.Listener abrpDebugListener;
+    private com.geely.drivemem.sync.DriveSyncManager.Listener syncDebugListener;
 
     // Subscribe listeners for the OBD section — UI building happens in
     // TelemetryObdSection.constructor. Listeners are unsubscribed in onDestroy().
@@ -423,13 +432,23 @@ public class TelemetryActivity extends Activity {
             for (String k : energyPanelKeys()) com.geely.drivemem.car.EntityBus.unsubscribe(k, energyHubListener);
         }
         if (abrpDebugListener != null) AbrpUploader.unsubscribe(abrpDebugListener);
+        if (syncDebugListener != null) {
+            com.geely.drivemem.sync.DriveSyncManager.unsubscribe(syncDebugListener);
+        }
         energyHubListener = null; abrpDebugListener = null;
+        syncDebugListener = null;
 
         if (abrpSection != null) {
             final TelemetryAbrpSection sec = abrpSection;
             abrpDebugListener = () -> runOnUiThread(sec::updateAbrpDisplay);
             AbrpUploader.subscribe(abrpDebugListener);
             sec.updateAbrpDisplay();
+        }
+        if (companionSection != null) {
+            final TelemetryCompanionSection sec = companionSection;
+            syncDebugListener = () -> runOnUiThread(sec::updateSyncDisplay);
+            com.geely.drivemem.sync.DriveSyncManager.subscribe(syncDebugListener);
+            sec.updateSyncDisplay();
         }
         if (obdSection == null) return;
         final TelemetryObdSection obd = obdSection;
@@ -658,5 +677,8 @@ public class TelemetryActivity extends Activity {
             for (String k : energyPanelKeys()) com.geely.drivemem.car.EntityBus.unsubscribe(k, energyHubListener);
         }
         if (abrpDebugListener != null) AbrpUploader.unsubscribe(abrpDebugListener);
+        if (syncDebugListener != null) {
+            com.geely.drivemem.sync.DriveSyncManager.unsubscribe(syncDebugListener);
+        }
     }
 }

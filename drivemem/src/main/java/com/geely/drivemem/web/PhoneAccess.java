@@ -61,17 +61,28 @@ public final class PhoneAccess {
 
     /** The whole rule, without Android, for the tests. */
     static boolean shouldRun(String mode, boolean holding, boolean onHomeWifi) {
-        if (holding) return true;
-        if (ON.equals(mode)) return true;
-        return AUTO.equals(mode) && onHomeWifi;
+        return shouldRun(mode, holding, onHomeWifi, false);
+    }
+
+    /** Same rule with explicit DriveCompanion state: AUTO suppresses car-side hosting only when enabled. */
+    static boolean shouldRun(String mode, boolean holding, boolean onHomeWifi,
+                             boolean companionEnabled) {
+        if (holding) {
+            return true;
+        }
+        if (ON.equals(mode)) {
+            return true;
+        }
+        return AUTO.equals(mode) && onHomeWifi && !companionEnabled;
     }
 
     static boolean shouldRun(Context ctx) {
         String m = mode(ctx);
         boolean hold = holding(System.currentTimeMillis());
+        boolean companion = Prefs.isDriveCompanionEnabled(ctx);
         // Reading the SSID costs a binder call: skip it when it cannot matter.
-        boolean home = !hold && AUTO.equals(m) && onHomeWifi(ctx);
-        return shouldRun(m, hold, home);
+        boolean home = !hold && !companion && AUTO.equals(m) && onHomeWifi(ctx);
+        return shouldRun(m, hold, home, companion);
     }
 
     static boolean onHomeWifi(Context ctx) {

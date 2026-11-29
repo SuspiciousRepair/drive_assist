@@ -27,6 +27,8 @@ work look pending.
 - [Parking prices and automatic toll logging](active/PARKING-AND-TOLLS-ROADMAP.md)
 - ["Hey Geely" voice assistant](active/VOICE-ASSISTANT-ROADMAP.md)
 - [Comfort ruler v2: one tap, one change](active/COMFORT-RULER-V2.md)
+- [Atomic sync protocol and Elixir server](active/SYNC-PROTOCOL-ROADMAP.md)
+- [Car app architecture opportunities](active/CAR-APP-ARCHITECTURE-OPPORTUNITIES.md)
 
 ## Archive
 

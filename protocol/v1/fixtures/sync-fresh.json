@@ -1,0 +1,12 @@
+{
+  "protocol_version": 1,
+  "encoding": "plain",
+  "server_id": "drive-companion-demo",
+  "server_time_ms": 1795914120000,
+  "capabilities": ["blobs.v1", "inbox.v1"],
+  "dataset_epoch": null,
+  "committed_seq": 0,
+  "max_batch_records": 250,
+  "max_batch_bytes": 2097152,
+  "inbox": []
+}

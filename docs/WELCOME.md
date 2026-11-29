@@ -71,6 +71,7 @@ Nothing leaves the car unless one of the rows below applies.
 
 | Destination | What is sent | When | How to stop it |
 | --- | --- | --- | --- |
+| Your own DriveSync v1 server (optional; build or self-host your own) | Vehicle state, trips, GPS routes, charges, tolls, parking, car diary entries, health readings, and optional incident video clips | Off by default. Only after you turn on **Sync with DriveCompanion** in Config > Integrations > DriveCompanion and enter your server URL. Drive Assist includes no server or cloud account | Turn **Sync with DriveCompanion** off, or clear the Server URL |
 | Your own MQTT broker (Home Assistant) | Car data, position, app version | Only after you enter a broker. Every 10 seconds by default | Remove the broker, or turn the integration off |
 | A Better Routeplanner (`api.iternio.com`) | Battery level, power, speed, and position if you allow it | Only after you enter your ABRP token | Turn the integration off. Position has its own switch |
 | OpenStreetMap (`tile.openstreetmap.org`) | Requests for map pictures. A request names the map squares, so the map server can see which area your trips cover. It gets no car data | When a trip map is shown, while driving (at most once a minute) and at the end of a trip. Pictures are kept on the car and not asked for again | There is no switch for this yet |

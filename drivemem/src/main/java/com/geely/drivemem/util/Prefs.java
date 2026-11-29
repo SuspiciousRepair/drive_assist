@@ -48,6 +48,49 @@ public final class Prefs {
     public static boolean getAdbAlwaysOn(Context ctx) { return file(ctx).getBoolean(KEY_ADB_ALWAYS_ON, false); }
     public static void setAdbAlwaysOn(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_ADB_ALWAYS_ON, v).apply(); }
 
+    // --- DriveCompanion Sync (opt-in companion server replication) ---
+    public static final String KEY_SYNC_ENABLED = "sync_enabled";
+    public static final String KEY_SYNC_SERVER_URL = "sync_server_url";
+    public static final String KEY_SYNC_API_TOKEN = "sync_api_token";
+    public static final String KEY_SYNC_VEHICLE_ID = "sync_vehicle_id";
+    public static boolean getSyncEnabled(Context ctx) {
+        return file(ctx).getBoolean(KEY_SYNC_ENABLED, false);
+    }
+
+    public static void setSyncEnabled(Context ctx, boolean v) {
+        file(ctx).edit().putBoolean(KEY_SYNC_ENABLED, v).apply();
+    }
+
+    public static String getSyncServerUrl(Context ctx) {
+        return file(ctx).getString(KEY_SYNC_SERVER_URL, "");
+    }
+
+    public static void setSyncServerUrl(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_SYNC_SERVER_URL, v == null ? "" : v.trim()).apply();
+    }
+
+    public static String getSyncApiToken(Context ctx) {
+        return file(ctx).getString(KEY_SYNC_API_TOKEN, "");
+    }
+    public static void setSyncApiToken(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_SYNC_API_TOKEN, v == null ? "" : v.trim()).apply();
+    }
+
+    public static String getSyncVehicleId(Context ctx) {
+        return file(ctx).getString(KEY_SYNC_VEHICLE_ID, "");
+    }
+
+    public static void setSyncVehicleId(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_SYNC_VEHICLE_ID, v == null ? "" : v.trim()).apply();
+    }
+    public static boolean isDriveCompanionEnabled(Context ctx) {
+        if (ctx == null || !getSyncEnabled(ctx)) {
+            return false;
+        }
+        String url = getSyncServerUrl(ctx);
+        return url != null && !url.trim().isEmpty();
+    }
+
     // --- Phone access (web/PhoneAccess.java) ---
     // Mode: "off" (only while the QR code is shown), "auto" (also on the home
     // Wi-Fi) or "on". The token is what a phone proves it scanned the QR code
@@ -550,6 +593,7 @@ public final class Prefs {
         KEY_SECURITY_PIN_HASH, KEY_SECURITY_PIN_SALT,
         KEY_SECURITY_HOME_LAT, KEY_SECURITY_HOME_LON,
         KEY_SECURITY_LOCKOUT_UNTIL,
+        KEY_SYNC_API_TOKEN,
         KEY_TOLL_LAST_SCANNED_TRIP,
         "can_explore_until"));                   // CAN explorer timer (tools)
     private static final String[] NOT_BACKED_UP_PREFIXES = {
@@ -591,6 +635,7 @@ public final class Prefs {
         "adb_",
         "phone_access_",
         "security_",
+        "sync_",
     };
 
     /** True when a restore that comes from a phone may set this key: a key a

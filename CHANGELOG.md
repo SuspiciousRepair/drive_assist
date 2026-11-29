@@ -8,6 +8,14 @@
   temperature by 0.5 °C, right and left change the fan by one level. It works
   anywhere on the screen, so you do not have to look for a button. Not
   car-tested.
+- **Optional DriveSync v1 companion sync (build your own server).** Off by
+  default, configured under **Config → Integrations → DriveCompanion**. Syncs
+  daily stats, trips, GPS routes, charging sessions, tolls/parking, car diary
+  entries, battery health readings, and optional incident video clips atomically
+  over an open HTTP/JSON standard (`protocol/v1/`), and optionally accepts
+  two-way inbox edits (`inbox.v1`). Requires building or self-hosting your own
+  DriveSync v1 server. Upgrades local storage to `CarDb` v41 with an ordered
+  `sync_journal` outbox.
 - **CarPlay button on the left bar.** It shows while CarPlay is connected.
   Touch it to go to the CarPlay screen.
 

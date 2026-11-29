@@ -44,6 +44,9 @@ reais da central do carro.
   outras leituras ao seu próprio servidor.
 - **[A Better Routeplanner](ABRP.pt-BR.md):** recebe bateria e localização ao vivo
   para planejar viagens; o uso de OBD2 é opcional.
+- **[DriveSync v1 (seu próprio servidor)](DRIVESYNC-PROTOCOL.md):** sincroniza
+  opcionalmente viagens, rotas, recargas, diário e clipes com um servidor próprio
+  criado ou hospedado por você (desligado de fábrica).
 - **[Dashcam](DASHCAM.md):** explica gravação, armazenamento, legendas com dados
   da viagem e cópia para pen drive.
 

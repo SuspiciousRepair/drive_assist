@@ -1163,4 +1163,25 @@
     <string name="phone_price">Price (%1$s)</string>
     <string name="phone_no_parking">No parking costs yet. On the car, tap a Parked line on the stats page to add one.</string>
     <string name="phone_parking_kind">Kind</string>
+    <!-- DriveCompanion (opt-in self-hosted DriveSync v1 replication) -->
+    <string name="int_companion_name">DriveCompanion</string>
+    <string name="int_companion_desc">Self-hosted stats, trips, maintenance, and clips.</string>
+    <string name="companion_header">DriveCompanion server</string>
+    <string name="companion_enable_label">Sync with DriveCompanion</string>
+    <string name="companion_enable_hint">Off by default. Sends full vehicle history, diary entries, clips, and accepts edits from your own server. Pauses PhoneServer Auto mode while enabled.</string>
+    <string name="companion_field_url">Server URL (e.g. http://server:4060)</string>
+    <string name="companion_field_vehicle_id">Vehicle ID (optional)</string>
+    <string name="companion_vehicle_id_hint">Leave blank to use automatic ID: %1$s</string>
+    <string name="companion_field_token">API token (optional)</string>
+    <string name="companion_btn_save_test">Save &amp; test</string>
+    <string name="companion_btn_sync_now">Sync now</string>
+    <string name="companion_test_sending">Testing DriveCompanion connection…</string>
+    <string name="companion_test_ok">Connected to %1$s.</string>
+    <string name="companion_test_fail">Connection failed: %1$s</string>
+    <string name="companion_status_header">DriveSync status</string>
+    <string name="companion_log_header">Recent activity</string>
+    <string name="companion_status_idle">Status: Waiting for first sync</string>
+    <string name="companion_status_syncing">Status: Syncing now…</string>
+    <string name="companion_status_ok">Last sync: %1$s — OK (%2$d changes)</string>
+    <string name="companion_status_fail">Last attempt: %1$s — Failed: %2$s</string>
 </resources>

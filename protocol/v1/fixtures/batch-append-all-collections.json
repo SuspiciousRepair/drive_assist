@@ -1,0 +1,384 @@
+{
+  "protocol_version": 1,
+  "encoding": "plain",
+  "batch_id": "b-01941234-7b1c-7d9a-8a11-3b7c8d9e0f12",
+  "mode": "append",
+  "dataset_epoch": "e7f2a8c1-44b0-4d91-9b0d-8e5210c19d44",
+  "base_seq": 0,
+  "next_seq": 11,
+  "has_more": false,
+  "sent_at_ms": 1795914122500,
+  "ack_inbox_ids": [],
+  "vehicle_state": {
+    "vin_suffix": "DEMO01",
+    "model": "Geely EX2 (IHU629G)",
+    "app_version": "0.5.0",
+    "app_version_code": 50,
+    "db_version": 41,
+    "timezone": "America/Sao_Paulo",
+    "currency": "BRL",
+    "captured_ms": 1795914122000,
+    "live": {
+      "parked": true,
+      "is_charging": false,
+      "soc_pct": 78,
+      "soc_raw_pct": 78.4,
+      "odo_km": 18422.6,
+      "range_km": 312.0,
+      "outside_temp_c": 22.5,
+      "lat": -23.55052,
+      "lon": -46.63331,
+      "hv_soh_pct": 98.6,
+      "aux_12v_v": 12.8,
+      "aux_12v_phase": "RESTING",
+      "aux_12v_health": "GOOD",
+      "active_trip": null,
+      "active_charge": null,
+      "active_valet": null
+    },
+    "schedule_config": {
+      "updated_ms": 1795800000000,
+      "balance_days": 30,
+      "tire_pressure_days": 30,
+      "cold_snap_enabled": true,
+      "tire_rotation_km": 10000,
+      "service_km": 20000,
+      "service_months": 12,
+      "cabin_filter_km": 20000,
+      "cabin_filter_months": 12,
+      "brake_fluid_km": 40000,
+      "brake_fluid_months": 24,
+      "coolant_km": 80000,
+      "coolant_months": 48,
+      "gear_oil_km": 80000,
+      "gear_oil_months": 48,
+      "wipers_months": 12,
+      "battery_12v_months": 48,
+      "pickup_ms": 1759276800000,
+      "pickup_km": 12.0,
+      "extras": {
+        "POLISHING": { "km": 0, "months": 0, "days": 90 }
+      }
+    }
+  },
+  "changes": [
+    {
+      "seq": 1,
+      "collection": "daily_stat",
+      "uid": "2026-11-28",
+      "op": "upsert",
+      "updated_ms": 1795910000000,
+      "data": {
+        "date": "2026-11-28",
+        "frozen": true,
+        "first_odo_km": 18380.1,
+        "last_odo_km": 18422.6,
+        "distance_km": 42.5,
+        "first_battery_pct": 89,
+        "last_battery_pct": 78,
+        "min_battery_pct": 74,
+        "max_battery_pct": 89,
+        "avg_speed_kmh": 34.2,
+        "max_speed_kmh": 94.0,
+        "driving_minutes": 74.5,
+        "moving_minutes": 61.2,
+        "min_temp_c": 18.0,
+        "avg_temp_c": 22.1,
+        "max_temp_c": 26.5,
+        "ascent_m": 412.0,
+        "descent_m": 398.0,
+        "trip_count": 3,
+        "charge_count": 1,
+        "charge_kwh": 21.84,
+        "charge_cost": 42.80,
+        "discharge_kwh": 6.42,
+        "regen_kwh": 1.18,
+        "net_kwh": 5.24,
+        "energy_source": "MEASURED",
+        "used_pct": 14.2,
+        "hourly_speed_km": [
+          [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+          [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+          [6.2, 8.4, 0, 0], [4.0, 2.5, 5.0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+          [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0],
+          [0, 0, 0, 0], [0, 0, 0, 0], [8.2, 8.2, 0, 0], [0, 0, 0, 0],
+          [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]
+        ],
+        "speed_buckets": [
+          { "label": "0-40", "distance_km": 18.4, "kwh_per_100km": 11.8 },
+          { "label": "40-80", "distance_km": 19.1, "kwh_per_100km": 12.6 },
+          { "label": "80-120", "distance_km": 5.0, "kwh_per_100km": 15.1 },
+          { "label": "120+", "distance_km": 0.0, "kwh_per_100km": 0.0 }
+        ],
+        "heat": {
+          "batt_t_min_c": 24.0,
+          "batt_t_max_c": 31.0,
+          "batt_t_max_ms": 1795890000000,
+          "batt_t_avg_c": 27.2,
+          "full_count": 0,
+          "full_ms": 0,
+          "full_longest_ms": 0,
+          "below10_ms": 0,
+          "below20_ms": 0,
+          "out_t_min_c": 18.0,
+          "out_t_max_c": 26.5
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "collection": "trip",
+      "uid": "2d91f43a-8c34-54ab-9e01-764b211a8c12",
+      "op": "upsert",
+      "updated_ms": 1795911605000,
+      "data": {
+        "start_ms": 1795909200000,
+        "end_ms": 1795911600000,
+        "duration_s": 2400,
+        "moving_s": 2040,
+        "in_valet": false,
+        "distance_km": 21.4,
+        "odo_start_km": 18401.2,
+        "odo_end_km": 18422.6,
+        "soc_start_pct": 85,
+        "soc_end_pct": 78,
+        "soc_raw_start_pct": 85.2,
+        "soc_raw_end_pct": 78.4,
+        "max_speed_kmh": 94.0,
+        "avg_temp_c": 22.0,
+        "ascent_m": 210.0,
+        "descent_m": 185.0,
+        "spent_kwh": 3.18,
+        "regen_kwh": 0.62,
+        "net_kwh": 2.56,
+        "estimated_net_kwh": 2.65,
+        "energy_source": "OBD_MEASURED",
+        "energy_segments": [
+          { "start_ms": 1795909200000, "end_ms": 1795911600000, "source": "MEASURED", "net_kwh": 2.56 }
+        ],
+        "energy_split": {
+          "drive_kwh": 2.04,
+          "climate_kwh": 0.34,
+          "other_kwh": 0.18,
+          "motor_out_kwh": 2.79,
+          "motor_regen_kwh": 0.75
+        },
+        "scores": {
+          "road_score": 88,
+          "driver_score": 94,
+          "road_bumps": 2,
+          "hard_brakes": 0,
+          "hard_accels": 1,
+          "hard_corners": 0
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "collection": "trip_route",
+      "uid": "2d91f43a-8c34-54ab-9e01-764b211a8c12",
+      "op": "upsert",
+      "updated_ms": 1795911605000,
+      "data": {
+        "trip_uid": "2d91f43a-8c34-54ab-9e01-764b211a8c12",
+        "t0_ms": 1795909200000,
+        "columns": [
+          "dt_s", "lat", "lon", "alt_m", "speed_kmh", "bearing", "accuracy_m",
+          "drive_mode", "regen_mode", "power_kw", "spent_kwh", "regen_kwh",
+          "road_rms_z", "road_peak_z"
+        ],
+        "points": [
+          [0, -23.54101, -46.62812, 761.2, 18.4, 142.0, 4.5, 0, 2, 12.4, 0.01, 0.0, 0.21, 0.45],
+          [5, -23.54142, -46.62849, 762.0, 36.1, 145.0, 4.0, 0, 2, 19.2, 0.04, 0.0, 0.18, 0.39]
+        ],
+        "park_stops": [
+          { "start_ms": 1795910100000, "end_ms": 1795910144000 }
+        ]
+      }
+    },
+    {
+      "seq": 4,
+      "collection": "trip_edit",
+      "uid": "a112c334-1204-4f10-8112-9c8811002233",
+      "op": "upsert",
+      "updated_ms": 1795912000000,
+      "data": {
+        "kind": "join",
+        "trip_uid": null,
+        "start_ms": 1795902000000,
+        "end_ms": 1795911600000,
+        "created_ms": 1795912000000
+      }
+    },
+    {
+      "seq": 5,
+      "collection": "charge_session",
+      "uid": "8f21b1e4-6b3e-5a12-8b91-1f8e2b3c4d5e",
+      "op": "upsert",
+      "updated_ms": 1795825805000,
+      "data": {
+        "start_ms": 1795820400000,
+        "end_ms": 1795825800000,
+        "soc_start_pct": 28,
+        "soc_end_pct": 80,
+        "kwh": 21.84,
+        "kwh_battery": 20.12,
+        "avg_power_kw": 14.56,
+        "max_charge_v": 402.0,
+        "is_dcfc": true,
+        "samples": 180,
+        "odo_start_km": 18380.1,
+        "cost": 42.80,
+        "dismissed": false,
+        "lat": -23.55052,
+        "lon": -46.63331,
+        "curve": {
+          "t0_ms": 1795820400000,
+          "columns": ["dt_s", "power_kw", "charge_v", "charge_a", "soc_pct", "batt_temp_c", "out_temp_c"],
+          "points": [
+            [0, 38.4, 392.0, 98.0, 28, 25.0, 22.0],
+            [60, 44.1, 396.0, 111.4, 30, 26.0, 22.0]
+          ]
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "collection": "valet_session",
+      "uid": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "op": "upsert",
+      "updated_ms": 1795885405000,
+      "data": {
+        "start_ms": 1795880000000,
+        "end_ms": 1795885400000,
+        "start_odo_km": 18398.0,
+        "end_odo_km": 18401.2,
+        "start_soc_pct": 86,
+        "end_soc_pct": 85,
+        "max_speed_kmh": 41.5,
+        "max_power_kw": 28.4,
+        "scores": {
+          "road_score": 91,
+          "driver_score": 89,
+          "road_bumps": 1,
+          "hard_brakes": 0,
+          "hard_accels": 0,
+          "hard_corners": 0
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "collection": "toll_booth",
+      "uid": "f4c1a002-1122-44aa-9988-776655443322",
+      "op": "upsert",
+      "updated_ms": 1795891000000,
+      "data": {
+        "source": "osm",
+        "external_id": "node/123456789",
+        "name": "Praca de Pedagio Anhanguera Km 26",
+        "operator": "AutoBAn",
+        "kind": "PLAZA",
+        "lat": -23.41234,
+        "lon": -46.81234,
+        "radius_m": 80.0,
+        "bearing_deg": 315.0,
+        "bearing_tol_deg": 45.0,
+        "charge_raw": "13.20 BRL",
+        "catalog_price": 13.20,
+        "user_price": 13.50,
+        "check_date": "2026-10-01",
+        "enabled": true,
+        "updated_ms": 1795891000000
+      }
+    },
+    {
+      "seq": 8,
+      "collection": "toll_passage",
+      "uid": "0b5a4d91-3344-55bb-8899-aabbccddeeff",
+      "op": "upsert",
+      "updated_ms": 1795910405000,
+      "data": {
+        "trip_uid": "2d91f43a-8c34-54ab-9e01-764b211a8c12",
+        "booth_uid": "f4c1a002-1122-44aa-9988-776655443322",
+        "ts_ms": 1795910400000,
+        "lat": -23.41235,
+        "lon": -46.81233,
+        "speed_kmh": 38.0,
+        "booth_name": "Praca de Pedagio Anhanguera Km 26",
+        "booth_kind": "PLAZA",
+        "cost": 13.50,
+        "dismissed": false,
+        "source": "gps"
+      }
+    },
+    {
+      "seq": 9,
+      "collection": "parking_cost",
+      "uid": "550e8400-e29b-41d4-a716-446655440000",
+      "op": "upsert",
+      "updated_ms": 1795901100000,
+      "data": {
+        "start_ms": 1795895000000,
+        "end_ms": 1795901000000,
+        "valet_uid": null,
+        "cost": 18.00,
+        "place_name": "Estacionamento Central",
+        "kind": "lot",
+        "note": null,
+        "lat": -23.55110,
+        "lon": -46.63410,
+        "updated_ms": 1795901100000
+      }
+    },
+    {
+      "seq": 10,
+      "collection": "diary_entry",
+      "uid": "d92f1a01-9a11-4b22-8c33-112233445566",
+      "op": "upsert",
+      "updated_ms": 1795810005000,
+      "data": {
+        "ts_ms": 1795810000000,
+        "kind": "INCIDENT",
+        "category": "INCIDENT",
+        "status": "OPEN",
+        "odo_km": 18350.0,
+        "outside_temp_c": 23.0,
+        "lat": -23.55912,
+        "lon": -46.65123,
+        "cost": null,
+        "title": "Deep pothole near tunnel exit",
+        "note": "Front-right impact at 52 km/h",
+        "tags": "Front-R,Bumps",
+        "parent_uid": null,
+        "clip_name": "diary_20261127_141200.mp4",
+        "clip_blob_sha256": "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b",
+        "clip_bytes": 4192834,
+        "meta": {
+          "peakG": 1.84,
+          "speedKmh": 52.0
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "collection": "health_reading",
+      "uid": "aux12v:1795905000000:RESTING",
+      "op": "upsert",
+      "updated_ms": 1795905001000,
+      "data": {
+        "metric": "aux_12v",
+        "ts_ms": 1795905000000,
+        "odo_km": 18401.2,
+        "voltage_v": 12.7,
+        "phase": "RESTING",
+        "dcdc_active": false,
+        "dcdc_amps": null,
+        "outside_temp_c": 19.5,
+        "parked_hours": 10.4,
+        "soh_pct": null,
+        "source": "vhal"
+      }
+    }
+  ]
+}
