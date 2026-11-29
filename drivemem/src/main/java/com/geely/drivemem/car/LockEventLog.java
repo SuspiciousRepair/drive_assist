@@ -65,7 +65,7 @@ public final class LockEventLog {
         }
     }
 
-    private static synchronized void write(Context c, String msg) {
+    static synchronized void write(Context c, String msg) {
         Log.i(TAG, "car: " + msg);
         try {
             File dir = c.getExternalFilesDir(null);

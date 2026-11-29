@@ -25,6 +25,11 @@
   off. Not car-tested with a real pairing.
 
 ### Fixed
+- **The cluster no longer stays light at night (or dark by day) after a
+  start.** When the day/night switch time passed while the car was off, the
+  screen behind the wheel kept the old mode. After each car start, ModeHelper
+  now sends it the head unit's mode, 15 s and 90 s after the start, and
+  writes each send to `car-events.log`. Not car-tested.
 - **CarPlay no longer shows as connected with no phone.** The app took the
   car's CarPlay music link as a sign of a phone; the car keeps that link
   with no phone at all.

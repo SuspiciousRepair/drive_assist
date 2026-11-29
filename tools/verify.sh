@@ -75,7 +75,9 @@ javac -d "$MH_OUT" \
   modehelper/src/com/geely/modehelper/BtPinPolicy.java \
   modehelper/test/com/geely/modehelper/BtPinPolicyTest.java \
   modehelper/src/com/geely/modehelper/RecordPolicy.java \
-  modehelper/test/com/geely/modehelper/RecordPolicyTest.java
+  modehelper/test/com/geely/modehelper/RecordPolicyTest.java \
+  modehelper/src/com/geely/modehelper/ClusterDayNight.java \
+  modehelper/test/com/geely/modehelper/ClusterDayNightTest.java
 # The dashcam's own: parked motion (gate, events, pre-roll, the stalled
 # decoder), the segment files, the recorder's state and restarts, the
 # subtitle line and its brake pedal.
@@ -97,6 +99,7 @@ java -cp "$MH_OUT" com.geely.modehelper.BacklightPolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.CarCapsTest
 java -cp "$MH_OUT" com.geely.modehelper.CompiledCodeTest
 java -cp "$MH_OUT" com.geely.modehelper.BtPinPolicyTest
+java -cp "$MH_OUT" com.geely.modehelper.ClusterDayNightTest
 rm -rf "$MH_OUT"; MH_OUT=""   # explicit before exec replaces this shell
 echo "modehelper policy tests: OK"
 

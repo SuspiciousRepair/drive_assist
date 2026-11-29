@@ -213,6 +213,6 @@ except the SoC-based driving energy, which is marked "estimated".
 | `files/obd2-events.log` | why the dongle gave nothing: connect failures, link lost, rounds with no answer (with the dongle's raw answer) | on each change; a repeat at most once a minute (1 MB, then restarts) |
 | `files/abrp-attempt.log` | every ABRP send and its payload | while ABRP is on (5 MB, then restarts) |
 | `files/can-events.log` | "Exact energy" (CAN): the app's link to the CAN reader, modehelper's reports (started and why, failed), and each trip with no split and why (for example "app restarted 18 min into the trip") | on each change, with "Exact energy" on; the same line at most once per 10 min (1 MB, then restarts) |
-| `files/car-events.log` | when the car was locked and unlocked (`LockEventLog`), from `car.door_lock` | one line per change of the whole car (1 MB, then restarts) |
+| `files/car-events.log` | when the car was locked and unlocked (`LockEventLog`), from `car.door_lock`; ModeHelper's cluster lines (`HelperEvents`): the car's own day/night message, and the head unit's mode sent to the cluster after a car start | one line per change of the whole car; two cluster lines per start, at 15 s and 90 s (1 MB, then restarts) |
 
 `files/` is `Android/data/com.geely.drivemem/files/` on the car's storage.
