@@ -3,7 +3,7 @@ package com.geely.modehelper;
 /** Pure dashcam recording mode, buffer preset, and trigger policy.
  *
  * Plain Java (zero Android dependencies) so every state transition is tested
- * on a desktop JVM. See plan/active/DASHCAM-EVENTS-MODE-PLAN.md. */
+ * on a desktop JVM. See plan/archive/implemented/DASHCAM-EVENTS-MODE-PLAN.md. */
 final class RecordPolicy {
     static final String MODE_OFF = "off";
     static final String MODE_EVENTS = "events";

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.0] — 2026-11-29
+
 ### Added
 - **Finger gestures (Config → Gestures).** Three fingers up or down change
   the car's temperature by 1 °C; right or left change its fan by one level.
