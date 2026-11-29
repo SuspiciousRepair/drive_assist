@@ -64,7 +64,8 @@ public final class GestureWindow implements Window.Callback {
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) on = com.geely.drivemem.util.Prefs.getGesturesOn(ctx);
+        // Off (Config switch, or Valet Mode): every finger goes to the screen as usual.
+        if (action == MotionEvent.ACTION_DOWN) on = GestureActions.active(ctx);
         if (!on) return inner.dispatchTouchEvent(e);
 
         int n = e.getPointerCount();

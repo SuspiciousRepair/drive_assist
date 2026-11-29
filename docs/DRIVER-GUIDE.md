@@ -376,7 +376,8 @@ Set them in **Config → Gestures**:
   local network.
 - **Valet Mode and the PIN**: while Valet Mode is on, the home screen shows
   only Climate and the Valet card, the music volume goes to zero, and Config
-  is closed (with a PIN set, the PIN opens it). Under **Config → Security** you can set a PIN of 4 to 6 digits
+  is closed (with a PIN set, the PIN opens it). The floating panel shows only
+  the climate, and finger gestures are off. Under **Config → Security** you can set a PIN of 4 to 6 digits
   and choose what it guards: ending Valet Mode, opening Config, or both. With
   no PIN set, nothing asks for one. The PIN is not asked while the car sees
   something of yours: your iPhone on the USB cable, a known Wi-Fi router, or a

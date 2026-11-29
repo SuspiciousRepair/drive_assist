@@ -74,6 +74,10 @@
   off. Not car-tested with a real pairing.
 
 ### Fixed
+- **Valet Mode hides more.** The floating panel over other apps no longer
+  shows Turbo, Regen, AVAS or the dashcam button in Valet Mode, as the home
+  screen already did. Finger gestures are off in Valet Mode. Not
+  car-tested.
 - **A downhill trip shows its real efficiency.** When regen gave back more
   than the trip used, the battery ends a little fuller. The efficiency now
   shows that, below zero (for example -5 Wh/km), in the trip list, the
