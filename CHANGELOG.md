@@ -25,6 +25,10 @@
   car-tested.
 
 ### Changed
+- **The comfort ruler shows a hotter or colder setpoint.** When the climate is
+  between marks (set on the car's own screen, or by a 3-finger swipe), the
+  hollow mark now sits where its heating or cooling effort is. A car set to
+  27–30 °C shows on W3–W4, not on W2. Taps work as before.
 - **A trip can be opened and edited as soon as you put the car in P.**
   Before, the trip showed only 75 s later. The 75 s wait stays: if you drive
   again inside it, it is still the same trip. If you edit a trip, a toll or

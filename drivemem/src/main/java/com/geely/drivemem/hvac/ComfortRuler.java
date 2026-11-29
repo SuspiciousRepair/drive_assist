@@ -312,7 +312,9 @@ public class ComfortRuler {
     private void show(EffortTable.State s) {
         EffortTable.Fit f = EffortTable.fit(table, s);
         cur = s;
-        level = f.level;
+        // Hollow states show at the mark of nearest effort (EffortTable.shown);
+        // taps still step from the fit, through cur.
+        level = EffortTable.shown(table, s);
         approx = !f.exact;
         direction = s.power ? s.direction : 0;
         status = describe(level);

@@ -77,9 +77,18 @@ and lower cools, 26 and higher heats.
 
 ## 4. A tap when the car is not on a mark
 
-A change on the car's own climate screen can leave the car between marks.
-`EffortTable.fit()` shows the mark with the fewest settings out of line, and the
-ruler draws it hollow.
+A change on the car's own climate screen (or a 3-finger swipe in "Car climate"
+mode) can leave the car between marks. The ruler then draws a hollow mark at the
+mark of nearest **effort** (`EffortTable.shown()`): one point per fan step, one
+per degree past the side's own setpoints (below 24 °C cooling, above 26 °C
+heating, only while the machine runs), 2 for the A/C machine on the cool side,
+1 for recirculation, and 1.5 (cooling) or 1 (heating) for air on the face. The
+effort grows mark by mark, so a car set hotter than 26 °C shows further up the
+warm side. Before this, the hollow mark was the one with the fewest settings out
+of line, and 27, 28 or 30 °C all stayed on W2 (car, 2026-11-29).
+
+The tap below still starts from that fewest-out-of-line mark
+(`EffortTable.fit()`); only the drawing uses the effort.
 
 Every setting has its own place on the list. Then (`EffortTable.step()`):
 

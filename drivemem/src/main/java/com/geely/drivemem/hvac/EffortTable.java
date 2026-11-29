@@ -241,6 +241,50 @@ public final class EffortTable {
         return new Fit(cold ? best : -best, bestMiss == 0);
     }
 
+    /**
+     * The mark the ruler SHOWS for a state: its {@link #fit} when exact; when
+     * not, the mark on the same side whose effort is nearest the state's
+     * (the lower mark on a tie). Drawn hollow either way.
+     *
+     * Why not the fit: the fit counts settings out of line, and every warm
+     * mark up to W3 is at 26 C, so a car set to 27, 28 or 30 C stayed on its
+     * mark (seen on the car 2026-11-29, a 3-finger swipe to 27 C left W2).
+     * More heat must show as more heat. Only what is drawn changes: a tap
+     * still steps from the fit ({@link #step}).
+     */
+    public static int shown(Column[] table, State s) {
+        Fit f = fit(table, s);
+        if (f.exact || f.level == 0) return f.level;
+        boolean cold = f.level > 0;
+        float e = effort(s, cold);
+        int best = 1;
+        float bestD = Float.MAX_VALUE;
+        for (int k = 1; k <= max(cold); k++) {
+            float d = Math.abs(effort(State.of(side(table, cold, k)), cold) - e);
+            if (d < bestD) { bestD = d; best = k; }
+        }
+        return cold ? best : -best;
+    }
+
+    /**
+     * How hard a state works, on one side, as a number that grows mark by
+     * mark along that side's list (C1 2.5 ... C10 19.5; W1 1 ... W5 13).
+     * Each fan step is 1; a degree of setpoint past the side's own marks
+     * (below 24 C cooling, above 26 C heating) is 1, counted only while the
+     * machine runs; the A/C machine on the cool side is 2, recirculation 1,
+     * air on the face 1.5 cooling and 1 heating.
+     */
+    static float effort(State s, boolean cold) {
+        if (!s.power) return 0;
+        boolean face = s.direction == DIR_FACE || s.direction == DIR_FACE_FEET;
+        boolean sp = s.machine && !Float.isNaN(s.setpointC);
+        if (cold) {
+            return s.fan + (s.machine ? 2 : 0) + (s.recirc ? 1 : 0) + (face ? 1.5f : 0)
+                 + (sp ? 24f - s.setpointC : 0);
+        }
+        return s.fan + (face ? 1 : 0) + (sp ? s.setpointC - 26f : 0);
+    }
+
     // Which side of the ruler the car is on. With the machine on: the setpoint
     // against MIDDLE_C, the point where the machine itself reverses. NOT against
     // the outside temperature: on a cool evening a cold setpoint is not below
