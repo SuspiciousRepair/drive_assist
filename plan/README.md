@@ -8,7 +8,6 @@ work look pending.
 ## Active
 
 - [Dashcam reliability](active/DASHCAM-RELIABILITY-ROADMAP.md)
-- [Dashcam events mode, triggers and config redesign](active/DASHCAM-EVENTS-MODE-PLAN.md)
 - [Smarter dashcam sessions](active/DASHCAM-SMART-SESSIONS-ROADMAP.md)
 - [Parked monitoring](active/PARKED-MONITORING-PLAN.md) and its
   [on-car test protocol](active/PARKED-MONITORING-CAR-TEST-PROTOCOL.md).
@@ -39,6 +38,7 @@ work look pending.
 - [CAN energy](archive/implemented/CAN-ENERGY-ROADMAP.md)
 - [Fake-car fixtures](archive/implemented/CAR-TEST-FIXTURES.md)
 - [Charge statistics overview](archive/implemented/CHARGE-STATS-OVERVIEW-ROADMAP.md)
+- [Dashcam events mode, triggers and config redesign](archive/implemented/DASHCAM-EVENTS-MODE-PLAN.md)
 - [Home drive and parked cards](archive/implemented/HOME-DRIVE-CARDS-ROADMAP.md)
 - [ModeHelper watchdog](archive/implemented/MODEHELPER-WATCHDOG-ROADMAP.md)
 - [Right-hand-drive layout](archive/implemented/RIGHT-HAND-DRIVE-ROADMAP.md)
