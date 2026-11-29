@@ -141,7 +141,12 @@ On the statistics page, tap a finished trip (in **P**) to open its route:
   on arrival (or **+ Add parking**), and the trip's tolls + parking.
 - **Trip numbers.** Distance, moving and stopped time, average and top speed,
   energy, Wh/km, battery start and end, climb and descent, lowest and
-  highest point, outside temperature.
+  highest point, outside temperature. Wh/km shows here only when the trip
+  has no **Energy by use** chart, because the chart already gives it.
+- **Downhill trips.** Wh/km is the net value: energy used minus regen, over
+  the distance. A trip where regen gave back more than it used shows a
+  negative Wh/km, and its **Energy by use** chart shows the energy the
+  battery gained as a **To battery** part on the right.
 
 Routes are recorded with **Config → System → Trip routes** (on by default):
 one point every 5 s, only after 25 m of movement, with drive mode, regen

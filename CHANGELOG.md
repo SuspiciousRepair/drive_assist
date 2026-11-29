@@ -10,19 +10,40 @@
   They work on every Drive Assist screen. **Also on other apps' screens**
   (off at first) makes them work over the map, music, CarPlay and Android Auto too; that
   app also gets your fingers. The swipes can move the comfort ruler instead
-  of the car's own climate. The 3-finger fan swipe is car-tested; the rest
-  is not car-tested yet.
+  of the car's own climate. Over other apps' screens, a small touch reader
+  runs as root: ModeHelper starts it, and it only reads the touchscreen.
+  Not car-tested with Android Auto.
 - **Optional DriveSync v1 companion sync (build your own server).** Off by
   default, configured under **Config → Integrations → DriveCompanion**. Syncs
   daily stats, trips, GPS routes, charging sessions, tolls/parking, car diary
-  entries, battery health readings, and optional incident video clips atomically
+  entries, battery health readings, Valet stays, trip joins and splits, and the
+  trimmed Car Diary clips (only when the server offers `blobs.v1`) atomically
   over an open HTTP/JSON standard (`protocol/v1/`), and optionally accepts
-  two-way inbox edits (`inbox.v1`). Requires building or self-hosting your own
-  DriveSync v1 server. Upgrades local storage to `CarDb` v41 with an ordered
-  `sync_journal` outbox.
+  two-way inbox edits (`inbox.v1`): your server can then change charge,
+  parking and toll costs, toll places, diary entries, trip joins and splits,
+  and service intervals. It syncs every 5 minutes and after trips and charges,
+  on any network. While it is on, Phone access **Auto** does not start the
+  phone page on home Wi-Fi. The app now allows plain `http://` addresses;
+  use `https://`, because over plain HTTP the data and the token are not
+  encrypted. Requires building or self-hosting your own DriveSync v1 server.
+  Upgrades local storage to `CarDb` v41 with an ordered `sync_journal`
+  outbox. Not car-tested.
 - **Phone button on the left bar.** It shows while CarPlay or Android Auto
-  is connected. Touch it to go to that phone screen. Android Auto is not
-  car-tested.
+  is connected. Touch it to go to that phone screen. It does not show in
+  Valet Mode. Android Auto is not car-tested.
+- **Dashcam modes: Off, Events, Continuous (Config → Dashcam).** **Events**
+  keeps the last 6 s or 10 s in memory, with no writes to storage, and saves
+  a clip only on a trigger: an impact (with its side) above 10 km/h,
+  emergency braking above 15 km/h with the brake pedal, motion while parked
+  (with Park monitoring on), or the camera button. With Park monitoring off,
+  Events pauses 30 s after you shift to P. **Continuous** records 5-minute
+  clips as before; there an event only adds a tag to the subtitles. The
+  camera button on the left bar and on the floating panel starts a manual
+  recording. It is kept from rotation, and it stops at 30 minutes or when
+  the car goes off. Clips get tags and filters, and trimmed Car Diary clips
+  now come with their subtitles. Continuous stays the default; a car where
+  recording was off starts in Off. Real impacts and emergency braking are
+  not car-tested.
 
 ### Changed
 - **The comfort ruler shows a hotter or colder setpoint.** When the climate is
@@ -59,11 +80,12 @@
   car-tested.
 - **A downhill trip shows its real efficiency.** When regen gave back more
   than the trip used, the battery ends a little fuller. The efficiency now
-  shows that, below zero (for example -5 Wh/km). Before, it showed only the
-  energy spent (121 Wh/km on a trip with -0.0 kWh net).
+  shows that, below zero (for example -5 Wh/km), in the trip list, the
+  day's efficiency, the live trip badge and the CSV. Before, it showed only
+  the energy spent (121 Wh/km on a trip with -0.0 kWh net). Not car-tested.
 - **Energy by use chart: a battery that ended fuller.** It now shows on the
   right, as "To battery", and the two sides of the chart add up. Before, it
-  showed "Battery 0" and the right side came up short.
+  showed "Battery 0" and the right side came up short. Not car-tested.
 - **A charge left plugged in ends when the battery is full.** Before, the
   charge stayed open until the cable came out: the card still said
   "charging", and "Time at 100%" started only at unplug. Now, after 10

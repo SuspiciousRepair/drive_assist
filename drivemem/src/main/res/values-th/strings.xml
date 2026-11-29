@@ -371,7 +371,7 @@
     <string name="clips_mode_events">เหตุการณ์</string>
     <string name="clips_mode_continuous">ต่อเนื่อง</string>
     <string name="clips_modes_info_title">โหมดการบันทึกกล้องหน้ารถ</string>
-    <string name="clips_modes_info_body">ปิด — หยุดการทำงานของกล้องและตัวบันทึก ไม่มีคลิปถูกบันทึก\n\nเหตุการณ์ — เก็บวิดีโอ 6 หรือ 10 วินาทีล่าสุดไว้ใน RAM (ไม่เขียนหน่วยความจำตลอดเวลา) และบันทึกคลิปเฉพาะเมื่อเกิดเหตุการณ์: แรงกระแทก เบรกฉุกเฉิน ความเคลื่อนไหวขณะจอด หรือกดปุ่มกล้อง\n\nต่อเนื่อง — บันทึกคลิปวนซ้ำทีละ 5 นาทีตามขีดจำกัดพื้นที่ การตรวจจับเหตุการณ์และการบันทึกแบบกดเองยังคงทำงาน\n\nเฝ้าระวังขณะจอด — ทำงานเฉพาะเมื่อรถตื่นอยู่เท่านั้น (เปิดรถ ชาร์จ หรือโหมดจอดรถ) เมื่อรถเข้าสู่โหมดหลับ กล้อง 360 จะปิด</string>
+    <string name="clips_modes_info_body">ปิด — หยุดการทำงานของกล้องและตัวบันทึก ไม่มีคลิปถูกบันทึก\n\nเหตุการณ์ — เก็บวิดีโอ 6 หรือ 10 วินาทีล่าสุดไว้ใน RAM (ไม่เขียนหน่วยความจำตลอดเวลา) และบันทึกคลิปเฉพาะเมื่อเกิดเหตุการณ์: แรงกระแทก เบรกฉุกเฉิน ความเคลื่อนไหวขณะจอด (เมื่อเปิดเฝ้าระวังขณะจอด) หรือกดปุ่มกล้อง\n\nต่อเนื่อง — บันทึกคลิปทีละ 5 นาทีตามขีดจำกัดพื้นที่ เหตุการณ์จะเพิ่มป้ายกำกับในคำบรรยาย ปุ่มกล้องยังเริ่มการบันทึกแบบล็อกไว้ได้\n\nเฝ้าระวังขณะจอด — ทำงานเฉพาะเมื่อรถตื่นอยู่เท่านั้น (เปิดรถ ชาร์จ หรือโหมดจอดรถ) เมื่อรถเข้าสู่โหมดหลับ กล้อง 360 จะปิด</string>
     <string name="clips_status_standby">สแตนด์บาย (บัฟเฟอร์ RAM) · ไม่เขียนพื้นที่เก็บข้อมูล</string>
     <string name="clips_status_recording">กำลังบันทึกลงพื้นที่เก็บข้อมูล</string>
     <string name="clips_status_manual">กำลังบันทึกแบบกดเอง (ล็อกอัตโนมัติ)</string>
@@ -384,7 +384,7 @@
     <string name="clips_trigger_impact">แรงกระแทก / หลุม</string>
     <string name="clips_trigger_impact_off_warn">การตรวจจับแรงกระแทกปิดอยู่ — เปิดเพื่อบันทึกคลิปเมื่อตกหลุมหรือชน</string>
     <string name="clips_trigger_brake">เบรกฉุกเฉิน</string>
-    <string name="clips_trigger_brake_hint">บันทึกคลิปเมื่อ ESC หยุดฉุกเฉิน หรือเบรกกะทันหัน (&gt; 0.55 g พร้อมเหยียบเบรก)</string>
+    <string name="clips_trigger_brake_hint">เมื่อเร็วกว่า 15 กม./ชม. บันทึกคลิปเมื่อ ESC หยุดฉุกเฉิน หรือเบรกกะทันหันพร้อมเหยียบเบรก</string>
     <string name="clips_trigger_manual">ปุ่มบันทึกกล้อง</string>
     <string name="clips_trigger_manual_hint">แสดงปุ่มเริ่ม/หยุดบันทึกบนแถบด้านข้างและแผงลอย คลิปจะถูกล็อกไว้อัตโนมัติ</string>
     <string name="clips_storage_title">การจอดและพื้นที่เก็บข้อมูล</string>
@@ -717,7 +717,7 @@
     <string name="phone_mode_auto">อัตโนมัติ</string>
     <string name="phone_mode_on">เปิด</string>
     <string name="phone_mode_off_hint">หน้าเว็บทำงานเฉพาะตอนที่คิวอาร์โค้ดแสดงอยู่บนหน้าจอ</string>
-    <string name="phone_mode_auto_hint">หน้าเว็บทำงานด้วยเมื่อรถเชื่อมต่อ Wi-Fi ที่บ้าน (ตั้งค่าใน Wi-Fi และ ADB)</string>
+    <string name="phone_mode_auto_hint">หน้าเว็บทำงานด้วยเมื่อรถเชื่อมต่อ Wi-Fi ที่บ้าน (ตั้งค่าใน Wi-Fi และ ADB) ยกเว้นเมื่อเปิดซิงค์ DriveCompanion</string>
     <string name="phone_mode_on_hint">หน้าเว็บทำงานทุกครั้งที่รถเชื่อมต่อเครือข่าย ใช้ได้เฉพาะโทรศัพท์ที่สแกนคิวอาร์โค้ดแล้ว</string>
     <string name="phone_show_qr">แสดงคิวอาร์โค้ด</string>
     <string name="phone_forget">ลืมโทรศัพท์ที่จับคู่ไว้</string>
@@ -1157,7 +1157,7 @@
     <string name="int_companion_desc">สถิติ การเดินทาง การบำรุงรักษา และคลิปบนเซิร์ฟเวอร์ส่วนตัว</string>
     <string name="companion_header">เซิร์ฟเวอร์ DriveCompanion</string>
     <string name="companion_enable_label">ซิงค์กับ DriveCompanion</string>
-    <string name="companion_enable_hint">ปิดไว้เป็นค่าเริ่มต้น ส่งประวัติทั้งหมด บันทึกรถ และคลิปไปยังเซิร์ฟเวอร์ของคุณ และรับการแก้ไขกลับมา โดยจะพักโหมดอัตโนมัติของ PhoneServer ขณะเปิดใช้งาน</string>
+    <string name="companion_enable_hint">ส่งประวัติรถไปยังเซิร์ฟเวอร์ของคุณ และรับการแก้ไขกลับมา จะพักโหมดอัตโนมัติของการเข้าใช้งานจากโทรศัพท์</string>
     <string name="companion_field_url">URL เซิร์ฟเวอร์ (เช่น http://server:4060)</string>
     <string name="companion_field_vehicle_id">รหัสรถยนต์ (ไม่บังคับ)</string>
     <string name="companion_vehicle_id_hint">เว้นว่างเพื่อใช้รหัสอัตโนมัติ: %1$s</string>

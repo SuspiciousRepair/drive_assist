@@ -372,7 +372,7 @@
     <string name="clips_mode_events">Eventos</string>
     <string name="clips_mode_continuous">Contínua</string>
     <string name="clips_modes_info_title">Modos de gravação da dashcam</string>
-    <string name="clips_modes_info_body">Desligada — Câmeras e gravador ficam parados. Nenhum clipe é salvo.\n\nEventos — Mantém os últimos 6 s ou 10 s em RAM (sem escrita contínua no armazenamento) e grava um clipe apenas em um gatilho: impacto, frenagem de emergência, movimento estacionado ou botão da câmera.\n\nContínua — Grava clipes contínuos de 5 minutos dentro do limite de armazenamento. Os gatilhos de evento e a gravação manual protegida continuam funcionando.\n\nMonitoramento estacionado — Funciona apenas enquanto o carro estiver acordado (ligado, carregando ou Modo Estacionamento). Quando o carro dorme, as câmeras 360 desligam.</string>
+    <string name="clips_modes_info_body">Desligada — Câmeras e gravador ficam parados. Nenhum clipe é salvo.\n\nEventos — Mantém os últimos 6 s ou 10 s em RAM (sem escrita contínua no armazenamento) e grava um clipe apenas em um gatilho: impacto, frenagem de emergência, movimento estacionado (com o monitoramento estacionado ligado) ou botão da câmera.\n\nContínua — Grava clipes de 5 minutos dentro do limite de armazenamento. Um evento põe uma etiqueta nas legendas. O botão da câmera ainda inicia uma gravação protegida.\n\nMonitoramento estacionado — Funciona apenas enquanto o carro estiver acordado (ligado, carregando ou Modo Estacionamento). Quando o carro dorme, as câmeras 360 desligam.</string>
     <string name="clips_status_standby">Em espera (buffer RAM) · sem escrita no disco</string>
     <string name="clips_status_recording">Gravando no armazenamento</string>
     <string name="clips_status_manual">Gravação manual (protegida)</string>
@@ -385,7 +385,7 @@
     <string name="clips_trigger_impact">Impacto / solavanco</string>
     <string name="clips_trigger_impact_off_warn">A detecção de impacto está desligada — ative para salvar clipes em buracos e batidas.</string>
     <string name="clips_trigger_brake">Frenagem de emergência</string>
-    <string name="clips_trigger_brake_hint">Salva um clipe em parada de emergência do ESC ou frenagem brusca (&gt; 0,55 g com pedal de freio).</string>
+    <string name="clips_trigger_brake_hint">Acima de 15 km/h, salva um clipe em parada de emergência do ESC ou frenagem brusca com o pedal.</string>
     <string name="clips_trigger_manual">Botão gravar da câmera</string>
     <string name="clips_trigger_manual_hint">Mostra um botão Iniciar / Parar gravação na barra lateral e no painel flutuante. Gravações ficam protegidas.</string>
     <string name="clips_storage_title">Estacionamento e espaço</string>
@@ -713,7 +713,7 @@
     <string name="phone_mode_auto">Auto</string>
     <string name="phone_mode_on">Ligado</string>
     <string name="phone_mode_off_hint">A página só funciona enquanto o QR code está na tela.</string>
-    <string name="phone_mode_auto_hint">A página também funciona quando o carro está no Wi-Fi de casa (definido em Wi-Fi e ADB).</string>
+    <string name="phone_mode_auto_hint">A página também funciona no Wi-Fi de casa (definido em Wi-Fi e ADB). Não com a sincronização DriveCompanion ligada.</string>
     <string name="phone_mode_on_hint">A página funciona sempre que o carro está em uma rede. Só celulares que leram o QR code podem usá-la.</string>
     <string name="phone_show_qr">Mostrar QR code</string>
     <string name="phone_forget">Esquecer celulares</string>
@@ -1153,7 +1153,7 @@
     <string name="int_companion_desc">Estatísticas, viagens, manutenção e clipes em servidor próprio.</string>
     <string name="companion_header">Servidor DriveCompanion</string>
     <string name="companion_enable_label">Sincronizar com DriveCompanion</string>
-    <string name="companion_enable_hint">Desligado por padrão. Envia histórico completo, diário e clipes ao seu servidor e recebe edições de volta. Pausa o modo Automático do PhoneServer enquanto ligado.</string>
+    <string name="companion_enable_hint">Envia o histórico do carro ao seu servidor, que pode mandar edições de volta. Pausa o Automático do Acesso pelo celular.</string>
     <string name="companion_field_url">URL do servidor (ex.: http://servidor:4060)</string>
     <string name="companion_field_vehicle_id">ID do veículo (opcional)</string>
     <string name="companion_vehicle_id_hint">Deixe vazio para usar o ID automático: %1$s</string>
