@@ -88,6 +88,8 @@ public final class DriveMemApplication extends Application {
         CarplayState.ensureSubscribed(this);
         com.geely.drivemem.util.SecurityLock.ensureSubscribed(this);
         com.geely.drivemem.state.TollTracker.ensureSubscribed(this);
+        // ModeHelper's lines (the cluster's day/night after a start) for car-events.log.
+        com.geely.drivemem.car.HelperEvents.ensureRegistered(this);
     }
 
     /** True for the app's main process (no ":suffix"). An unknown name counts

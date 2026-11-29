@@ -94,8 +94,15 @@ public class ModeHelperService extends Service {
     private boolean regenHoldSawHigh = false;
     private long regenHoldSince = 0L;
 
+    // The cluster's day/night after each start (ClusterDayNight).
+    private final ClusterDayNight cluster = new ClusterDayNight();
+    /** Drive Assist's car-events.log takes these lines (its HelperEvents). */
+    static final String CAR_EVENT = "com.geely.drivemem.CAR_EVENT";
+    private android.app.PendingIntent eventProof;
+
     private void openRestoreWindow(String why) {
         long now = android.os.SystemClock.elapsedRealtime();
+        synchronized (cluster) { cluster.start(now); }
         windowOpenedMs = now;
         restoreUntil = now + RestorePolicy.WINDOW_MS;
         synchronized (tickLock) {
@@ -107,6 +114,7 @@ public class ModeHelperService extends Service {
 
     private void closeRestore(String why) {
         restoreUntil = 0L;
+        synchronized (cluster) { cluster.cancel(); }
         synchronized (tickLock) {
             armModesNow = false;
             cancelModesNow = true;
@@ -115,6 +123,42 @@ public class ModeHelperService extends Service {
             regenHoldSawHigh = false;
         }
         Log.i(TAG, "modes: " + why + ", restore stopped");
+    }
+
+    // The cluster's day/night after a start: the head unit's mode, sent at
+    // ClusterDayNight.SEND_AT_MS and logged. Not while the car is off (a
+    // door opened): the car-on edge starts it again.
+    private void syncCluster() {
+        if (RestorePolicy.knownOff(lastVehicleState) || !car.isReady()) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        String line;
+        synchronized (cluster) {
+            if (!cluster.due(now)) return;
+            cluster.sent();
+            Integer mode = ClusterDayNight.modeFor(uiMode());
+            boolean wrote = mode != null && car.writeIntProp(ClusterDayNight.PROP, 0, mode);
+            line = cluster.line(mode, wrote, now);
+        }
+        carEvent(line);
+    }
+
+    private int uiMode() {
+        try { return getResources().getConfiguration().uiMode; } catch (Throwable t) { return 0; }
+    }
+
+    // One line for Drive Assist's car-events.log, and logcat. The
+    // PendingIntent proves the sender, as BrakeSignal does the other way.
+    private void carEvent(String line) {
+        Log.i(TAG, line);
+        try {
+            if (eventProof == null) {
+                eventProof = android.app.PendingIntent.getBroadcast(this, 7,
+                    new Intent(CAR_EVENT + ".FROM").setPackage(getPackageName()),
+                    android.app.PendingIntent.FLAG_IMMUTABLE);
+            }
+            sendBroadcast(new Intent(CAR_EVENT).setPackage(CanReader.DRIVEMEM)
+                .putExtra("line", line).putExtra(BrakeSignal.EXTRA_FROM, eventProof));
+        } catch (Throwable t) { Log.w(TAG, "car event: " + t); }
     }
 
     // The car's on/off signal (#130, #201). The screen can wake long before
@@ -374,6 +418,15 @@ public class ModeHelperService extends Service {
                     stopForShutdown(String.valueOf(it.getAction()));
                 }
             }, down);
+            // The car's own day/night message to the cluster: logged, so the
+            // log shows whether it came after a start (ClusterDayNight).
+            registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent it) {
+                    synchronized (cluster) { cluster.themeMessage(android.os.SystemClock.elapsedRealtime()); }
+                    carEvent("cluster: theme message from the car, head unit "
+                        + ClusterDayNight.name(ClusterDayNight.modeFor(uiMode())));
+                }
+            }, new IntentFilter(ClusterDayNight.THEME_CHANGED));
             // OEM translations: a crash of a car app we patched takes its copy away.
             try { OemText.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "oem text watch: " + t); }
             // A BT_PAIR PIN mount left by a helper that died half-way comes off.
@@ -440,6 +493,8 @@ public class ModeHelperService extends Service {
 
     private void pollLoop() {
         compileAtStart();
+        // A fresh helper (after a boot or a crash) sends the cluster's mode too.
+        synchronized (cluster) { cluster.start(android.os.SystemClock.elapsedRealtime()); }
         while (running) {
             try {
                 if (!car.isReady()) car.connect(getApplicationContext());
@@ -466,6 +521,7 @@ public class ModeHelperService extends Service {
                     lastSleepMs = slept;
                     watchVehicleState();
                     watchScreen();
+                    syncCluster();
                     boolean window = RestorePolicy.inWindow(
                         android.os.SystemClock.elapsedRealtime(), restoreUntil);
                     enforceModes(parked);
