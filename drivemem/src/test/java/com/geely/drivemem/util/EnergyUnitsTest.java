@@ -16,4 +16,10 @@ public class EnergyUnitsTest {
         assertEquals(150.0, EnergyUnits.whPerKm(1.5, 10), 1e-9);
         assertTrue(Double.isNaN(EnergyUnits.whPerKm(1.5, 0)));
     }
+
+    // A downhill trip just under zero reads "0", not "-0".
+    @Test public void wholeWhHasNoMinusZero() {
+        assertEquals("0", EnergyUnits.wholeWh(-0.4));
+        assertEquals("-5", EnergyUnits.wholeWh(-5.3));
+    }
 }

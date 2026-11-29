@@ -21,5 +21,8 @@ public final class EnergyUnits {
     public static String number(double kwh100km) { return wholeWh(whPerKm(kwh100km)); }
 
     /** A Wh/km value, whole: "152". */
-    public static String wholeWh(double whPerKm) { return String.format(Locale.US, "%.0f", whPerKm); }
+    public static String wholeWh(double whPerKm) {
+        String s = String.format(Locale.US, "%.0f", whPerKm);
+        return "-0".equals(s) ? "0" : s;   // -0.4 rounds to "-0"
+    }
 }

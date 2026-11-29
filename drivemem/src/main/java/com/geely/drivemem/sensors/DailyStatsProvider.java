@@ -524,7 +524,7 @@ public final class DailyStatsProvider {
         DayOverview total = aggregate(days, label);
         // Never on a single day: a day you charge but barely drive is too
         // noisy for this (issue #21).
-        if (dates.size() > 1 && total.efficiencyKwh100km <= 0) {
+        if (dates.size() > 1 && total.efficiencyKwh100km == 0) {
             applyChargeFallback(total, periodBatteryChargeKwh(ctx, dates));
         }
         return new PeriodOverview(total, days, label);
@@ -535,7 +535,7 @@ public final class DailyStatsProvider {
      * the battery-side energy charged inside the period's exact bounds --
      * see periodBatteryChargeKwh. Pure, for tests. */
     public static void applyChargeFallback(DayOverview total, double batteryChargeKwh) {
-        if (total.efficiencyKwh100km > 0) return;
+        if (total.efficiencyKwh100km != 0) return;
         double v = DrivingConsumption.chargeBasedKwh100km(total.distanceKm, batteryChargeKwh,
             total.firstBatteryPct, total.lastBatteryPct);
         total.chargeBasedKwh100km = v;

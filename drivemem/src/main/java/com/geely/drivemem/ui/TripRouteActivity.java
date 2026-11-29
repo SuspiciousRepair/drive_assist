@@ -573,7 +573,7 @@ public class TripRouteActivity extends Activity {
         // trips with no chart.
         if (!chart) {
             stat(R.string.session_stat_efficiency,
-                eff > 0 ? Style.valueWithUnit(com.geely.drivemem.util.EnergyUnits.number(eff), null,
+                eff != 0 ? Style.valueWithUnit(com.geely.drivemem.util.EnergyUnits.number(eff), null,
                     com.geely.drivemem.util.EnergyUnits.WH_PER_KM, Style.UNIT_SCALE_ROW) : "—", null);
         }
         stat(R.string.session_stat_battery, socStart >= 0 && socEnd >= 0

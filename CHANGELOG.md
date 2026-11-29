@@ -31,6 +31,13 @@
   off. Not car-tested with a real pairing.
 
 ### Fixed
+- **A downhill trip shows its real efficiency.** When regen gave back more
+  than the trip used, the battery ends a little fuller. The efficiency now
+  shows that, below zero (for example -5 Wh/km). Before, it showed only the
+  energy spent (121 Wh/km on a trip with -0.0 kWh net).
+- **Energy by use chart: a battery that ended fuller.** It now shows on the
+  right, as "To battery", and the two sides of the chart add up. Before, it
+  showed "Battery 0" and the right side came up short.
 - **A charge left plugged in ends when the battery is full.** Before, the
   charge stayed open until the cable came out: the card still said
   "charging", and "Time at 100%" started only at unplug. Now, after 10

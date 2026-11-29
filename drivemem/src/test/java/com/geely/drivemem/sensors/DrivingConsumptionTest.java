@@ -348,4 +348,24 @@ public class DrivingConsumptionTest {
                 expected, dc.energySource());
         }
     }
+
+    // The 2026-11-29 09:54 trip: 1.46 km down a hill (↓83 m, ↑10 m), the
+    // battery gave 0.176 kWh and got 0.184 back. Net -0.008 kWh: the
+    // efficiency is the net too, a little below zero. It read 121 Wh/km
+    // (the gross spend) beside a "-0.0 kWh" net and a split adding to -6.
+    @Test public void downhillTripReadsItsNetBelowZero() {
+        double eff = DrivingConsumption.efficiencyKwh100km(1.46, 0.1764, 0.1842);
+        assertEquals((0.1764 - 0.1842) / 1.46 * 100, eff, 1e-9);
+        assertTrue(eff < 0);
+    }
+
+    @Test public void noEnergyOrTooShortHasNoEfficiency() {
+        assertEquals(0, DrivingConsumption.efficiencyKwh100km(5, 0, 0), 0);
+        assertEquals(0, DrivingConsumption.efficiencyKwh100km(0.2, 0.1, 0), 0);
+    }
+
+    @Test public void ordinaryTripIsSpentMinusRegen() {
+        assertEquals((0.2018 - 0.0315) / 0.9 * 100,
+            DrivingConsumption.efficiencyKwh100km(0.9, 0.2018, 0.0315), 1e-9);
+    }
 }

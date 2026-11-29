@@ -616,6 +616,7 @@
     <string name="route_score_corners">%d curvas fuertes</string>
     <string name="sankey_used">Gastado</string>
     <string name="sankey_battery">Batería</string>
+    <string name="sankey_battery_in">A la batería</string>
     <string name="sankey_regen">Regen</string>
     <string name="stats_part_drive">Tracción</string>
     <string name="stats_part_climate">Clima</string>
