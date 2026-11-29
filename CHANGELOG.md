@@ -7,6 +7,12 @@
   Touch it to go to the CarPlay screen.
 
 ### Changed
+- **A trip can be opened and edited as soon as you put the car in P.**
+  Before, the trip showed only 75 s later. The 75 s wait stays: if you drive
+  again inside it, it is still the same trip. If you edit a trip, a toll or
+  a parking price inside the 75 s, the trip ends at once, and the next drive
+  is a new trip. A trip now ends at the shift to P, not 75 s later. Not
+  car-tested.
 - **Wider left bar, tighter cards.** The left bar is as wide as the CarPlay
   bar, with bigger buttons and the status icons in one row. The gaps between
   cards are smaller on every screen.

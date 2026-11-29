@@ -95,7 +95,7 @@ public final class ValetSession {
         // Close the owner's arrival before opening the Valet interval. Without
         // this, a maneuver inside TripSession's 75 s Park grace would be merged
         // backward into that arrival and could not be grouped truthfully.
-        if (TripSession.isTripActive()) TripSession.finalizeTrip(c);
+        if (TripSession.hasOpenTrip()) TripSession.finalizeTrip(c);
         Number odo = cached(c, "telemetry.odometer");
         Number soc = cached(c, "telemetry.battery");
         long startMs = System.currentTimeMillis();
@@ -137,7 +137,7 @@ public final class ValetSession {
         // was on) -- splitTrip(), not finalizeTrip(), handles that case too:
         // it immediately reopens a trip for the rest of the drive rather than
         // leaving TripSession dark until the next Park->Drive edge.
-        if (TripSession.isTripActive()) TripSession.splitTrip(c, endMs);
+        if (TripSession.hasOpenTrip()) TripSession.splitTrip(c, endMs);
         SharedPreferences p = prefs(c);
         final double startOdo = p.contains(START_ODO) ? p.getFloat(START_ODO, 0) : -1;
         final double endOdo = p.contains(LAST_ODO) ? p.getFloat(LAST_ODO, 0) : -1;

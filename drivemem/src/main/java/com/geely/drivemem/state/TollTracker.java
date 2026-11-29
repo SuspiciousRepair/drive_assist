@@ -620,6 +620,7 @@ public final class TollTracker {
 
     public static void updatePassageCost(Context ctx, long passageId, Long boothId,
                                          double cost, boolean rememberForBooth, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             SQLiteDatabase db = CarDb.get(app).db();
@@ -649,6 +650,7 @@ public final class TollTracker {
     public static void addUserToll(Context ctx, long tripId, long tsMs, double lat, double lon,
                                    Double speedKmh, Double bearingDeg, String name, String kind,
                                    double price, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         final boolean ff = TollMatcher.KIND_FREE_FLOW.equals(kind);
         final String k = ff ? TollMatcher.KIND_FREE_FLOW : TollMatcher.KIND_PLAZA;
@@ -786,6 +788,7 @@ public final class TollTracker {
     }
 
     public static void dismissPassage(Context ctx, long passageId, Runnable onDone) {
+        TripSession.onUserEdit(ctx);   // an edit ends a trip waiting in its Park grace
         Context app = ctx.getApplicationContext();
         CarDb.get(app).write(() -> {
             ContentValues v = new ContentValues();

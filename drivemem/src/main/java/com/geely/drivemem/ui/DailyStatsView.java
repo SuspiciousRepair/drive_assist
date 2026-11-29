@@ -114,6 +114,7 @@ public class DailyStatsView extends LinearLayout {
         EntityBus.subscribe("toll.changed", chargeListener);
         EntityBus.subscribe(ParkingCost.CHANGED, chargeListener);
         EntityBus.subscribe(com.geely.drivemem.state.TripEditStore.CHANGED, chargeListener);
+        EntityBus.subscribe(com.geely.drivemem.state.TripSession.CHANGED, chargeListener);
     }
 
     @Override
@@ -125,6 +126,7 @@ public class DailyStatsView extends LinearLayout {
         EntityBus.unsubscribe("toll.changed", chargeListener);
         EntityBus.unsubscribe(ParkingCost.CHANGED, chargeListener);
         EntityBus.unsubscribe(com.geely.drivemem.state.TripEditStore.CHANGED, chargeListener);
+        EntityBus.unsubscribe(com.geely.drivemem.state.TripSession.CHANGED, chargeListener);
     }
 
     public DailyStatsView(Context context) {

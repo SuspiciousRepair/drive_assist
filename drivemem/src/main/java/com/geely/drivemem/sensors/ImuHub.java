@@ -184,6 +184,11 @@ public final class ImuHub {
         return TRIP_SCORER.finish(distanceKm, DriveScorer.TRIP_MIN_MOVING_S);
     }
 
+    /** Non-destructive checkpoint of the open trip's score (null if too short). */
+    public static DriveScorer.Snapshot snapshotTrip(double distanceKm) {
+        return TRIP_SCORER.snapshot(distanceKm, DriveScorer.TRIP_MIN_MOVING_S);
+    }
+
     /** Resets the Valet interval's Driver score accumulator. */
     public static void startValet() {
         VALET_SCORER.reset();
