@@ -3825,10 +3825,10 @@ public class ComfortActivity extends Activity {
                 c.recycle();
                 return true;
             case ThreeFingerSwipe.TEMP_UP:
-                if (comfortRuler != null) comfortRuler.nudge(+0.5f, 0);   // the UI follows via onChange
+                if (comfortRuler != null) comfortRuler.nudge(+1f, 0);   // the UI follows via onChange
                 return true;
             case ThreeFingerSwipe.TEMP_DOWN:
-                if (comfortRuler != null) comfortRuler.nudge(-0.5f, 0);
+                if (comfortRuler != null) comfortRuler.nudge(-1f, 0);
                 return true;
             case ThreeFingerSwipe.FAN_UP:
                 if (comfortRuler != null) comfortRuler.nudge(0, +1);

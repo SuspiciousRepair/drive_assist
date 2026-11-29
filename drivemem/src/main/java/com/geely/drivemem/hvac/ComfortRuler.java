@@ -164,7 +164,7 @@ public class ComfortRuler {
 
     /**
      * A three-finger swipe: one step of the car's own setting, not a mark.
-     * Temperature by 0.5 C (deltaC) or fan by one level (deltaFan), the same as
+     * Temperature by 1 C (deltaC) or fan by one level (deltaFan), the same as
      * a hand on the car's climate screen. The ruler then reads the car back, so
      * the mark follows (hollow when the settings are off the list) and the next
      * tap starts from what the car really has.
