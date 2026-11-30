@@ -402,8 +402,10 @@ Ajuste em **Config → Gestos**:
   fechado (com um PIN definido, o PIN abre). O painel flutuante mostra só o
   clima, e os gestos com os dedos ficam desligados. Em **Config → Segurança** você define um PIN de 4 a 6 dígitos e
   escolhe o que ele protege: encerrar o modo Valet, abrir o Config, ou os dois.
-  Sem PIN definido, nada pede PIN. O PIN não é pedido enquanto o carro vê algo
-  seu: o seu iPhone no cabo USB, um roteador Wi-Fi conhecido, ou um celular ou
+  Sem PIN definido, nada pede PIN. A página do PIN é uma página própria; a
+  Config abre depois dela. O PIN não é pedido enquanto o carro vê algo
+  seu: o seu iPhone no cabo USB, um Wi-Fi confiável (conectado com a senha,
+  ou um dos roteadores conhecidos dele por perto), ou um celular ou
   beacon Bluetooth de confiança. **Esqueceu o PIN?** funciona com um aparelho de
   confiança por perto, ou com o carro estacionado no lugar seguro que você
   salvou. O PIN fica só no carro e não entra nos backups.

@@ -52,6 +52,18 @@
   not read while the screen is asleep, and the charging current is not read
   without a cable. Less work for the head unit with the car off.
 
+### Fixed
+
+- **The PIN for Config is a page of its own.** The keypad was a window that
+  did not cover the whole Config page. Config now opens after the PIN page,
+  and the PIN page closes by itself when a trusted phone or Wi-Fi appears.
+- **A trusted Wi-Fi with more than one router is known again.** A home mesh
+  has many routers; the car knew only the ones heard on the day you trusted
+  the network, and asked for the PIN on the others. A network the car is
+  connected to with its password now counts by its name.
+- **The trusted iPhone on the cable stays known after the app restarts**
+  (an update in the middle of a CarPlay session made the PIN come back).
+
 ## [v0.13.0] — 2026-11-29
 
 ### Added

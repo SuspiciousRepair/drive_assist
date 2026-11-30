@@ -124,4 +124,28 @@ public class SecurityLockTest {
         org.junit.Assert.assertNull(SecurityLock.parseIBeaconUuid(new byte[]{0x02, 0x15, 0x01}));
         org.junit.Assert.assertNull(SecurityLock.parseIBeaconUuid(new byte[23]));
     }
+
+    @Test public void aJoinedPasswordNetworkIsTrustedByNameThroughAnyOfItsRouters() {
+        java.util.List<SecurityLock.WifiEntry> trusted = SecurityLock.parseWifiEntries(
+            "HomeNet\taa:bb:cc:00:11:22");
+        // Another unit of the home mesh: a router MAC not saved before.
+        assertEquals("HomeNet", SecurityLock.matchJoinedWifi("\"HomeNet\"", "aa:bb:cc:00:99:01", true, trusted));
+        // Not joined with a password (open copy of the name, or only heard).
+        assertEquals("", SecurityLock.matchJoinedWifi("HomeNet", "aa:bb:cc:00:99:01", false, trusted));
+        // Another network.
+        assertEquals("", SecurityLock.matchJoinedWifi("CafeGuest", "aa:bb:cc:00:99:01", true, trusted));
+        // Android hides the router MAC: not a real connection reading.
+        assertEquals("", SecurityLock.matchJoinedWifi("HomeNet", "02:00:00:00:00:00", true, trusted));
+        // Only heard, unknown router: still refused by the MAC rule.
+        assertEquals("", SecurityLock.matchWifi("HomeNet", "aa:bb:cc:00:99:01", trusted));
+    }
+
+    @Test public void onlyPasswordNetworksCountAsSecured() {
+        assertTrue(SecurityLock.isSecuredCapabilities("[WPA2-PSK-CCMP][ESS]"));
+        assertTrue(SecurityLock.isSecuredCapabilities("[RSN-SAE-CCMP][ESS]"));
+        assertTrue(SecurityLock.isSecuredCapabilities("[WPA2-EAP-CCMP][ESS]"));
+        assertFalse(SecurityLock.isSecuredCapabilities("[ESS]"));
+        assertFalse(SecurityLock.isSecuredCapabilities("[WEP][ESS]"));
+        assertFalse(SecurityLock.isSecuredCapabilities(null));
+    }
 }

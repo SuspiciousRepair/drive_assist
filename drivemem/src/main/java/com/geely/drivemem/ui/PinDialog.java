@@ -28,14 +28,24 @@ public final class PinDialog {
     /** Same, and runs {@code onCancelled} when the user closes the keypad
      * without unlocking (Cancel, Back, or a tap outside). */
     public static void requireUnlock(Context ctx, int titleRes, Runnable onUnlocked, Runnable onCancelled) {
-        requireUnlock(ctx, titleRes, onUnlocked, onCancelled, false);
+        showKeypad(ctx, ctx.getString(titleRes), null, true, unlockSubmit(ctx, onUnlocked),
+            onUnlocked, onCancelled);
     }
 
-    /** Same; cover = true puts a solid screen background behind the keypad,
-     * so the page it guards (Settings) cannot be read around it. */
-    public static void requireUnlock(Context ctx, int titleRes, Runnable onUnlocked, Runnable onCancelled,
-                                     boolean cover) {
-        showKeypad(ctx, ctx.getString(titleRes), null, true, cover, (dialog, pin, status) -> {
+    /** The same keypad as a view, for a page of its own (PinGateActivity).
+     * {@code onUnlocked} runs after the right PIN or a PIN reset;
+     * {@code onCancelled} runs on Cancel. */
+    static View unlockCard(Context ctx, int titleRes, Runnable onUnlocked, Runnable onCancelled) {
+        Host host = new Host() {
+            @Override public void close() {}
+            @Override public void cancel() { if (onCancelled != null) onCancelled.run(); }
+        };
+        return buildKeypad(ctx, ctx.getString(titleRes), null, true, unlockSubmit(ctx, onUnlocked),
+            onUnlocked, host);
+    }
+
+    private static OnSubmit unlockSubmit(Context ctx, Runnable onUnlocked) {
+        return (host, pin, status) -> {
             long now = System.currentTimeMillis();
             int wait = SecurityLock.lockoutRemainingSec(ctx, now);
             if (wait > 0) {
@@ -44,7 +54,7 @@ public final class PinDialog {
                 return false;
             }
             if (SecurityLock.verifyPin(ctx, pin, now)) {
-                dialog.dismiss();
+                host.close();
                 if (onUnlocked != null) onUnlocked.run();
                 return true;
             }
@@ -54,27 +64,27 @@ public final class PinDialog {
                 : ctx.getString(R.string.sec_pin_wrong));
             status.setTextColor(Style.DANGER);
             return false;
-        }, onUnlocked, onCancelled);
+        };
     }
 
     /** Two-step flow to set a new 4-6 digit PIN (enter -> confirm). */
     public static void showSetPin(Context ctx, Runnable onChanged) {
         showKeypad(ctx, ctx.getString(R.string.sec_pin_enter_new),
-            ctx.getString(R.string.sec_pin_length_hint), false, false, (d1, firstPin, st1) -> {
+            ctx.getString(R.string.sec_pin_length_hint), false, (d1, firstPin, st1) -> {
                 if (!SecurityLock.isValidPin(firstPin)) {
                     st1.setText(ctx.getString(R.string.sec_pin_length_hint));
                     st1.setTextColor(Style.WARN);
                     return false;
                 }
-                d1.dismiss();
-                showKeypad(ctx, ctx.getString(R.string.sec_pin_confirm), null, false, false, (d2, secondPin, st2) -> {
+                d1.close();
+                showKeypad(ctx, ctx.getString(R.string.sec_pin_confirm), null, false, (d2, secondPin, st2) -> {
                     if (!firstPin.equals(secondPin)) {
                         st2.setText(ctx.getString(R.string.sec_pin_mismatch));
                         st2.setTextColor(Style.DANGER);
                         return false;
                     }
                     SecurityLock.setPin(ctx, firstPin);
-                    d2.dismiss();
+                    d2.close();
                     Toast.makeText(ctx, R.string.sec_pin_saved, Toast.LENGTH_SHORT).show();
                     if (onChanged != null) onChanged.run();
                     return true;
@@ -92,13 +102,41 @@ public final class PinDialog {
         });
     }
 
+    /** What holds the keypad: a dialog, or a page. */
+    private interface Host {
+        /** Success: take the keypad away. */
+        void close();
+        /** The user gave up (Cancel). */
+        void cancel();
+    }
+
     private interface OnSubmit {
-        boolean submit(AlertDialog dialog, String pin, TextView status);
+        boolean submit(Host host, String pin, TextView status);
     }
 
     private static void showKeypad(Context ctx, String titleText, String initialHint,
-                                   boolean allowForgot, boolean cover, OnSubmit onSubmit, Runnable onHomeReset,
+                                   boolean allowForgot, OnSubmit onSubmit, Runnable onHomeReset,
                                    Runnable onCancelled) {
+        final AlertDialog[] box = new AlertDialog[1];
+        Host host = new Host() {
+            @Override public void close() { if (box[0] != null) box[0].dismiss(); }
+            @Override public void cancel() { if (box[0] != null) box[0].cancel(); }
+        };
+        View card = buildKeypad(ctx, titleText, initialHint, allowForgot, onSubmit, onHomeReset, host);
+        AlertDialog dialog = new AlertDialog.Builder(ctx).setView(card).create();
+        box[0] = dialog;
+        // cancel() (Cancel, Back, tap outside) is the only way out that is not
+        // a success: success paths call dismiss(), which never fires this.
+        if (onCancelled != null) dialog.setOnCancelListener(d -> onCancelled.run());
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+        dialog.show();
+    }
+
+    private static View buildKeypad(Context ctx, String titleText, String initialHint,
+                                    boolean allowForgot, OnSubmit onSubmit, Runnable onHomeReset,
+                                    Host host) {
         final StringBuilder buf = new StringBuilder();
 
         LinearLayout card = new LinearLayout(ctx);
@@ -134,24 +172,6 @@ public final class PinDialog {
         status.setMinHeight(Style.dp(ctx, 24));
         if (initialHint != null) status.setText(initialHint);
         card.addView(status);
-
-        View root = card;
-        if (cover) {
-            android.widget.FrameLayout screen = new android.widget.FrameLayout(ctx);
-            screen.setBackground(Style.screenBg());
-            // A tap beside the keypad does nothing (it does not close it).
-            screen.setClickable(true);
-            screen.addView(card, new android.widget.FrameLayout.LayoutParams(
-                Style.dp(ctx, 440), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-            root = screen;
-        }
-        AlertDialog dialog = new AlertDialog.Builder(ctx).setView(root).create();
-        // cancel() (Cancel, Back, tap outside) is the only way out that is not
-        // a success: success paths call dismiss(), which never fires this.
-        if (onCancelled != null) dialog.setOnCancelListener(d -> onCancelled.run());
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
 
         Runnable refreshDots = () -> {
             if (buf.length() == 0) {
@@ -194,7 +214,7 @@ public final class PinDialog {
                         if (buf.length() > 0) buf.deleteCharAt(buf.length() - 1);
                         refreshDots.run();
                     } else if (isOk) {
-                        if (!onSubmit.submit(dialog, buf.toString(), status)) {
+                        if (!onSubmit.submit(host, buf.toString(), status)) {
                             buf.setLength(0);
                             refreshDots.run();
                         }
@@ -226,7 +246,7 @@ public final class PinDialog {
             forgot.setPadding(Style.dp(ctx, 8), Style.dp(ctx, 8), Style.dp(ctx, 8), Style.dp(ctx, 8));
             forgot.setOnClickListener(v -> {
                 if (SecurityLock.tryHomeReset(ctx)) {
-                    dialog.dismiss();
+                    host.close();
                     Toast.makeText(ctx, R.string.sec_pin_reset_ok, Toast.LENGTH_SHORT).show();
                     if (onHomeReset != null) onHomeReset.run();
                 } else {
@@ -239,14 +259,10 @@ public final class PinDialog {
         }
 
         foot.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
-        TextView cancel = Style.cardButton(ctx, ctx.getString(android.R.string.cancel), false, dialog::cancel);
+        TextView cancel = Style.cardButton(ctx, ctx.getString(android.R.string.cancel), false, host::cancel);
         foot.addView(cancel);
         card.addView(foot, flp);
 
-        dialog.show();
-        if (cover && dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        }
+        return card;
     }
 }

@@ -32,4 +32,13 @@ public class CarplayStateTest {
         // Nothing plugged in since the app started.
         assertNull(CarplayState.sessionOwner(null, 0, plugged));
     }
+
+    @Test public void anAppRestartKeepsTheCableSessionsIphone() {
+        assertEquals(SN, CarplayState.restoredSession(true, SN));
+        // The session ended while the app was down: the flag says so.
+        assertNull(CarplayState.restoredSession(false, SN));
+        // A wireless session has no iPhone to remember.
+        assertNull(CarplayState.restoredSession(true, null));
+        assertNull(CarplayState.restoredSession(true, ""));
+    }
 }

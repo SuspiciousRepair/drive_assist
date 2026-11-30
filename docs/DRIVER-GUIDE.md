@@ -384,8 +384,10 @@ Set them in **Config → Gestures**:
   is closed (with a PIN set, the PIN opens it). The floating panel shows only
   the climate, and finger gestures are off. Under **Config → Security** you can set a PIN of 4 to 6 digits
   and choose what it guards: ending Valet Mode, opening Config, or both. With
-  no PIN set, nothing asks for one. The PIN is not asked while the car sees
-  something of yours: your iPhone on the USB cable, a known Wi-Fi router, or a
+  no PIN set, nothing asks for one. The PIN page is a page of its own; Config
+  opens after it. The PIN is not asked while the car sees
+  something of yours: your iPhone on the USB cable, a trusted Wi-Fi (connected
+  with its password, or one of its known routers heard near), or a
   trusted Bluetooth phone or beacon. **Forgot PIN?** works with a trusted
   device near, or when parked at the safe place you saved. The PIN stays on
   the car and is not in backups.

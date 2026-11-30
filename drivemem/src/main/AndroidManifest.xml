@@ -124,6 +124,8 @@
                  android:process=":cliprecovery" />
         <activity android:name=".ui.GpsProbe" android:exported="false" />
         <activity android:name=".ui.ChargeProbe" android:exported="false" />
+        <activity android:name=".ui.PinGateActivity" android:exported="false"
+                  android:excludeFromRecents="true" />
         <activity android:name=".ui.TelemetryActivity" android:exported="false"
                   android:label="Drive Assist — Telemetria" />
     </application>
