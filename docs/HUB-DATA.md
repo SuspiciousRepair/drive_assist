@@ -38,7 +38,7 @@ Property IDs and scales of the car's own (VHAL) properties are in
 | `car.hvac_fan` | climate fan level, 0 (climate off) to 8 (`HVAC_FAN`, 356517120) | on change |
 | `car.aeb` | AEB (automatic emergency braking) on/off (`557858874`), true/false. Config → Drive's switch reads it | on change |
 | `car.hvac_front_defrost` | front-windshield defogger button (MAX_DEFROST, 354419975), true/false. Each change is a `comfort_event` row (`defrost`, `front on`/`front off`) and goes to MQTT/HA as `front_defrost` | on change |
-| `car.charge_a` | charging current at the port, A | every 2 s |
+| `car.charge_a` | charging current at the port, A. 0 without a read while `car.plug_connected` is 0 | every 2 s |
 | `car.plug_connected` | cable in the port (1/0) | every 2 s |
 | `car.is_charging` | charging (derived: current AND plug) | when either input changes |
 | `telemetry.outside_temp` | outside temperature, °C | every 15 s |
@@ -48,7 +48,7 @@ Property IDs and scales of the car's own (VHAL) properties are in
 | `telemetry.ambient_brightness` | cabin light brightness, 0..20 | every 4 s while the screen is awake |
 | `telemetry.speed` | speed, km/h | every 1 s, **only while the Comfort screen is open** |
 | `car.phone_projection` | CarPlay or Android Auto link (from `CarplayState`): the OEM phone app's CarPlay or Android Auto broadcast, an Apple USB device on the cable, or the last broadcast kept from before an app restart | every 4 s |
-| `car.tire_warn_fl`, `car.tire_warn_fr`, `car.tire_warn_rl`, `car.tire_warn_rr` | soft-tyre warning per wheel (`TireWarning`), raw value: 0 = no warning. **No pressures**: this car's warning is indirect (ITPMS_TYRE_WARN, wheel speeds), the pressure properties are "not supported". The value of a real warning is not yet seen; anything not 0 counts as a warning | every 10 s |
+| `car.tire_warn_fl`, `car.tire_warn_fr`, `car.tire_warn_rl`, `car.tire_warn_rr` | soft-tyre warning per wheel (`TireWarning`), raw value: 0 = no warning. **No pressures**: this car's warning is indirect (ITPMS_TYRE_WARN, wheel speeds), the pressure properties are "not supported". The value of a real warning is not yet seen; anything not 0 counts as a warning | every 10 s while the screen is awake |
 | `car.tire_warn` | 1 when any wheel warns, else 0 (derived) | when a wheel changes |
 | `car.aux_12v_v` | auxiliary 12V battery rail voltage, V (`BODY_BATTERY_U_BATT_INFO`, `557875206`, `raw × 0.1 V`, 0.1 V steps). Works without OBD2 or CAN (`Aux12vHub`) | every 10 s |
 | `car.aux_12v_low` | factory low-12V battery flag (`VPOWERINFO_BATTERY_LOW`, `557883432`), 1 when active else 0 (`Aux12vHub`; `PEPS_WARNING_BATTERY_SAVING` `557887632` excluded because it fires during normal 13.9 V operation) | every 15 s |

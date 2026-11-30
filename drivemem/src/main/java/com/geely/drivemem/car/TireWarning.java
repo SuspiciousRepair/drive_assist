@@ -39,7 +39,9 @@ public final class TireWarning {
         for (int i = 0; i < KEYS.length; i++) {
             final String key = KEYS[i];
             final int area = AREAS[i];
-            a.registerPoll(key, POLL_MS, c -> read(c, key, area));
+            // Not while the screen is asleep: the car is off, the
+            // warning cannot change, and each read is logged by the VHAL.
+            a.registerScreenPoll(key, POLL_MS, c -> read(c, key, area));
         }
         a.deriveFrom(ANY, KEYS, (CarActor.DeriveFn) TireWarning::any);
     }

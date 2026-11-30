@@ -83,6 +83,14 @@ public final class CarActor {
         return Reading.ok((a > 0.5f && plugged) ? 1 : 0);
     }
 
+    /** True only for a good plug reading that says "no cable". Anything
+     * else (no reading yet, an error) is not proof, and the current is read. */
+    static boolean unplugged(Reading plugConnected) {
+        return plugConnected != null && plugConnected.status == Reading.Status.OK
+            && plugConnected.value instanceof Number
+            && ((Number) plugConnected.value).intValue() == 0;
+    }
+
     // Per-key cached state and change-detection deadband.
     private static final class Cached {
         volatile Reading reading = Reading.LOADING;
@@ -176,17 +184,6 @@ public final class CarActor {
         }
         h.post(this::tick);
 
-        // Raw charging current: 2s poll. Input for car.is_charging derivation.
-        registerPoll("car.charge_a", 2000, c -> {
-            String v = c.readAny(605291008, 0, 'f');   // same raw prop Telemetry.FIELDS reads
-            if (v == null) return Reading.error("no reading");
-            try {
-                return Reading.ok(Float.parseFloat(v));
-            } catch (NumberFormatException e) {
-                return Reading.error("bad value: " + v);
-            }
-        });
-
         // Ground truth for "is a cable physically in the port" — a real
         // connector-engagement property, not derived from current flow like
         // car.is_charging above. Still published on its own too:
@@ -198,6 +195,23 @@ public final class CarActor {
             if (v == null) return Reading.error("no reading");
             try {
                 return Reading.ok(Integer.parseInt(v) != 0 ? 1 : 0);
+            } catch (NumberFormatException e) {
+                return Reading.error("bad value: " + v);
+            }
+        });
+
+        // Raw charging current: 2s poll. Input for car.is_charging derivation.
+        // Not read while the plug poll (registered first, so it runs first in
+        // the same tick) says there is no cable: no cable, no charging
+        // current, and car.is_charging is 0 without a plug whatever this
+        // says. It stays a poll, and the plug too: these sensors are known to
+        // stick, and a poll corrects itself where a change event would not.
+        registerPoll("car.charge_a", 2000, c -> {
+            if (unplugged(get("car.plug_connected"))) return Reading.ok(0f);
+            String v = c.readAny(605291008, 0, 'f');   // same raw prop Telemetry.FIELDS reads
+            if (v == null) return Reading.error("no reading");
+            try {
+                return Reading.ok(Float.parseFloat(v));
             } catch (NumberFormatException e) {
                 return Reading.error("bad value: " + v);
             }

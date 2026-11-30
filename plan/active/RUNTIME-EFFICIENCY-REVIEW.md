@@ -1,7 +1,7 @@
 # Runtime efficiency review
 
 Status (2026-11-27): E0, E1, E2 and E4 are marked fixed below. E3 (bitrate) is
-open. E6 is fixed and E5 has its first step (2026-11-29, see each item).
+open. E5 and E6 are fixed (2026-11-29, see each item).
 
 Scope: what Drive Assist costs the head unit while it runs (CPU, memory,
 flash writes, log volume). Code structure is out of scope here.
@@ -115,10 +115,19 @@ subtitle sampler wrote about 84 lines (speed, gear and three limits each
 second) and Drive Assist about 74 (charge current and plug every 2 s, three
 ambient light values every 4 s, four tyre warnings every 10 s).
 
-First step, done: the three ambient light polls rest while the screen is
-asleep (`CarActor.registerScreenPoll`). Still open: charge current and plug
-as watches (not known whether the VHAL sends change events for them), and the
-sampler's speed and gear reads while nothing is recorded.
+Fixed 2026-11-29:
+
+- The three ambient light polls and the four tyre warning polls rest while
+  the screen is asleep (`CarActor.registerScreenPoll`).
+- The charging current is not read while the plug says "no cable"
+  (`CarActor.unplugged`). Both stay 2 s polls and not watches, although the
+  VHAL lists them as on-change: these sensors are known to stick during a
+  charge, and a poll corrects itself.
+- ModeHelper's subtitle sampler reads nothing while the encoder gives no
+  frames (`SubtitleLine.wantsSample`).
+
+Still read with the car off: the plug every 2 s, the 12 V rail every 10 s,
+the outside temperature every 15 s. Each has a use while parked.
 
 ### E6. Telemetry sampler reads three speed-limit properties every second
 
