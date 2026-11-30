@@ -123,9 +123,10 @@ Fixed 2026-11-29:
   every 60 s instead of 10 s. The event is not proven, no real warning has
   been seen; the slow read is the safety net.
 - The charging current is not read while the plug says "no cable"
-  (`CarActor.unplugged`). Both stay 2 s polls and not watches, although the
-  VHAL lists them as on-change: these sensors are known to stick during a
-  charge, and a poll corrects itself.
+  (`CarActor.unplugged`). Both stay 2 s polls: charge detection is not
+  changed here. The car's current value latches after the cable is out
+  (`docs/incidents.md`, 2026-09-14); a poll does not cure that, the plug is
+  the cross-check.
 - ModeHelper's subtitle sampler reads nothing while the encoder gives no
   frames (`SubtitleLine.wantsSample`).
 

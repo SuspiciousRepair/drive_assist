@@ -8,8 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 /** The charging current is not read while the plug says "no cable": the
  * vendor VHAL logs every read, and without a plug car.is_charging is 0
- * whatever the current says. Both stay polls, so a stuck value is read
- * again every 2 s. */
+ * whatever the current says. The car's current value latches after the
+ * cable is out; the hub key is then 0, not the latched value. */
 public class CarActorChargePollTest {
     private static final int CHARGE_A = 605291008, PLUG = 557887621;
 

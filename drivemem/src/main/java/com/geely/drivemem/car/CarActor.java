@@ -204,8 +204,11 @@ public final class CarActor {
         // Not read while the plug poll (registered first, so it runs first in
         // the same tick) says there is no cable: no cable, no charging
         // current, and car.is_charging is 0 without a plug whatever this
-        // says. It stays a poll, and the plug too: these sensors are known to
-        // stick, and a poll corrects itself where a change event would not.
+        // says. The car's value is known to latch at its last reading after
+        // the cable is out (docs/incidents.md, 2026-09-14): no poll cures
+        // that, the plug is the cross-check, and without a cable this key is
+        // now 0 and not the latched value. Both stay polls on purpose:
+        // charge detection is not changed here.
         registerPoll("car.charge_a", 2000, c -> {
             if (unplugged(get("car.plug_connected"))) return Reading.ok(0f);
             String v = c.readAny(605291008, 0, 'f');   // same raw prop Telemetry.FIELDS reads
