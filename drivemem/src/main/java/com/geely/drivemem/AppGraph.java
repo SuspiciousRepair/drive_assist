@@ -11,6 +11,7 @@ import com.geely.drivemem.sensors.Aux12vMonitor;
 import com.geely.drivemem.sensors.BatteryHealth;
 import com.geely.drivemem.sensors.CanEnergyReader;
 import com.geely.drivemem.sensors.DashBrake;
+import com.geely.drivemem.sensors.DashPower;
 import com.geely.drivemem.sensors.EnergyHub;
 import com.geely.drivemem.sensors.EnergyIntegrator;
 import com.geely.drivemem.sensors.GpsOwner;
@@ -93,6 +94,7 @@ public final class AppGraph {
         com.geely.drivemem.gesture.GestureLink.ensureStarted(app);
         ImuHub.ensureStarted(app);
         DashBrake.ensureSubscribed(app);
+        DashPower.ensureSubscribed(app);
         DashcamStatusIcon.clearStale(app);
     }
 

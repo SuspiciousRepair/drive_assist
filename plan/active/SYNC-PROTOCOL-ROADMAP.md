@@ -2,6 +2,8 @@
 
 **Status: Phase 1 (`DriveCompanion` server + `protocol/v1/`) and Phase 2 (Android `DriveSync` client in `com.geely.drivemem.sync`, `TelemetryCompanionSection`, and pure-JVM unit tests) implemented.** Implementation spans two repositories: `drive_assist` (this repository — open protocol specification, shared `protocol/v1/` contract, `CarDb` v41 UUIDs & `sync_change` journal, `DriveSyncEngine` / `AndroidDriveSyncStore` / `DriveSyncManager`, and Integrations UI) and a separate reference server repository (`drive_companion` at `drive_companion` — Elixir/OTP + Phoenix LiveView + SQLite WAL).
 
+Checked against the code 2026-11-29: the status above is right for the Android side (all of the `sync` classes named above exist, the inbox applier handles `charge.set_cost`, `toll_passage.set_cost`, `trip_edit.create` and `schedule_config.update` in `AndroidDriveSyncStore`, and `DriveSyncProtocolTest` / `DriveSyncEngineTest` exist). A `drive_companion` project exists next to this repo with `sync`, `inbox_mutation`, and LiveView pages for garage, stats, charges, maintenance and trips; its completeness against Phases 1, 3 and 4 was not checked. Section 6 and the Phase 2 text still use older names (`net/SyncClient.java`, `sync_outbox`, `TelemetrySyncSection`); the code uses `sync/DriveSync*`, the `sync_change` journal and `TelemetryCompanionSection`. Still open: an on-car end-to-end run with a real server (not tested on the car), and Phase 3 / 4 server work (not checked).
+
 ---
 
 ## 1. Product Goal & Design Principles

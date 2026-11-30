@@ -128,6 +128,11 @@ were recorded: nothing is ever deleted. The height chart marks each toll with a
 line; in split mode it also marks each shift to P. The CSV and GPX exports keep the trips as
 recorded.
 
+**Dashcam clips of a trip.** The map of the trip screen marks each event clip, held clip and
+hand-started recording with a ring, where the car was when the clip began. Touch a ring to play
+it. With a continuous recording, touch the height chart at a place and tap **Play clip**: the
+video opens at that moment.
+
 If the car was lent out in **Valet** mode, tap its card for a detail screen: a
 map of every move, a timeline, the dashcam clips from that time, and the numbers
 (moves, time moving and parked, distance, top speed and power, battery and

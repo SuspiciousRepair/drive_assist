@@ -1,5 +1,19 @@
 # Test coverage plan
 
+Status 2026-11-29 (checked against the code, no coverage run): mostly started,
+the baseline numbers below are old. Now in `drivemem/src/test` (about 200 test
+files): `DrivingConsumptionTest`, `EnergyIntegratorTest`, `CarDataHubApplyTest`
+with `support/FakeCarAccess`, SQLite-backed tests on `SqliteTestDb`
+(`DailyStatsProviderSqliteTest`, `CarDbSqliteTest`, `TelemetryPruneSqlTest`),
+`ChargeSessionTest`, `ChargeCostDialogTest`, and `Obd2ReaderTest`. CI runs
+`tools/verify.sh` (unit tests plus the JaCoCo report). Still open: a coverage
+ratchet (no threshold found in `tools/verify.sh` or `drivemem/build.gradle`),
+the Robolectric / emulator decision (no Robolectric; `build.gradle` says UI
+classes are not unit-tested), a test that a historical recharge price survives
+a reload from the database, and the midnight / America/Sao_Paulo cases (not
+found by name). A `TelemetryRollup` test class does not exist by that name;
+`TelemetryPruneSqlTest` covers pruning.
+
 Update 2026-11-27, checked against the code: CI now runs the unit tests and
 JaCoCo (`tools/verify.sh`, called by `.github/workflows/verify.yml`), and
 SQLite-backed tests exist. The baseline below is old. Open: the coverage

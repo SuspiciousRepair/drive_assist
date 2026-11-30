@@ -9,6 +9,11 @@ public final class SubtitleLineTest {
     public static void main(String[] args) {
         final String up = "\u2191", down = "\u2193";
 
+        // The power sits after the gear; nothing when it is not known.
+        eq(SubtitleLine.line("17:11:07", 61.6f, "", 8, 12, false, 60), "17:11:07 \u00B7 62 km/h \u00B7 D \u00B7 +12 kW \u00B7 max 60");
+        eq(SubtitleLine.line("17:11:07", 61.6f, "", 8, -30, true, -1), "17:11:07 \u00B7 62 km/h \u00B7 D \u00B7 -30 kW \u00B7 BRAKE");
+        eq(SubtitleLine.line("17:11:07", 0f, "", 8, 0, false, -1), "17:11:07 \u00B7 0 km/h \u00B7 D \u00B7 0 kW");
+
         // The car is read only while frames come.
         if (SubtitleLine.wantsSample(0, 50_000)) throw new AssertionError("sampled before the first frame");
         if (!SubtitleLine.wantsSample(50_000, 50_040)) throw new AssertionError("not sampled with a fresh frame");
@@ -47,18 +52,18 @@ public final class SubtitleLineTest {
         if (SubtitleLine.limit(0, 255, 50) != 50) throw new AssertionError("skips sentinels");
         if (SubtitleLine.limit(null, 0, 4) != -1) throw new AssertionError("none");
 
-        eq(SubtitleLine.line("17:11:07", 61.6f, down + down, 8, false, 60),
+        eq(SubtitleLine.line("17:11:07", 61.6f, down + down, 8, null, false, 60),
            "17:11:07 \u00B7 62 km/h " + down + down + " \u00B7 D \u00B7 max 60");
-        eq(SubtitleLine.line("17:11:07", 61.6f, down + down, 8, true, 60),
+        eq(SubtitleLine.line("17:11:07", 61.6f, down + down, 8, null, true, 60),
            "17:11:07 \u00B7 62 km/h " + down + down + " \u00B7 D \u00B7 BRAKE \u00B7 max 60");
         // Held at a stop: the pedal with no arrow.
-        eq(SubtitleLine.line("17:11:07", 0f, "", 8, true, -1), "17:11:07 \u00B7 0 km/h \u00B7 D \u00B7 BRAKE");
-        eq(SubtitleLine.line("17:11:07", 0f, "", 4, false, -1), "17:11:07 \u00B7 0 km/h \u00B7 P");
-        eq(SubtitleLine.line("17:11:07", 5f, up, 2, false, -1), "17:11:07 \u00B7 5 km/h " + up + " \u00B7 R");
+        eq(SubtitleLine.line("17:11:07", 0f, "", 8, null, true, -1), "17:11:07 \u00B7 0 km/h \u00B7 D \u00B7 BRAKE");
+        eq(SubtitleLine.line("17:11:07", 0f, "", 4, null, false, -1), "17:11:07 \u00B7 0 km/h \u00B7 P");
+        eq(SubtitleLine.line("17:11:07", 5f, up, 2, null, false, -1), "17:11:07 \u00B7 5 km/h " + up + " \u00B7 R");
         // Nothing known: still a line, so the clip's length (one cue a
         // second) stays right.
-        eq(SubtitleLine.line("17:11:07", null, "", null, false, -1), "17:11:07 \u00B7 ? km/h");
-        eq(SubtitleLine.line("17:11:07", 30f, null, 7, false, -1), "17:11:07 \u00B7 30 km/h \u00B7 g7");
+        eq(SubtitleLine.line("17:11:07", null, "", null, null, false, -1), "17:11:07 \u00B7 ? km/h");
+        eq(SubtitleLine.line("17:11:07", 30f, null, 7, null, false, -1), "17:11:07 \u00B7 30 km/h \u00B7 g7");
         System.out.println("SubtitleLineTest OK");
     }
 }

@@ -1,9 +1,12 @@
 # Road Score and Driver Score (head-unit IMU)
 
-Status (checked against the code 2026-11-27): Phases 1 and 2 are built
+Status (checked against the code 2026-11-29): Phases 1 and 2 are built
 (#206): `ImuHub`, `ImuFilter`, `DriveScorer`, the scores saved for each trip
 and Valet stay, and shown on the trip and Valet screens. Open: Phase 3
-(roughness map layer, period trends) and Phase 4 (extras). The text below is
+(roughness map layer, period trends: no roughness mode found in the route
+screens) and Phase 4 (extras). The jolt banner and its feedback log
+(`JoltFeedback`) exist, and `Clips` recognises `_jolt` clip names, but no
+code that writes a `_jolt` clip was found (not checked further). The text below is
 the design as it was noted on 2026-11-23.
 
 Uses the head unit's built-in 3-axis accelerometer — already kept powered on

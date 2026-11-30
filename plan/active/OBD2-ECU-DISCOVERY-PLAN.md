@@ -1,6 +1,13 @@
 # Read-only OBD2 ECU discovery plan for Geometry E / IHU629G
 
-Status: proposed  
+Status: partly done, checked against the code 2026-11-29. Production
+`Obd2Reader` (`sensors/`) is still fixed to `ATSH7E2` (BMS) and reads more DIDs
+than the five listed below (it also reads `4B37` state of health and `4B48`
+pack temperature); it has no generic hex-send, and `Obd2ReaderTest` exists. The
+scan of 0x7E0-0x7E7 was done with a read-only tool that is not in this
+repo; its results are not written up here. Open: a written ECU inventory in
+the docs, and Phase 4 (promoting any new DID into `Obd2Reader`, with fixtures
+and a field-catalog entry). Nothing new has been promoted.
 Scope: discover **read-only** diagnostics and signals that are absent from the
 head-unit VHAL, then promote only reproducible, understood signals into Drive
 Assist. This is not a plan to code, configure, actuate, unlock, or reprogram

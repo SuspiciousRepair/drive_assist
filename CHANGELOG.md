@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Added
+- **Dashcam clips on the trip map.** A trip's page marks each event clip,
+  held clip and hand-started recording on the map, where the car was when
+  it began. Touch a mark to play it. With a continuous recording, pick a
+  place on the height chart and touch **Play clip**: the video opens at
+  that moment.
+- **Power in the dashcam subtitle.** The line shows the battery power in
+  kW while the car is out of Park (`+12 kW` drawing, `-18 kW`
+  regenerating).
 - **Day and night: follow the car or follow the sun (Config → Appearance).**
   Two tiles, each with its two times. **Follow the car** is how it was.
   With **Follow the sun**, the car's own day/night schedule changes at

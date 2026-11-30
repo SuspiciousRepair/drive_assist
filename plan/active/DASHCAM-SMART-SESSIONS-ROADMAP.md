@@ -1,13 +1,17 @@
 # Smarter dashcam sessions roadmap
 
-Status (checked against the code 2026-11-27): item 3 is built (the subtitle
-has the wall-clock time). Items 1, 2 and 4 are open.
+Status (2026-11-29): items 1, 3 and 4 are built. Item 2 is not needed as
+written: the owner says the clips are already cut where a drive starts and
+ends.
 
-**Quick win, ready now:** item 3 below (wall-clock timestamp in the
-subtitle) is decoupled from everything else here — no gear-edge plumbing,
-no kW source question, no session correlation. Pure text-formatting
-addition to `sample()`'s existing per-second cue string. Can be built and
-shipped on its own, independent of the harder items (1, 2, 4).
+- Item 1: the trip page marks the clips on its map (`TripClips`,
+  `TripRouteActivity`), and plays the clip at the place picked on the height
+  chart.
+- Item 3: the subtitle has the wall-clock time.
+- Item 4: the subtitle has the battery power in kW (`DashPower` in Drive
+  Assist to `PowerSignal` in the helper, from the hub's `energy.power_kw`).
+
+The text below is the design as it was first noted. Not car-tested.
 
 ## Idea
 

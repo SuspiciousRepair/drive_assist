@@ -1,7 +1,17 @@
 # Parked Monitoring and Resilient Background Operation
 
-Status: research draft only. This document makes no implementation decision and
-contains no vehicle-vendor assumptions beyond the hardware evidence noted here.
+Status (checked against the code 2026-11-29): partly built. This began as a
+research draft; the body below is still that draft. Built in `modehelper`:
+the default-off Park monitoring switch (`ParkedMonitorPolicy`, 30 s settle,
+wired in `ModeHelperService`), the motion gate (`KeyframeMotion`, `MotionGate`,
+`MotionEventPolicy`, `MotionStall`), the in-memory pre-roll (`PreRoll`) and
+`_park` clips written by `DashRecorder`. The second-consumer `dvr` analysis
+tap in the body was dropped: motion now reads the dashcam's own key frames,
+so the "simultaneous consumer" questions below no longer apply. Still open:
+the CPU object classifier (none found in the code), a local-network alert
+for an event (none found), a 12 V cutoff and a maximum armed time for
+parking mode (none found in the parked-monitoring code), charging-session
+arming, and the energy and 12 V measurement. Deep sleep stays out of scope.
 
 Implementation note: a default-off **Park monitoring** switch
 is now wired through Drive Assist to the normal privileged helper. When enabled,

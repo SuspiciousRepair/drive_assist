@@ -603,6 +603,7 @@
     <string name="route_stat_time_split">Em movimento %1$s · parado %2$s</string>
     <string name="route_stat_time_split_parked">Em movimento %1$s · parado %2$s · estacionado %3$s</string>
     <string name="trip_split">Dividir</string>
+    <string name="trip_play_clip">Ver gravação</string>
     <string name="trip_split_pick">Escolha onde dividir</string>
     <string name="trip_split_cancel">Cancelar</string>
     <string name="trip_split_here">Dividir aqui</string>

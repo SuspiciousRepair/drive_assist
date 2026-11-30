@@ -607,6 +607,7 @@
     <string name="route_stat_time_split">ขณะวิ่ง %1$s · จอด %2$s</string>
     <string name="route_stat_time_split_parked">ขณะวิ่ง %1$s · หยุด %2$s · จอด %3$s</string>
     <string name="trip_split">แยก</string>
+    <string name="trip_play_clip">เล่นคลิป</string>
     <string name="trip_split_pick">เลือกจุดที่จะแยก</string>
     <string name="trip_split_cancel">ยกเลิก</string>
     <string name="trip_split_here">แยกตรงนี้</string>

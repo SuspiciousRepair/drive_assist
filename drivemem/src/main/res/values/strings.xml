@@ -618,6 +618,7 @@
     <string name="route_stat_time_split">Moving %1$s · stopped %2$s</string>
     <string name="route_stat_time_split_parked">Moving %1$s · stopped %2$s · parked %3$s</string>
     <string name="trip_split">Split</string>
+    <string name="trip_play_clip">Play clip</string>
     <string name="trip_split_pick">Pick where to split</string>
     <string name="trip_split_cancel">Cancel</string>
     <string name="trip_split_here">Split here</string>

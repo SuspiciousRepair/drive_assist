@@ -1,7 +1,13 @@
 # Parked Monitoring — On-Car Test Protocol
 
-Status: required before enabling any parked-monitoring runtime path. This is a
-diagnostic protocol, not a driver-facing feature guide.
+Status (checked against the code 2026-11-29): this protocol was written for the
+separate `dvr` analysis tap (metadata-only diagnostic service). That tap is no
+longer in `modehelper`: motion now comes from the dashcam's own key frames
+(`KeyframeMotion`), and a default-off Park monitoring switch is built. Stages 0
+to 2 below describe the old tap and are historical. Stage 3 (event path) and
+the 15-minute energy and 12 V record are still the open tests; Stage 4
+(classification) is not built. This is a diagnostic protocol, not a
+driver-facing feature guide.
 
 ## Safety boundary
 

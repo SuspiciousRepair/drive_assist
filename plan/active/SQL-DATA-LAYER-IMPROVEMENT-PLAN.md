@@ -1,6 +1,41 @@
 # SQL and data-layer improvement plan
 
-Status: proposed  
+Status: partly built, mostly still open. Checked against the code 2026-11-29.
+The text below is the 2026-09 review; its line numbers and "nine tables" are
+old (`CarDb` is now schema v41 with many more tables).
+
+Built (seen in the code):
+
+- A writer-queue transaction API in `CarDb`: `writeTx`, `writeTx(work, afterCommit)`
+  and `writeTxSync`. `ChargeSession` (dismiss, cost update) and `ValetSession`
+  now write through it, and the dismiss path checks the updated-row count.
+- Index-friendly half-open day ranges: `DailyStatsProvider.dayBoundsMs` replaces
+  the per-day `date(...)` filter in the per-day queries, and `OdoStats.readLog`
+  bounds its telemetry scan with a `ts_ms >=` cutoff.
+- `ChargeStatsView` loads on a background executor (`LOADER`).
+- SQLite-backed JVM tests: `CarDbSqliteTest`, `DailyStatsProviderSqliteTest`,
+  `TelemetryPruneSqlTest`, `DbMergeTest`, on `SqliteTestDb`.
+
+Still open (each seen in the code unless marked "not checked"):
+
+- P0: `DbMigration` still uses a `SharedPreferences` flag and plain `insert()`;
+  there is no database import ledger.
+- P0: `MqttReporter.publishPendingChargeStops` still reads the outbox through
+  `db()` and writes the acknowledgement with a direct `execSQL`.
+- P0: `latestSampleId()` is still called synchronously by `TripSession`,
+  `ParkSession` and `ChargeSession`.
+- P0: `OdoStats.readLog` still returns the first reading of the day (`MIN(id)`).
+- P0/P1: `BETWEEN` is still used in `DailyStatsProvider` and
+  `ChargeCurrentCurveDialog`; the unused `LEFT JOIN telemetry_sample s1` is
+  still in `DailyStatsProvider`. Cross-midnight rules and the DST-safe day
+  helper in `ChargeStatsView`: not checked.
+- P1: none of the candidate indexes exist (only `uid` unique indexes were
+  added); `idx_sample_odo` is still created. WAL: not found. The USB export
+  still copies the live file (no snapshot, no `quick_check`).
+- P2: no CHECK constraints or foreign keys in `CarDb`; no Room dependency; no
+  `TelemetryStore`/`SessionStore`-style interfaces; schema fixtures for every
+  old version: not found.
+
 Scope reviewed: executable SQL and SQLite access on `dev` (the Android app plus
 `tools/export-car-trace.py`). No standalone `.sql` files exist. The review covers
 the nine tables created by `CarDb`, all `rawQuery`/`execSQL` call sites, inserts,
