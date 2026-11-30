@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.1] — 2026-11-30
+
 ### Added
 - **CarPlay night fix (Config → Integrations).** Under a bridge, in a
   tunnel or in a garage the car's lamps come on, and CarPlay goes dark and
