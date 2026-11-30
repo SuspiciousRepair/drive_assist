@@ -35,14 +35,20 @@ final class OrbitRig {
      * 90 = right, seen from above), how far down it points, and its roll
      * about its own line of sight.
      *
-     * The mirror cameras are the car's own 360-view calibration. Front and
-     * rear are that calibration turned until they agree with the mirrors on
-     * where the same things are, in clips from this car: the car's own file
-     * had the front camera 33 degrees down, and the pictures say 14. */
+     * These are the car's own 360-view calibration, but for one number: how
+     * far down the front camera points. The car's file has 33 degrees, and
+     * clips from this car say 12 (the way the picture moves as the car
+     * drives straight, and the same things seen by two cameras).
+     *
+     * The side the front and rear cameras look to, and their roll, were also
+     * turned once, to agree with the mirror cameras. That was wrong: a gate
+     * dead ahead showed to the right of the middle, and its bars leaned.
+     * Measured again three ways (the travel direction while driving, the
+     * lines of a parking garage, upright bars), the car's file is right. */
     private static final float[][] MOUNT = {
-        {   1.97f, 14.31f,  3.00f },   // front, in the grille
+        {  -0.72f, 12.40f, -0.42f },   // front, in the grille
         {  86.82f, 45.33f, -2.88f },   // right mirror
-        { 179.83f, 40.56f, -2.12f },   // rear, above the plate
+        {-176.63f, 39.67f,  1.46f },   // rear, above the plate
         { -91.64f, 48.11f, -0.69f },   // left mirror
     };
 
