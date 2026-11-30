@@ -15,7 +15,8 @@ import java.io.IOException;
  * In order:
  *   0. the CAN reader and gesture reader switches and the Wi-Fi guard are
  *      turned off, so none of them starts a reader or re-opens ADB while the
- *      steps below run;
+ *      steps below run; the car's own day/night schedule times come back
+ *      ({@link NightSchedule});
  *   1. the car's own lock sound comes back (our mount over the car's
  *      sounds is taken away, through the local root shell);
  *   2. roadcastd is stopped and {@link CanReaderPolicy#DIR} is deleted — a
@@ -91,6 +92,9 @@ public class CleanupReceiver extends BroadcastReceiver {
         catch (Throwable t) { note = append(note, "gesture switch: " + t); }
         try { WifiGuardReceiver.stopForCleanup(app); }
         catch (Throwable t) { note = append(note, "wifi guard: " + t); }
+        // The car's own day/night times back ("Follow the sun").
+        try { NightSchedule.followCar(app); }
+        catch (Throwable t) { note = append(note, "day/night times: " + t); }
 
         // 1. the car's own lock sound back. Its result was dropped before
         // (review of next, 2026-11-20): with no root shell the mount stayed

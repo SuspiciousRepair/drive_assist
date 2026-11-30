@@ -185,6 +185,10 @@
     <string name="cfg_appearance_dark">Oscuro</string>
     <string name="cfg_appearance_auto">Automático</string>
     <string name="cfg_appearance_note">Automático sigue el propio ajuste de día/noche de esta unidad. Neon y Noturno siempre usan su único esquema de color fijo, sea cual sea este ajuste.</string>
+    <string name="cfg_day_night_header">Día y noche</string>
+    <string name="cfg_follow_car">Seguir el auto</string>
+    <string name="cfg_follow_sun">Seguir el sol</string>
+    <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">Lado del conductor</string>
     <string name="cfg_drive_side_left">Izquierdo</string>
     <string name="cfg_drive_side_right">Derecho</string>
@@ -203,7 +207,7 @@
     <string name="cfg_extra_dark_global">En todas las pantallas</string>
     <string name="cfg_extra_dark_shade">Oscuridad</string>
     <string name="cfg_extra_dark_label">Modo más oscuro</string>
-    <string name="cfg_extra_dark_note" formatted="false">En su horario, con el auto en modo oscuro, después de un minuto conduciendo sin tocar la pantalla, el Modo más oscuro baja la luz de la pantalla al mínimo. Oscuridad la hace aún más oscura, con una capa oscura encima: 0 % es solo la luz mínima, 100 % apaga la pantalla. Toca la pantalla o cambia de marcha para que vuelva la luz. El primer toque solo enciende la pantalla. El brillo del auto no cambia.</string>
+    <string name="cfg_extra_dark_note">De noche, tras un minuto conduciendo sin tocar la pantalla, la pantalla baja a su luz mínima.</string>
     <string name="cfg_theme_selection_header">Selección de tema</string>
     <string name="cfg_theme_sub">Se aplica a todas las pantallas de Drive Assist. La miniatura muestra el color y la forma de las tarjetas — el cambio es inmediato.</string>
     <string name="cfg_theme_selected">%1$s  ✓</string>

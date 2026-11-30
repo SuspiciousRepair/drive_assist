@@ -752,11 +752,12 @@ public class ComfortActivity extends Activity {
     /** Left-edge status rail: one rounded card containing status icons
      * (HA/MQTT, ABRP, OBD2) arranged CarPlay-dock style. Room is reserved
      * below for future stat icons, before the settings cog at the bottom. */
-    // 110 wide, 6 from the edge: the same strip CarPlay's own dock takes on
-    // this panel (measured 5..115 px in a screenshot), so the two line up
-    // when the driver goes from one to the other.
-    static final int SIDEBAR_WIDTH_DP = 110;
-    static final int SIDEBAR_EDGE_MARGIN_DP = 6;
+    // 104 wide, 12 from the edge: the same pill CarPlay's own dock draws on
+    // this panel (its border measured at x=12 and x=114 in a screenshot; the
+    // 4..11 px outside it is CarPlay's screen rim, not the dock), so the two
+    // line up when the driver goes from one to the other.
+    static final int SIDEBAR_WIDTH_DP = 104;
+    static final int SIDEBAR_EDGE_MARGIN_DP = 12;
     static final int DOCK_BUTTON_DP = 76;
     // Same rhythm as the gap BETWEEN the three main cards (repackColumns'
     // own gapH), not the wider screen-edge inset (padH) — that mismatch is

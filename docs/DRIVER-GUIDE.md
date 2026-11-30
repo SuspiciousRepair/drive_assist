@@ -391,6 +391,12 @@ Set them in **Config → Gestures**:
   the car and is not in backups.
 - **Backup and restore**: save your settings, trips and certificates to a USB
   stick and to the car, locked with a password you choose.
+- **Day and night** (Config → Appearance): the car changes between its light
+  and dark look at two fixed times, 06:30 and 18:00. Pick **Follow the sun**
+  and the two times follow sunrise and sunset where the car is; each tile
+  shows its two times. The car's own choice still rules: a car set to always
+  Light or always Dark stays there. Pick **Follow the car** and the car's
+  own times come back.
 - **Darkest mode**: at night, after a minute of driving with no touch, the
   screen goes to its lowest light and a dark layer covers the Dashboard. A
   touch or a gear change brings it back. It runs only in its own hours
@@ -404,7 +410,8 @@ Set them in **Config → Gestures**:
 - **Lock sound**: change the sound the car plays when it locks, or import your
   own.
 - **Cleanup**: a screen that removes Drive Assist, its helper and the CAN reader,
-  and gives the car's own lock sound back — useful before a workshop visit.
+  and gives the car's own lock sound and day/night times back — useful before
+  a workshop visit.
 
 ## What Drive Assist can control
 

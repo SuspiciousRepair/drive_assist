@@ -270,11 +270,15 @@
     <string name="cfg_extra_dark_global">ทุกหน้าจอ</string>
     <string name="cfg_extra_dark_shade">ความมืด</string>
     <string name="cfg_extra_dark_label">โหมดมืดที่สุด</string>
-    <string name="cfg_extra_dark_note" formatted="false">ในช่วงเวลาที่ตั้งไว้ เมื่อรถอยู่ในโหมดมืด และขับไปหนึ่งนาทีโดยไม่แตะหน้าจอ โหมดมืดที่สุดจะลดแสงหน้าจอให้ต่ำสุด ความมืดทำให้มืดลงอีก ด้วยชั้นสีเข้มด้านบน: 0 % คือแสงต่ำสุดอย่างเดียว 100 % คือปิดหน้าจอ แตะหน้าจอหรือเปลี่ยนเกียร์เพื่อให้สว่างกลับมา การแตะครั้งแรกจะเปิดความสว่างเท่านั้น ความสว่างของรถไม่เปลี่ยน</string>
+    <string name="cfg_extra_dark_note">ตอนกลางคืน เมื่อขับไปหนึ่งนาทีโดยไม่แตะหน้าจอ หน้าจอจะหรี่ลงจนแสงต่ำสุด</string>
     <string name="cfg_appearance_light">สว่าง</string>
     <string name="cfg_appearance_dark">มืด</string>
     <string name="cfg_appearance_auto">อัตโนมัติ</string>
     <string name="cfg_appearance_note">อัตโนมัติจะทำตามการตั้งค่ากลางวัน/กลางคืนของยูนิตนี้เอง Neon และ Noturno จะใช้โทนสีคงที่เพียงหนึ่งเดียวของตัวเองเสมอ ไม่ว่าการตั้งค่านี้จะเป็นอย่างไร</string>
+    <string name="cfg_day_night_header">กลางวันและกลางคืน</string>
+    <string name="cfg_follow_car">ตามรถ</string>
+    <string name="cfg_follow_sun">ตามดวงอาทิตย์</string>
+    <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">ฝั่งคนขับ</string>
     <string name="cfg_drive_side_left">ซ้าย</string>
     <string name="cfg_drive_side_right">ขวา</string>
