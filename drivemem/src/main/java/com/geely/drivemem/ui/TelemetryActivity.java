@@ -158,6 +158,7 @@ public class TelemetryActivity extends Activity {
             gateUnlocked = b.getBoolean("gate_unlocked", false);
             gateStoppedAt = b.getLong("gate_stopped_at", 0L);
             gateValetAtUnlock = b.getBoolean("gate_valet", false);
+            gateAsking = b.getBoolean("gate_asking", false);
         }
 
         Style.edgeToEdge(this);
@@ -567,6 +568,15 @@ public class TelemetryActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PIN_GATE) {
+            gateAsking = false;
+            if (resultCode == RESULT_OK) {
+                markUnlocked(com.geely.drivemem.state.ValetSession.isActive(this));
+            } else {
+                finish();
+            }
+            return;
+        }
         if (requestCode == REQ_CODE_PICK_CERT && resultCode == RESULT_OK && data != null && data.getData() != null) {
             try {
                 InputStream is = getContentResolver().openInputStream(data.getData());
@@ -588,7 +598,8 @@ public class TelemetryActivity extends Activity {
     private boolean gateUnlocked;
     private long gateStoppedAt;        // elapsedRealtime of the last onStop while unlocked
     private boolean gateValetAtUnlock;
-    private boolean gateAsking;
+    private boolean gateAsking;        // the PIN page is open
+    private static final int REQ_PIN_GATE = 7301;
 
     @Override protected void onStart() {
         super.onStart();
@@ -605,6 +616,7 @@ public class TelemetryActivity extends Activity {
         out.putBoolean("gate_unlocked", gateUnlocked);
         out.putLong("gate_stopped_at", gateStoppedAt);
         out.putBoolean("gate_valet", gateValetAtUnlock);
+        out.putBoolean("gate_asking", gateAsking);
     }
 
     private void checkGate() {
@@ -631,11 +643,11 @@ public class TelemetryActivity extends Activity {
                 return;
             case NEED_PIN:
             default:
+                // The PIN page is a page of its own, on top of this one.
                 showGated(false);
                 gateAsking = true;
-                PinDialog.requireUnlock(this, R.string.sec_unlock_settings,
-                    () -> { gateAsking = false; markUnlocked(com.geely.drivemem.state.ValetSession.isActive(this)); },
-                    () -> { gateAsking = false; finish(); }, true);
+                startActivityForResult(
+                    PinGateActivity.intent(this, R.string.sec_unlock_settings), REQ_PIN_GATE);
         }
     }
 
@@ -646,7 +658,7 @@ public class TelemetryActivity extends Activity {
         showGated(true);
     }
 
-    /** Hides the whole page behind the keypad until the PIN is right. */
+    /** Keeps the page blank under the PIN page until the PIN is right. */
     private void showGated(boolean visible) {
         getWindow().getDecorView().setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
     }
