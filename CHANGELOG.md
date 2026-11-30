@@ -54,6 +54,16 @@
 
 ### Fixed
 
+- **Trip scores came back empty after the car slept.** After the head unit
+  sleeps, its motion sensor can stay silent until a reboot, so trips had no
+  Driver and Road score, no bump marks on the map and no impact events.
+  Drive Assist now sees a sensor that sends nothing for 20 seconds while
+  the car is out of Park, and ModeHelper restarts the head unit's sensor
+  chip (through the local root shell, at most once in five minutes, twice
+  in one drive). The sensor is back in about two seconds. `car-events.log`
+  gets a line for each request and for the data coming back. Trips already
+  recorded without scores stay without them. The restart was done by hand
+  on the car, in Park; the automatic path is not car-tested.
 - **The PIN for Config is a page of its own.** The keypad was a window that
   did not cover the whole Config page. Config now opens after the PIN page,
   and the PIN page closes by itself when a trusted phone or Wi-Fi appears.
