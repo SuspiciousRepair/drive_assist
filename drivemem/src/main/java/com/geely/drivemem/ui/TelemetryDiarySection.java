@@ -207,20 +207,6 @@ public final class TelemetryDiarySection extends LinearLayout {
                         Style.valueWithUnit(String.format(java.util.Locale.getDefault(), "%.2f", st.maxDismissedG),
                             null, "g", Style.UNIT_SCALE_ROW)));
                     fbBox.addView(summary);
-                    if (st.suggestedSensitivity != null) {
-                        String sugLabel = ImuHub.JOLT_LOW.equals(st.suggestedSensitivity)
-                            ? c.getString(R.string.cfg_diary_jolt_low)
-                            : c.getString(R.string.cfg_diary_jolt_medium);
-                        TextView applyBtn = Style.cardButton(c,
-                            c.getString(R.string.cfg_diary_jolt_fb_apply, sugLabel), true, () -> {
-                                Prefs.setDiaryJoltSensitivity(c, st.suggestedSensitivity);
-                                rebuild();
-                            });
-                        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                        alp.topMargin = Style.dp(c, 8);
-                        fbBox.addView(applyBtn, alp);
-                    }
                 });
             }, "jolt-fb-read").start();
         }

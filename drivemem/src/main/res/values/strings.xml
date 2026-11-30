@@ -1014,7 +1014,6 @@
     <string name="cfg_diary_jolt_high">High (0.65 g)</string>
     <string name="cfg_diary_jolt_fb_empty">Log or dismiss jolts to see their G-force here and tune the threshold.</string>
     <string name="cfg_diary_jolt_fb_summary">Calibration log: %1$d dismissed (max %2$s) · %3$d logged</string>
-    <string name="cfg_diary_jolt_fb_apply">Switch to %1$s</string>
 
     <!-- Unified Stats -->
     <string name="stats_period_day">Day</string>

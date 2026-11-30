@@ -999,7 +999,6 @@
     <string name="cfg_diary_jolt_high">Alta (0,65 g)</string>
     <string name="cfg_diary_jolt_fb_empty">Registre ou descarte impactos para ver a força G aqui e calibrar o limite.</string>
     <string name="cfg_diary_jolt_fb_summary">Calibração: %1$d descartados (máx. %2$s) · %3$d registrados</string>
-    <string name="cfg_diary_jolt_fb_apply">Usar %1$s</string>
 
     <!-- Estatísticas Unificadas -->
     <string name="stats_period_day">Dia</string>
