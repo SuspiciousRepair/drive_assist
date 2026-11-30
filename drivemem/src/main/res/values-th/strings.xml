@@ -707,6 +707,16 @@
     <string name="cfg_oem_st_err_none">แอปของรถไม่ใช่แอปที่ทำข้อความไว้ให้ ไม่มีการเปลี่ยนแปลงใดๆ</string>
     <string name="cfg_oem_st_err_other">ไม่สำเร็จ ลองอีกครั้ง</string>
     <string name="cfg_oem_st_busy">ไม่ว่าง รอสักครู่</string>
+    <string name="int_cpfix_name">แก้ CarPlay มืดเอง</string>
+    <string name="int_cpfix_desc">ไฟของรถจะไม่ทำให้ CarPlay มืดอีก</string>
+    <string name="cfg_cpfix_turn_on">เปิด</string>
+    <string name="cfg_cpfix_turn_off">ปิด</string>
+    <string name="cfg_cpfix_hint">CarPlay ยังสว่างอยู่เมื่อไฟของรถติด กดปิดเพื่อกลับไปใช้บริการเดิมจากโรงงาน</string>
+    <string name="cfg_cpfix_st_off">ปิดอยู่ ใช้บริการของรถเอง</string>
+    <string name="cfg_cpfix_st_on">เปิดอยู่</string>
+    <string name="cfg_cpfix_st_park">รอเกียร์ P: CarPlay จะเริ่มใหม่ระหว่างนำไปใช้</string>
+    <string name="cfg_cpfix_st_crash">ปิดแล้วหลังจากบริการ CarPlay ของรถขัดข้อง กลับไปใช้บริการเดิมจากโรงงานแล้ว</string>
+    <string name="cfg_cpfix_st_none">บริการ CarPlay ของรถคันนี้เป็นอีกรุ่นหนึ่ง ไม่มีการเปลี่ยนแปลงใด ๆ</string>
     <string name="obd_live_header">ข้อมูลสด</string>
     <string name="obd_compare_can">เทียบกับ CAN</string>
     <string name="energy_net_short">สุทธิ</string>

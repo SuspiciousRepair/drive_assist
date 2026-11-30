@@ -78,6 +78,8 @@ javac -d "$MH_OUT" \
   modehelper/test/com/geely/modehelper/InstallPolicyTest.java \
   modehelper/src/com/geely/modehelper/BtPinPolicy.java \
   modehelper/test/com/geely/modehelper/BtPinPolicyTest.java \
+  modehelper/src/com/geely/modehelper/CarplayFixPolicy.java \
+  modehelper/test/com/geely/modehelper/CarplayFixPolicyTest.java \
   modehelper/src/com/geely/modehelper/RecordPolicy.java \
   modehelper/test/com/geely/modehelper/RecordPolicyTest.java \
   modehelper/src/com/geely/modehelper/ClusterDayNight.java \
@@ -106,6 +108,7 @@ java -cp "$MH_OUT" com.geely.modehelper.BacklightPolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.CarCapsTest
 java -cp "$MH_OUT" com.geely.modehelper.CompiledCodeTest
 java -cp "$MH_OUT" com.geely.modehelper.BtPinPolicyTest
+java -cp "$MH_OUT" com.geely.modehelper.CarplayFixPolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.ClusterDayNightTest
 java -cp "$MH_OUT" com.geely.modehelper.NightSchedulePolicyTest
 rm -rf "$MH_OUT"; MH_OUT=""   # explicit before exec replaces this shell

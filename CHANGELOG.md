@@ -3,6 +3,21 @@
 ## [Unreleased]
 
 ### Added
+- **CarPlay night fix (Config → Integrations).** Under a bridge, in a
+  tunnel or in a garage the car's lamps come on, and CarPlay goes dark and
+  then light again. With this on, the lamps no longer tell CarPlay "night":
+  it follows only the head unit's own day/night. Off by default. ModeHelper
+  makes a copy of the car's phone projection service on the car, with that
+  one call removed, and mounts the copy over the original; the car's own
+  files are not changed. It does this only when the service is the version
+  the change was made for (1.4.8.260128023317), and puts the copy back
+  after each car start. Turn on and Turn off wait for Park, because the
+  service restarts and an open phone session restarts with it. If the
+  service crashes, the copy is taken off and the switch goes off. Turn off,
+  or Cleanup, brings the factory service back. The same change, made by
+  hand, ran for a day on the car with no flicker and no crash; the switch
+  itself is not car-tested. Android Auto gets the same signal from the same
+  service; that is not tested.
 - **Dashcam clips on the trip map.** A trip's page marks each event clip,
   held clip and hand-started recording on the map, where the car was when
   it began. Touch a mark to play it. With a continuous recording, pick a

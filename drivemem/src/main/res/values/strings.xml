@@ -718,6 +718,16 @@
     <string name="cfg_oem_st_err_none">The car\'s apps are not the ones the text was made for. Nothing was changed.</string>
     <string name="cfg_oem_st_err_other">Failed. Try again.</string>
     <string name="cfg_oem_st_busy">Busy. Wait a moment.</string>
+    <string name="int_cpfix_name">CarPlay night fix</string>
+    <string name="int_cpfix_desc">The car\'s lamps no longer make CarPlay go dark.</string>
+    <string name="cfg_cpfix_turn_on">Turn on</string>
+    <string name="cfg_cpfix_turn_off">Turn off</string>
+    <string name="cfg_cpfix_hint">CarPlay stays light when the car\'s lamps come on. Turn off brings the factory service back.</string>
+    <string name="cfg_cpfix_st_off">Off. The car\'s own service runs.</string>
+    <string name="cfg_cpfix_st_on">On.</string>
+    <string name="cfg_cpfix_st_park">Waits for Park: CarPlay restarts while it applies.</string>
+    <string name="cfg_cpfix_st_crash">Turned off after the car\'s CarPlay service crashed. The factory service is back.</string>
+    <string name="cfg_cpfix_st_none">This car\'s CarPlay service is another version. Nothing was changed.</string>
     <string name="obd_live_header">Live data</string>
     <string name="obd_compare_can">Compare with CAN</string>
     <string name="energy_net_short">net</string>

@@ -96,6 +96,11 @@ public class BootReceiver extends BroadcastReceiver {
         try { OemText.reapply(ctx); }
         catch (Throwable t) { Log.w(CarMode.TAG, "oem text reapply failed: " + t); }
 
+        // CarPlay night fix: same story, the mount over the car's phone
+        // projection service is gone after a reboot. Waits for Park.
+        try { CarplayFix.reapply(ctx); }
+        catch (Throwable t) { Log.w(CarMode.TAG, "carplay fix reapply failed: " + t); }
+
         // Lock sound: same story, the mount over the car's sounds is gone
         // after a reboot. Does nothing while the car's own sound is chosen
         // or our mount is still there.
