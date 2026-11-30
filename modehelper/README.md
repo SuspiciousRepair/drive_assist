@@ -136,13 +136,21 @@ Drive Assist (`drivemem`) and ModeHelper (`modehelper`) are deliberately separat
   - So after each car start (and when the helper starts), `ModeHelperService` writes the head unit's day/night (`Configuration.uiMode`) to `SYNC_DAY_NIGHT_MODE_TO_IPK` (`0x2140a244`, `1` = day, `2` = night) twice: 15 s and 90 s after the start. The car can take up to a minute to switch the head unit after a wake, so the second write comes after that. Nothing is written while the car is off.
   - The cluster cannot be read back (the property reads `0`), so each write is only logged. Each write, and each `com.meizu.theme.change` from the car, is a `cluster: …` line in Drive Assist's `car-events.log` (Drive Assist's `HelperEvents` keeps only lines that carry a PendingIntent made by ModeHelper).
 
+### 10. Day/Night Schedule Times
+- **Components**: [`NightSchedule.java`](src/com/geely/modehelper/NightSchedule.java), [`NightSchedulePolicy.java`](src/com/geely/modehelper/NightSchedulePolicy.java)
+- **Mechanism**:
+  - CarService keeps the car's day/night schedule in two `Settings.System` keys, text `HH:mm`: `control_board_manu_holo_start_time` (light, `06:30` as shipped) and `control_board_manu_dark_start_time` (dark, `18:00`). It reads both again every minute and at once when one changes. A car set to fixed Light or Dark ignores them.
+  - For Drive Assist's **Day and night by the sun**, `SET_MODE` carries `night_light` and `night_dark` on every watchdog tick. Drive Assist works the times out (sunrise and sunset where the car is); the helper only writes them, because a plain app cannot. A time the car already has is not written again. A bad time, or light equal to dark, drops the whole request.
+  - The first write keeps the times the car had (prefs `night_car_light`, `night_car_dark`, flag `night_sun`). `SET_MODE` with `night_follow_car` (the switch off) and Cleanup put them back.
+  - Each write is a `day/night:` line in Drive Assist's `car-events.log`.
+
 ---
 
 ## Inter-Process Communication (IPC) Reference
 
 | Intent Action | Component | Exported | Key Extras / Parameters | Description |
 |---|---|---|---|---|
-| `com.geely.modehelper.SET_MODE` | Dynamic (`ModeHelperService`) | Internal | `int drive`<br>`int regen` | Informs helper of user-preferred drive mode and regen level |
+| `com.geely.modehelper.SET_MODE` | Dynamic (`ModeHelperService`) | Internal | `int drive`<br>`int regen`<br>`String night_light`, `String night_dark`<br>`boolean night_follow_car` | Informs helper of user-preferred drive mode and regen level |
 | `com.geely.modehelper.INSTALL_APK` | `InstallReceiver` | **Yes** | `String url`<br>`boolean force` (optional) | Initiates silent HTTPS package update. Without `force`, it does not install if the car is not in Park or is charging |
 | `com.geely.modehelper.SET_ADB` | `AdbReceiver` | **Yes** | `boolean enable`<br>`int minutes` | Toggles network ADB with auto-off timer |
 | `com.geely.modehelper.SET_TRUSTED_WIFI` | `WifiGuardReceiver` | **Yes** | `String ssid` | Configures the privileged Wi-Fi network (cleared if empty) |

@@ -289,6 +289,8 @@
     <string name="cfg_appearance_dark">Dark</string>
     <string name="cfg_appearance_auto">Auto</string>
     <string name="cfg_appearance_note">Auto follows this head unit\'s own day/night setting. Neon and Noturno always use their one fixed color scheme, whatever this is set to.</string>
+    <string name="cfg_sun_schedule_label">Day and night by the sun</string>
+    <string name="cfg_sun_schedule_note">The car\'s day/night schedule changes at sunrise and sunset where the car is.</string>
     <string name="cfg_drive_side_header">Driver side</string>
     <string name="cfg_drive_side_left">Left</string>
     <string name="cfg_drive_side_right">Right</string>

@@ -138,6 +138,16 @@ public final class TelemetryLookSection extends LinearLayout {
         appNote.setText(activity.getString(R.string.cfg_appearance_note));
         appCard.addView(appNote);
 
+        // Day and night by the sun: the two times of the car's own day/night
+        // schedule follow sunrise and sunset (controls/SunSchedule).
+        appCard.addView(toggleRow(activity, activity.getString(R.string.cfg_sun_schedule_label),
+            com.geely.drivemem.util.Prefs.getSunSchedule(activity),
+            on -> com.geely.drivemem.controls.SunSchedule.set(activity, on)));
+        TextView sunNote = new TextView(activity);
+        sunNote.setTextColor(Style.TEXT_DIM); sunNote.setTextSize(14);
+        sunNote.setText(activity.getString(R.string.cfg_sun_schedule_note));
+        appCard.addView(sunNote);
+
         // Darkest mode (#89, #130): read by the Dashboard on its next onResume,
         // so no recreate is needed. Its settings show only while it is on.
         LinearLayout darkOpts = new LinearLayout(activity);

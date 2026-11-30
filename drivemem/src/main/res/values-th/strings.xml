@@ -275,6 +275,8 @@
     <string name="cfg_appearance_dark">มืด</string>
     <string name="cfg_appearance_auto">อัตโนมัติ</string>
     <string name="cfg_appearance_note">อัตโนมัติจะทำตามการตั้งค่ากลางวัน/กลางคืนของยูนิตนี้เอง Neon และ Noturno จะใช้โทนสีคงที่เพียงหนึ่งเดียวของตัวเองเสมอ ไม่ว่าการตั้งค่านี้จะเป็นอย่างไร</string>
+    <string name="cfg_sun_schedule_label">กลางวันและกลางคืนตามดวงอาทิตย์</string>
+    <string name="cfg_sun_schedule_note">ตารางกลางวัน/กลางคืนของรถจะเปลี่ยนตามเวลาพระอาทิตย์ขึ้นและตกในที่ที่รถอยู่</string>
     <string name="cfg_drive_side_header">ฝั่งคนขับ</string>
     <string name="cfg_drive_side_left">ซ้าย</string>
     <string name="cfg_drive_side_right">ขวา</string>

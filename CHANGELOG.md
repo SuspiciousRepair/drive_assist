@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+- **Day and night by the sun (Config → Appearance → Dark mode).** Off at
+  first. When on, the car's own day/night schedule changes at sunrise and
+  sunset where the car is, not at its fixed 06:30 and 18:00. The car still
+  does the change itself; Drive Assist only sets the two times of the car's
+  schedule, and works them out from the car's place with no internet. A car
+  set to always Light or always Dark stays there. Turn the switch off, or run
+  Cleanup, and the car's own times come back. With no place yet, or where
+  the sun does not rise or set that day, the times stay as they are. Not
+  car-tested as a whole; the write of the times was tried on the car.
+
 ### Changed
 - **Fewer car reads while nothing needs them.** The dashcam subtitle no
   longer reads the speed limit while the car stands still, and reads nothing

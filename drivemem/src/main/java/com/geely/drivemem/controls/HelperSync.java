@@ -118,6 +118,20 @@ public final class HelperSync {
         }
     }
 
+    /** "Day and night by the sun" (SunSchedule): the two times of the car's
+     * own day/night schedule, "HH:mm". modehelper writes them (a plain app
+     * cannot) and keeps the times the car had. Safe on every watchdog tick:
+     * a time the car already has is not written again. */
+    public static void nightSchedule(Context ctx, String light, String dark) {
+        send(ctx, base().putExtra("night_light", light).putExtra("night_dark", dark));
+    }
+
+    /** The switch is off: modehelper puts the car's own times back, if it
+     * replaced them. Safe on every watchdog tick. */
+    public static void nightFollowCar(Context ctx) {
+        send(ctx, base().putExtra("night_follow_car", true));
+    }
+
     private static Intent base() { return new Intent(SET_MODE).setPackage(Updater.HELPER_PKG); }
 
     private static void send(Context ctx, Intent i) {
