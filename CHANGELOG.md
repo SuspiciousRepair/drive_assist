@@ -10,7 +10,7 @@
   that moment.
 - **Power in the dashcam subtitle.** The line shows the battery power in
   kW while the car is out of Park (`+12 kW` drawing, `-18 kW`
-  regenerating). It needs the CAN reader or the OBD2 dongle.
+  regenerating).
 
 ### Changed
 - **Fewer car reads while nothing needs them.** The dashcam subtitle no
