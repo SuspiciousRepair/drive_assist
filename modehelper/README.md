@@ -160,6 +160,7 @@ Drive Assist (`drivemem`) and ModeHelper (`modehelper`) are deliberately separat
 | `com.geely.modehelper.SET_LOCK_SOUND` | `LockSoundReceiver` | **Yes** | `String sound` (`car`, `fart`, `custom`) | Sets the sound the car plays when locked with the key; sent ordered, result data is `ok`, `no_custom`, `unknown`, `adb` (root shell did not open) or `error` |
 | `com.geely.modehelper.GET_LOCK_SOUND` | `LockSoundReceiver` | **Yes** | — | Ordered; result data is the chosen lock sound: `car`, `fart` or `custom` |
 | `com.geely.modehelper.IMPORT_LOCK_SOUND` | `LockSoundReceiver` | **Yes** | `String url` (optional; else USB `LockChime.wav`), `boolean apply` (default true) | Imports the custom lock sound (WAV, max 1 MB); ordered, result data is the outcome code |
+| `com.geely.modehelper.SENSOR_WAKE` | `SensorWakeReceiver` | **Yes** | — | Restarts the head unit's sensor chip (`echo 666 > /sys/class/misc/scp/scp_reset`, local root shell) when Drive Assist sees a silent motion sensor; at most once in five minutes. Ordered, result data is `ok`, `wait`, `no_file`, `adb` or `error` |
 | `android.intent.action.BOOT_COMPLETED` | `BootReceiver` | **Yes** | — | Starts service, opens 5-min ADB window, initializes guards |
 
 ---
