@@ -148,4 +148,16 @@ public class SecurityLockTest {
         assertFalse(SecurityLock.isSecuredCapabilities("[WEP][ESS]"));
         assertFalse(SecurityLock.isSecuredCapabilities(null));
     }
+
+    @Test public void aPhoneThatAnsweredIsNearForAWhileAndIsNotAskedTooOften() {
+        long now = 1_000_000L;
+        // The link came up and dropped again: still near for the window.
+        assertTrue(SecurityLock.seenWithin(now - 10_000L, now, SecurityLock.BLE_PRESENCE_TTL_MS));
+        assertFalse(SecurityLock.seenWithin(now - 60_000L, now, SecurityLock.BLE_PRESENCE_TTL_MS));
+        // Never answered.
+        assertFalse(SecurityLock.seenWithin(null, now, SecurityLock.BLE_PRESENCE_TTL_MS));
+        // One call, then wait.
+        assertFalse(SecurityLock.probeDue(now - 5_000L, now));
+        assertTrue(SecurityLock.probeDue(now - SecurityLock.BT_PROBE_EVERY_MS, now));
+    }
 }

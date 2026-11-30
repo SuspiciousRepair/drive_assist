@@ -406,7 +406,8 @@ Ajuste em **Config → Gestos**:
   Config abre depois dela. O PIN não é pedido enquanto o carro vê algo
   seu: o seu iPhone no cabo USB, um Wi-Fi confiável (conectado com a senha,
   ou um dos roteadores conhecidos dele por perto), ou um celular ou
-  beacon Bluetooth de confiança. **Esqueceu o PIN?** funciona com um aparelho de
+  beacon Bluetooth de confiança perto do carro (o celular não precisa estar
+  conectado). **Esqueceu o PIN?** funciona com um aparelho de
   confiança por perto, ou com o carro estacionado no lugar seguro que você
   salvou. O PIN fica só no carro e não entra nos backups.
 - **Backup e restauração**: salva seus ajustes, viagens e certificados em um pen

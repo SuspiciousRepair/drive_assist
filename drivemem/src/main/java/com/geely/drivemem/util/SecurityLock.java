@@ -62,6 +62,12 @@ public final class SecurityLock {
     private static final Set<String> connectedMacs = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final Map<String, Long> seenBleMacs = new ConcurrentHashMap<>();
     private static final Map<String, Long> seenBeacons = new ConcurrentHashMap<>();
+    /** When a Bluetooth link to a device last came up (elapsed ms). A link
+     * that comes up proves the device is near, also when it drops again. */
+    private static final Map<String, Long> linkedAtMs = new ConcurrentHashMap<>();
+    /** The least time between two "are you near?" calls to the trusted phone. */
+    static final long BT_PROBE_EVERY_MS = 15_000L;
+    private static volatile long lastBtProbeMs = -BT_PROBE_EVERY_MS;
     private static volatile boolean subscribed;
     private static volatile boolean bleMonitoring;
     private static ScanCallback passiveBleCb;
@@ -124,6 +130,7 @@ public final class SecurityLock {
                     String mac = dev.getAddress().toUpperCase(Locale.US);
                     if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(act)) {
                         connectedMacs.add(mac);
+                        linkedAtMs.put(mac, SystemClock.elapsedRealtime());
                     } else if (BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(act)) {
                         connectedMacs.remove(mac);
                     }
@@ -494,6 +501,7 @@ public final class SecurityLock {
         if (mac != null && !mac.isEmpty()) {
             String target = mac.toUpperCase(Locale.US);
             if (connectedMacs.contains(target)) return "Bluetooth";
+            if (seenWithin(linkedAtMs.get(target), now, BLE_PRESENCE_TTL_MS)) return "Bluetooth";
             Long seen = seenBleMacs.get(target);
             if (seen != null && (now - seen) <= BLE_PRESENCE_TTL_MS) return "BLE";
             try {
@@ -510,8 +518,37 @@ public final class SecurityLock {
                     }
                 }
             } catch (Throwable ignored) {}
+            probeTrustedPhone(target, now);
         }
         return "";
+    }
+
+    /** Asks the trusted phone if it is near. A phone does not stay connected
+     * to the car (not during CarPlay, not when the car has no use for it),
+     * and an iPhone changes its BLE address, so a scan cannot find it. A
+     * paired phone in range does answer a call to its own address: the
+     * service query below makes that call. The answer is the link coming up
+     * (ACL_CONNECTED, see ensureSubscribed), some seconds later. No answer
+     * means not near. At most one call each BT_PROBE_EVERY_MS. */
+    private static void probeTrustedPhone(String mac, long nowMs) {
+        if (!probeDue(lastBtProbeMs, nowMs)) return;
+        lastBtProbeMs = nowMs;
+        try {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null || !a.isEnabled()) return;
+            a.getRemoteDevice(mac).fetchUuidsWithSdp();
+        } catch (Throwable t) {
+            Log.w(TAG, "security: bt probe: " + t);
+        }
+    }
+
+    static boolean probeDue(long lastMs, long nowMs) {
+        return nowMs - lastMs >= BT_PROBE_EVERY_MS;
+    }
+
+    /** True when the sighting is at most ttlMs old. */
+    static boolean seenWithin(Long atMs, long nowMs, long ttlMs) {
+        return atMs != null && nowMs - atMs <= ttlMs;
     }
 
     /** True when the owner's trusted phone, cable/wireless CarPlay, iBeacon, or known Wi-Fi is present. */

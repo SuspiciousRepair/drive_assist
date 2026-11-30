@@ -388,7 +388,8 @@ Set them in **Config → Gestures**:
   opens after it. The PIN is not asked while the car sees
   something of yours: your iPhone on the USB cable, a trusted Wi-Fi (connected
   with its password, or one of its known routers heard near), or a
-  trusted Bluetooth phone or beacon. **Forgot PIN?** works with a trusted
+  trusted Bluetooth phone or beacon near the car (the phone need not be
+  connected). **Forgot PIN?** works with a trusted
   device near, or when parked at the safe place you saved. The PIN stays on
   the car and is not in backups.
 - **Backup and restore**: save your settings, trips and certificates to a USB

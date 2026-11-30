@@ -61,6 +61,8 @@
   has many routers; the car knew only the ones heard on the day you trusted
   the network, and asked for the PIN on the others. A network the car is
   connected to with its password now counts by its name.
+- **The trusted Bluetooth phone counts when it is near, not only when it is
+  connected.** The car now asks the paired phone if it is there.
 - **The trusted iPhone on the cable stays known after the app restarts**
   (an update in the middle of a CarPlay session made the PIN come back).
 
