@@ -458,6 +458,7 @@ public class ModeHelperService extends Service {
             }, new IntentFilter(ClusterDayNight.THEME_CHANGED));
             // OEM translations: a crash of a car app we patched takes its copy away.
             try { OemText.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "oem text watch: " + t); }
+            try { CarplayFix.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "carplay fix watch: " + t); }
             // A BT_PAIR PIN mount left by a helper that died half-way comes off.
             try { BtPinPair.cleanStale(getApplicationContext()); } catch (Throwable t) { Log.w(TAG, "btpair clean: " + t); }
         }
@@ -531,6 +532,7 @@ public class ModeHelperService extends Service {
                 boolean parked = (g != null && g == CarMode.GEAR_PARK);
                 // Car app translations wait for Park to restart the car's apps.
                 try { OemText.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "oem text gear: " + t); }
+                try { CarplayFix.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "carplay fix gear: " + t); }
                 maybeAutoStart();
                 superviseDash();
                 maybeWatchPower();

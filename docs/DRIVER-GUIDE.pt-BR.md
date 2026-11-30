@@ -425,6 +425,13 @@ Ajuste em **Config → Gestos**:
 - **Tradução dos apps do carro** (Config → Integrações): texto melhor nos apps
   Energia, Wi-Fi, Configurações e Permissões do próprio carro. Os arquivos do
   carro não mudam; Remover ou a Limpeza tira. Instalar e Remover esperam o carro em P.
+- **Correção noturna do CarPlay** (Config → Integrações): sob um viaduto, num
+  túnel ou numa garagem as luzes do carro acendem, e o CarPlay escurece e
+  depois clareia. Com isto ligado, o CarPlay segue só o dia/noite da própria
+  central. Os arquivos do carro não mudam; Desligar ou a Limpeza tira. Ligar e
+  Desligar esperam o carro em P, e uma sessão do telefone aberta nesse momento
+  reinicia. Só funciona na versão do serviço para a qual foi feita; em
+  qualquer outra, nada muda.
 - **Som de travamento**: troca o som que o carro faz ao travar, ou importa o seu.
 - **Limpeza**: uma tela que remove o Drive Assist, o auxiliar e o leitor CAN, e
   devolve o som de travamento e os horários de dia/noite do próprio carro —

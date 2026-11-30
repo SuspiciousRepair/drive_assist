@@ -24,6 +24,7 @@ import java.io.IOException;
  *      OEM translations copies are unmounted and {@link OemTextPolicy#DIR}
  *      is deleted, so the car's apps show their factory text; a Bluetooth
  *      PIN mount left by BT_PAIR comes off ({@link BtPinPolicy#DIR}); the
+ *      CarPlay night fix copy comes off ({@link CarplayFixPolicy#DIR}); the
  *      gesture touch reader is stopped (it is Drive Assist's code and leaves
  *      no file of its own);
  *   3. "keep ADB always on" is cleared, so nothing re-opens ADB after we go;
@@ -128,6 +129,13 @@ public class CleanupReceiver extends BroadcastReceiver {
                 // 2c. the car's own Bluetooth PIN file back (bt-pin-fix or BT_PAIR)
                 out = adb.execute(BtPinPolicy.unmountCommand());
                 if (!out.contains(BtPinPolicy.REMOVED)) note = append(note, "bt pin: " + out);
+                // 2d. the car's own phone projection service back (CarPlay
+                // night fix). No restart here: the service keeps what it
+                // runs until the car next starts it.
+                app.getSharedPreferences(CarplayFix.PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(CarplayFix.K_ON, false).remove(CarplayFix.K_PENDING).commit();
+                out = adb.execute(CarplayFixPolicy.unmountCommand(false));
+                if (!out.contains(CarplayFixPolicy.REMOVED)) note = append(note, "carplay fix: " + out);
             } else {
                 note = append(note, "could not open ADB to stop the CAN reader or remove the OEM text");
             }

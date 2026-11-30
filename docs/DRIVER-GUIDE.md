@@ -407,6 +407,13 @@ Set them in **Config → Gestures**:
 - **Car app translations** (Config → Integrations): better text for the car's
   own Energy, Wi-Fi, Settings and Permissions apps. The car's files are not changed; Remove
   or Cleanup takes it away. Install and Remove wait for Park.
+- **CarPlay night fix** (Config → Integrations): under a bridge, in a tunnel
+  or in a garage the car's lamps come on, and CarPlay goes dark and then
+  light again. With this on, CarPlay follows only the head unit's own
+  day/night. The car's files are not changed; Turn off or Cleanup takes it
+  away. Turn on and Turn off wait for Park, and a phone session that is open
+  at that moment restarts. It works only on the service version it was made
+  for; on any other, nothing is changed.
 - **Lock sound**: change the sound the car plays when it locks, or import your
   own.
 - **Cleanup**: a screen that removes Drive Assist, its helper and the CAN reader,

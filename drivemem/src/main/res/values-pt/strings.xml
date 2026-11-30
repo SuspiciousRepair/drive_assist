@@ -703,6 +703,16 @@
     <string name="cfg_oem_st_err_none">Os apps do carro não são os mesmos para os quais o texto foi feito. Nada foi alterado.</string>
     <string name="cfg_oem_st_err_other">Falhou. Tente de novo.</string>
     <string name="cfg_oem_st_busy">Ocupado. Aguarde um pouco.</string>
+    <string name="int_cpfix_name">Correção noturna do CarPlay</string>
+    <string name="int_cpfix_desc">As luzes do carro não escurecem mais o CarPlay.</string>
+    <string name="cfg_cpfix_turn_on">Ligar</string>
+    <string name="cfg_cpfix_turn_off">Desligar</string>
+    <string name="cfg_cpfix_hint">O CarPlay fica claro quando as luzes do carro acendem. Desligar traz o serviço de fábrica.</string>
+    <string name="cfg_cpfix_st_off">Desligado. O serviço do próprio carro está em uso.</string>
+    <string name="cfg_cpfix_st_on">Ligado.</string>
+    <string name="cfg_cpfix_st_park">Aguardando o P: o CarPlay reinicia ao aplicar.</string>
+    <string name="cfg_cpfix_st_crash">Desligado depois de uma falha do serviço de CarPlay do carro. O serviço de fábrica voltou.</string>
+    <string name="cfg_cpfix_st_none">O serviço de CarPlay deste carro é de outra versão. Nada foi alterado.</string>
     <string name="obd_live_header">Dados ao vivo</string>
     <string name="obd_compare_can">Comparar com CAN</string>
     <string name="energy_net_short">líq.</string>
