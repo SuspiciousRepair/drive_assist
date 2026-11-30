@@ -53,6 +53,9 @@ System) removes it.
   front of each app; the car's own files are not changed. Remove (or a
   reboot with the integration off) gives the factory text back.
 - **Screen brightness**: Darkest mode dims the panel at night.
+- **The two times of the car's day/night schedule**, only while **Follow
+  the sun** is picked: sunrise and sunset where the car is, worked out on
+  the car. **Follow the car**, or Cleanup, gives the car's own times back.
 - **The cluster's day or night look** (the screen behind the wheel): after
   each car start, ModeHelper sends the head unit's day or night mode to the
   cluster twice, 15 s and 90 s after the start.

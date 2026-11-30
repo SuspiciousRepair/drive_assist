@@ -292,6 +292,19 @@ picked. Related OEM ids: `SETTING_FUNC_TRANSITION_MODE` `705102080`,
 | `557875221` | `int` | 0 | RW | Display theme mode: `0x20150101` = Light, `0x20150102` = Dark, `0x20150105` = AUTO | ✅ |
 | `557883972` | `int` | 0 | W | `SYNC_DAY_NIGHT_MODE_TO_IPK` (`0x2140a244`): the cluster's day/night, `1` = day, `2` = night. Write-only: every read gives `0`. The cluster followed it on the car on 2026-11-25. ModeHelper writes the head unit's mode at 15 s and 90 s after each car start (`ClusterDayNight`) | ✅ (write only) |
 
+**The day/night schedule is not a car property.** While `557875221` is on
+its schedule, CarService (`CarNightService`) goes light when *light start* <
+now < *dark start*. The two times are `Settings.System` keys, text `HH:mm`:
+`control_board_manu_holo_start_time` (light, `06:30` as shipped) and
+`control_board_manu_dark_start_time` (dark, `18:00`). CarService reads both
+again every minute and at once when one changes; a new light start changed
+the head unit's mode within a second on the car (2026-11-30). CarService
+also has a sunrise/sunset schedule (`control_board_rise_time`,
+`control_board_sunset_time`, fed by `557885035`), but it is never used: its
+"manual" check always answers yes, and both keys are empty on the car. A
+plain app cannot write these keys; ModeHelper does, for **Follow the sun**
+(`NightSchedule`).
+
 ---
 
 ## 8. Doors, Windows & Latches

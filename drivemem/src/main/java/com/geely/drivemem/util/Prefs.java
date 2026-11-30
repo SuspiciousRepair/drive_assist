@@ -42,6 +42,26 @@ public final class Prefs {
     public static boolean getWifiKeepOn(Context ctx) { return file(ctx).getBoolean(KEY_WIFI_KEEP_ON, true); }
     public static void setWifiKeepOn(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_WIFI_KEEP_ON, v).apply(); }
 
+    // --- Day and night: follow the car or the sun (controls/SunSchedule.java) ---
+    // Off (follow the car): the car's day/night schedule keeps its own two
+    // times. On (follow the sun): they follow sunrise and sunset where the
+    // car is.
+    public static final String KEY_SUN_SCHEDULE = "sun_schedule";
+    public static boolean getSunSchedule(Context ctx) { return file(ctx).getBoolean(KEY_SUN_SCHEDULE, false); }
+    public static void setSunSchedule(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_SUN_SCHEDULE, v).apply(); }
+    // The last place the sun times were worked out for, for a start with no
+    // GPS fix yet (a garage). Rounded to 0.1 degree: enough for the sun.
+    public static final String KEY_SUN_PLACE = "sun_place";
+    public static String getSunPlace(Context ctx) { return file(ctx).getString(KEY_SUN_PLACE, null); }
+    public static void setSunPlace(Context ctx, String v) { file(ctx).edit().putString(KEY_SUN_PLACE, v).apply(); }
+
+    // The car's own two times ("06:30,18:00"), as read when the sun was turned
+    // on. Only to show them on the "Follow the car" tile while the car's
+    // settings hold the sun's times. modehelper keeps the copy that is put back.
+    public static final String KEY_SUN_CAR_TIMES = "sun_car_times";
+    public static String getSunCarTimes(Context ctx) { return file(ctx).getString(KEY_SUN_CAR_TIMES, null); }
+    public static void setSunCarTimes(Context ctx, String v) { file(ctx).edit().putString(KEY_SUN_CAR_TIMES, v).apply(); }
+
     /** "Keep ADB always on" (Wi-Fi & ADB > Advanced). Off by default: while
      * on, adb is a root shell for anyone on the same network. */
     public static final String KEY_ADB_ALWAYS_ON = "adb_always_on";
@@ -613,6 +633,8 @@ public final class Prefs {
         KEY_SECURITY_LOCKOUT_UNTIL,
         KEY_SYNC_API_TOKEN,
         KEY_TOLL_LAST_SCANNED_TRIP,
+        KEY_SUN_PLACE,                           // where the car was: the app's own state, not a setting
+        KEY_SUN_CAR_TIMES,                       // what this car's schedule held: state of this car
         "can_explore_until"));                   // CAN explorer timer (tools)
     private static final String[] NOT_BACKED_UP_PREFIXES = {
         "trip_open_", "charge_open_", "valet_", "parking_",

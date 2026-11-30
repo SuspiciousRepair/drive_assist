@@ -404,6 +404,12 @@ Ajuste em **Config → Gestos**:
   salvou. O PIN fica só no carro e não entra nos backups.
 - **Backup e restauração**: salva seus ajustes, viagens e certificados em um pen
   drive e no carro, com uma senha que você escolhe.
+- **Dia e noite** (Config → Aparência): o carro troca entre o visual claro e
+  o escuro em dois horários fixos, 06:30 e 18:00. Escolha **Seguir o sol** e
+  os dois horários seguem o nascer e o pôr do sol de onde o carro está; cada
+  botão mostra os seus dois horários. A escolha do próprio carro continua
+  valendo: um carro ajustado para sempre Claro ou sempre Escuro fica assim.
+  Escolha **Seguir o carro** e os horários do carro voltam.
 - **Modo mais escuro**: à noite, após um minuto dirigindo sem tocar na tela, a
   tela vai para a luz mínima e uma camada escura cobre o Painel. Um toque ou uma
   troca de marcha traz a luz de volta. Funciona só no próprio horário (21:00 às
@@ -416,8 +422,8 @@ Ajuste em **Config → Gestos**:
   carro não mudam; Remover ou a Limpeza tira. Instalar e Remover esperam o carro em P.
 - **Som de travamento**: troca o som que o carro faz ao travar, ou importa o seu.
 - **Limpeza**: uma tela que remove o Drive Assist, o auxiliar e o leitor CAN, e
-  devolve o som de travamento do próprio carro — útil antes de uma visita à
-  oficina.
+  devolve o som de travamento e os horários de dia/noite do próprio carro —
+  útil antes de uma visita à oficina.
 
 ## O que o Drive Assist controla
 

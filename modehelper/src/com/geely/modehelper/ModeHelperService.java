@@ -289,6 +289,12 @@ public class ModeHelperService extends Service {
                             GestureReader.setEnabled(getApplicationContext(), g);
                             log.append(" gestures=").append(g);
                         }
+                        // "Follow the sun": the car's two schedule
+                        // times, or its own times back (NightSchedule).
+                        try {
+                            String night = NightSchedule.onSetMode(getApplicationContext(), it);
+                            if (night != null) carEvent(night);
+                        } catch (Throwable t) { Log.w(TAG, "night schedule: " + t); }
                         if (it.hasExtra("dashcam_limit_gb")) {
                             int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
                             e.putInt("dashcam_limit_gb", gb);
