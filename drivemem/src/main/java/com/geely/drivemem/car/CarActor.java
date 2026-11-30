@@ -218,22 +218,23 @@ public final class CarActor {
             return (outC != null) ? Reading.ok(outC) : Reading.error("read failed");
         });
 
-        // Always-on polling of ambient light (independent of screen focus).
+        // Ambient light, polled whichever app is in front, but not while the
+        // screen is asleep (car off, lights off): see registerScreenPoll.
         // ambient_color_set is the colour picked by hand; the light's mode
         // says whether the light shows it or follows the drive mode, and
         // telemetry.ambient_color is the colour really shown (#17).
-        registerPoll("telemetry.ambient_color_set", 4000, c -> {
+        registerScreenPoll("telemetry.ambient_color_set", 4000, c -> {
             Integer v = c.readAmbientColor();
             return (v != null) ? Reading.ok(v) : Reading.error("read failed");
         });
-        registerPoll("telemetry.ambient_mode", 4000, c -> {
+        registerScreenPoll("telemetry.ambient_mode", 4000, c -> {
             Integer v = c.readAmbientMode();
             return (v != null) ? Reading.ok(v) : Reading.error("read failed");
         });
         deriveFrom("telemetry.ambient_color",
             new String[]{"telemetry.ambient_color_set", "telemetry.ambient_mode", "car.drive_mode"},
             (DeriveFn) deps -> AmbientLight.derive(deps[0], deps[1], deps[2]));
-        registerPoll("telemetry.ambient_brightness", 4000, c -> {
+        registerScreenPoll("telemetry.ambient_brightness", 4000, c -> {
             Integer v = c.readAmbientBrightness();
             return (v != null) ? Reading.ok(v) : Reading.error("read failed");
         });
@@ -273,9 +274,11 @@ public final class CarActor {
 
     private static final class PollEntry {
         final String key; final int intervalMs; final Poller poller;
+        final boolean screenOnly;
         volatile long lastRunMs = -1;
-        PollEntry(String key, int intervalMs, Poller poller) {
+        PollEntry(String key, int intervalMs, Poller poller, boolean screenOnly) {
             this.key = key; this.intervalMs = intervalMs; this.poller = poller;
+            this.screenOnly = screenOnly;
         }
     }
     private final java.util.List<PollEntry> polls = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -293,9 +296,37 @@ public final class CarActor {
 
     /** Registers a periodic poll, replacing any existing entry for the key. */
     public void registerPoll(String key, int intervalMs, Poller poller) {
+        registerPoll(key, intervalMs, poller, false);
+    }
+
+    /** A poll that rests while the screen is asleep (the car is off): for
+     * values that only mean something to a person in the car. The vendor
+     * VHAL logs every read, so a read nobody uses costs log CPU all night.
+     * The cache keeps the last value; the first tick after the screen wakes
+     * reads again. */
+    public void registerScreenPoll(String key, int intervalMs, Poller poller) {
+        registerPoll(key, intervalMs, poller, true);
+    }
+
+    /** True while the screen is awake. The darkest-mode "panel off" is a
+     * backlight level, not sleep, so it counts as awake. */
+    interface ScreenState { boolean awake(); }
+    private volatile ScreenState screenState = this::screenAwake;
+    void setScreenStateForTesting(ScreenState s) { screenState = s; }
+
+    private boolean screenAwake() {
+        try {
+            if (ctx == null) return true;
+            android.os.PowerManager pm =
+                (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Throwable t) { return true; }   // when in doubt, read
+    }
+
+    private void registerPoll(String key, int intervalMs, Poller poller, boolean screenOnly) {
         h.post(() -> {
             polls.removeIf(p -> p.key.equals(key));
-            PollEntry pe = new PollEntry(key, intervalMs, poller);
+            PollEntry pe = new PollEntry(key, intervalMs, poller, screenOnly);
             polls.add(pe);
             recomputeMasterTick();
             // Read immediately instead of waiting for next loop tick.
@@ -375,8 +406,13 @@ public final class CarActor {
             // age: after a long suspend it still holds the values from before
             // the sleep, and telemetry.tick listeners (ChargeSession, the 30 s
             // sampler) read it. Polling first gives them this tick's values.
+            Boolean awake = null;   // asked once a tick, and only if a poll needs it
             for (PollEntry p : polls) {
                 if (p.lastRunMs < 0 || now - p.lastRunMs >= p.intervalMs) {
+                    if (p.screenOnly) {
+                        if (awake == null) awake = screenState.awake();
+                        if (!awake) continue;   // stays due: read on the first tick awake
+                    }
                     p.lastRunMs = now;
                     Reading r;
                     try { r = p.poller.poll(car); }

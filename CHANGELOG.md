@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- **Fewer car reads while nothing needs them.** The dashcam subtitle no
+  longer reads the speed limit while the car stands still, and the cabin
+  light is no longer read while the screen is asleep. Less work for the head
+  unit with the car off.
+
 ## [v0.13.0] — 2026-11-29
 
 ### Added

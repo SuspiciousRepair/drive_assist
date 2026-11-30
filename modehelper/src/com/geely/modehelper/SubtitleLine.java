@@ -49,6 +49,14 @@ final class SubtitleLine {
         return "g" + g;
     }
 
+    /** Whether the speed limit is worth reading this second. Standing still
+     * (or speed unknown) it is not: three property reads a second, each one
+     * logged by the vendor VHAL, for a number that says nothing about a
+     * parked car. */
+    static boolean wantsLimit(Float kmh) {
+        return kmh != null && kmh > 0f;
+    }
+
     /** The first plausible speed limit of the candidates, in order, or -1.
      * A real limit is a small round number; anything else is an enum, a
      * sentinel or noise, and putting it on screen would be a lie. */

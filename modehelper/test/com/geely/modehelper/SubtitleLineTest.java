@@ -9,6 +9,10 @@ public final class SubtitleLineTest {
     public static void main(String[] args) {
         final String up = "\u2191", down = "\u2193";
 
+        // The limit is read only while the car moves.
+        if (SubtitleLine.wantsLimit(null) || SubtitleLine.wantsLimit(0f)) throw new AssertionError("limit read while stopped");
+        if (!SubtitleLine.wantsLimit(0.5f) || !SubtitleLine.wantsLimit(80f)) throw new AssertionError("limit not read while moving");
+
         // Steady, rising, falling; a second apart.
         eq(SubtitleLine.trend(60f, 60.9f, 1000), "");
         eq(SubtitleLine.trend(60f, 58.5f, 1000), "");

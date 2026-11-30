@@ -42,10 +42,10 @@ Property IDs and scales of the car's own (VHAL) properties are in
 | `car.plug_connected` | cable in the port (1/0) | every 2 s |
 | `car.is_charging` | charging (derived: current AND plug) | when either input changes |
 | `telemetry.outside_temp` | outside temperature, °C | every 15 s |
-| `telemetry.ambient_color_set` | cabin light colour picked by hand (`0xRRGGBB`) | every 4 s |
-| `telemetry.ambient_mode` | cabin light mode: `537526787` picked colour, `7` follow drive mode | every 4 s |
+| `telemetry.ambient_color_set` | cabin light colour picked by hand (`0xRRGGBB`) | every 4 s while the screen is awake |
+| `telemetry.ambient_mode` | cabin light mode: `537526787` picked colour, `7` follow drive mode | every 4 s while the screen is awake |
 | `telemetry.ambient_color` | colour the cabin light really shows (derived, `AmbientLight`: the drive mode's colour in follow mode, else `ambient_color_set`) | when any input changes |
-| `telemetry.ambient_brightness` | cabin light brightness, 0..20 | every 4 s |
+| `telemetry.ambient_brightness` | cabin light brightness, 0..20 | every 4 s while the screen is awake |
 | `telemetry.speed` | speed, km/h | every 1 s, **only while the Comfort screen is open** |
 | `car.phone_projection` | CarPlay or Android Auto link (from `CarplayState`): the OEM phone app's CarPlay or Android Auto broadcast, an Apple USB device on the cable, or the last broadcast kept from before an app restart | every 4 s |
 | `car.tire_warn_fl`, `car.tire_warn_fr`, `car.tire_warn_rl`, `car.tire_warn_rr` | soft-tyre warning per wheel (`TireWarning`), raw value: 0 = no warning. **No pressures**: this car's warning is indirect (ITPMS_TYRE_WARN, wheel speeds), the pressure properties are "not supported". The value of a real warning is not yet seen; anything not 0 counts as a warning | every 10 s |

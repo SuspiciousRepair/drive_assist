@@ -354,8 +354,9 @@ public final class DashRecorder {
                     String trend = SubtitleLine.trend(lastSpeed, sp, up - lastSpeedUpMs);
                     lastSpeed = sp;
                     lastSpeedUpMs = up;
-                    int lim = SubtitleLine.limit(car.readIntProp(P_CAM_LIMIT, 0),
-                        car.readIntProp(P_NAVI_LIMIT, 0), car.readIntProp(P_NAVSPEED, 0));
+                    int lim = !SubtitleLine.wantsLimit(sp) ? -1
+                        : SubtitleLine.limit(car.readIntProp(P_CAM_LIMIT, 0),
+                            car.readIntProp(P_NAVI_LIMIT, 0), car.readIntProp(P_NAVSPEED, 0));
                     // Turn signal omitted: no verified property in field-catalog yet.
                     // The pedal comes from Drive Assist (BrakeSignal); nothing
                     // while its CAN reader is off.
