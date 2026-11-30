@@ -119,6 +119,9 @@ Fixed 2026-11-29:
 
 - The three ambient light polls and the four tyre warning polls rest while
   the screen is asleep (`CarActor.registerScreenPoll`).
+- The tyre warning is watched (the VHAL lists it as on-change) and read
+  every 60 s instead of 10 s. The event is not proven, no real warning has
+  been seen; the slow read is the safety net.
 - The charging current is not read while the plug says "no cable"
   (`CarActor.unplugged`). Both stay 2 s polls and not watches, although the
   VHAL lists them as on-change: these sensors are known to stick during a

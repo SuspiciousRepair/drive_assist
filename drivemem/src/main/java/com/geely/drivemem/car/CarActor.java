@@ -605,6 +605,26 @@ public final class CarActor {
         });
     }
 
+    /** The hub key for an event's area id, or null to drop the event. */
+    interface AreaKey { String keyFor(int areaId); }
+
+    /** One watch for a property that has a hub key per area. Only an addition
+     * to that key's poll: a watch that fails or never fires is not an error,
+     * the poll still reads. */
+    private void watchByAreaNow(int prop, AreaKey keys) {
+        android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback cb =
+            new android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback() {
+                @Override public void onChangeEvent(android.car.hardware.CarPropertyValue v) {
+                    Object val = v.getValue();
+                    String key = keys.keyFor(v.getAreaId());
+                    if (key == null || !(val instanceof Integer)) return;
+                    h.post(() -> ingest(key, Reading.ok(val)));
+                }
+                @Override public void onErrorEvent(int p, int a) { }   // the poll reports errors
+            };
+        if (!car.watch(prop, cb)) Log.i(CarAccess.TAG, "watch " + prop + " failed, poll only");
+    }
+
     private void watchRawMultiAreaNow(String key, int prop) {
         android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback cb =
             new android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback() {
@@ -666,6 +686,7 @@ public final class CarActor {
         watchRawNow(HVAC_FRONT_DEFROST, CarAccess.HVAC_MAX_DEFROST, 75);
         watchRawNow(AEB, CarAccess.AEB_PROP, 0);
         watchRawNow(HVAC_FAN, Modes.HVAC_FAN, 75, true);
+        watchByAreaNow(TireWarning.PROP, TireWarning::keyFor);
     }
 
     // Adapter from real Handler to HandlerLike interface (production code path).
