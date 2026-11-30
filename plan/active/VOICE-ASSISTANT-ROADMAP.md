@@ -1,9 +1,11 @@
 # "Hey Geely" voice assistant roadmap
 
-Status (2026-11-27): Phase 0 probing is done; see
+Status (checked against the code 2026-11-29): Phase 0 probing is done; see
 `probes/voiceprobe/PHASE0-RESULTS.md`. Its result: openWakeWord is a no-go
 for always-on listening, so the wake-word choice below is open again.
-Phases 1 to 5 are not built.
+Phases 1 to 5 are not built: there is no `voice` package in `drivemem/src/main`.
+The only code is the probe in `probes/voiceprobe` and a worktree branch
+(`feat/voice-assistant-phase0`).
 
 ## Idea
 

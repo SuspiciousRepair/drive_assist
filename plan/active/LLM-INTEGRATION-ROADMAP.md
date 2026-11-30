@@ -2,6 +2,10 @@
 
 Status: **idea / exploration only**. Noted 2026-11-23. Nothing below is built
 or committed to a release.
+Checked against the code 2026-11-29: still true. No LLM client, no provider
+setting, no tool layer and no AI task exist in `drivemem/` or `modehelper/`.
+The pieces it builds on are there: `CarDataHub`/`EntityBus`, `CarDb`,
+`PhoneServer`. `VOICE-ASSISTANT-ROADMAP.md` was not checked.
 
 Inspired by Home Assistant's LLM integration, which splits cleanly into two
 patterns:

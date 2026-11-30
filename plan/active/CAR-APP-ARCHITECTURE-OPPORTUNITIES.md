@@ -1,6 +1,6 @@
 # Car app architecture opportunities
 
-Status: foundations implemented in `drivemem` (`CarDb` v41; remaining: `ComfortActivity` UI panel split & Phase 2 DriveSync Android transport client)  
+Status: foundations implemented in `drivemem` (`CarDb` v41), and the DriveSync Android client is built (`com.geely.drivemem.sync`: `DriveSyncEngine`, `DriveSyncManager`, `HttpDriveSyncTransport`, `AndroidDriveSyncStore`, with `TelemetryCompanionSection` in the UI). Checked against the code 2026-11-29. Still open: the `ComfortActivity` card/panel split (the file is still about 3,975 lines), and the pure-JVM extractions named `PeriodAggregator`, `TripEditOverlay` and `DiaryDeduplicator` (no such classes found; `CareScheduleEngine`, `TcoCalculator` and `DailyStatsCache` exist).  
 Scope: structural and data-layer improvements inside `drivemem` identified while designing DriveSync v1 and the standalone `DriveCompanion` server.
 
 This note complements (rather than duplicates) [the SQL and data-layer improvement plan](SQL-DATA-LAYER-IMPROVEMENT-PLAN.md), [the runtime efficiency review](RUNTIME-EFFICIENCY-REVIEW.md), and [the atomic sync and server roadmap](SYNC-PROTOCOL-ROADMAP.md). Each item below targets pain points on the head unit—such as manual SQLite row-ID shifting during backup restore, 90-day raw telemetry expiry erasing unmaterialized trip metadata, scattered write/cache invalidation paths, and multi-thousand-line UI/domain classes—while making two-way DriveSync v1 simpler and safer.

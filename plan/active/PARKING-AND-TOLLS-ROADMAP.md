@@ -6,6 +6,12 @@ filter on the stats sessions and a park-location map in the price dialog.
 Phase 2 item 4 (hosted tariff catalog) is DROPPED by the owner (2026-11-26):
 OpenStreetMap prices plus the driver's own corrections are enough. Still
 open: the real-drive checks listed at the end.
+Checked against the code 2026-11-29: still right. Seen in the code:
+`state/ParkingCost`, `ui/ParkingCostDialog`, `parking_cost` in `DbMerge`, the
+Parked card price (`ComfortActivity`), `/tolls`, `/tolls.csv` and
+`/parking.csv` in `PhoneServer`, toll lines in `ElevationView`, the manual
+`+ Add toll` action in `TripRouteActivity` (`TollPassageDialog`), and the toll
+code `TollMatcher` / `TollTracker`.
 
 ## Context
 

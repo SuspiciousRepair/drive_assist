@@ -3,6 +3,10 @@
 **Status: exploratory — design direction recorded; implementation is not yet
 scheduled.**
 
+Checked against the code 2026-11-29: still true. There is no QR share flow, no
+blob upload and no review page. `BackupCrypto` and the `sync/` package (Drive
+sync) use encryption, but they are a different feature and not this plan.
+
 ## Goal
 
 Let a car owner open a QR code on the head unit and review selected vehicle

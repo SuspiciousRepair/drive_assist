@@ -2,7 +2,7 @@
 
 ## Status (2026-09-26)
 
-Update 2026-11-27, checked against the code: Phase C (fragmented MP4,
+Checked against the code 2026-11-29: status below is still right. Phase C (fragmented MP4,
 `FragmentedMp4.java`) is built too. Open: the EVS stall watchdog and the
 bitrate A/B test.
 
