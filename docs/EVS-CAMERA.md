@@ -195,24 +195,30 @@ in its cell, with the cell's y going up.
 
 | Camera | Looks to | Points down | Roll | Height |
 |---|---|---|---|---|
-| Front | 2.0° | 14.3° | 3.0° | 0.69 m |
+| Front | -0.7° | 12.4° | -0.4° | 0.69 m |
 | Right mirror | 86.8° | 45.3° | -2.9° | 0.95 m |
-| Rear | 179.8° | 40.6° | -2.1° | 0.55 m |
+| Rear | -176.6° | 39.7° | 1.5° | 0.55 m |
 | Left mirror | -91.6° | 48.1° | -0.7° | 0.96 m |
 
 Two things are not taken from the file as they are:
 
-* **Front and rear angles.** The file has the front camera 33.3° down. In
-  clips from the car that makes everything ahead lean. The same things seen
-  by two cameras at one moment (about 1,300 pairs in 21 frames) say 14.3°:
-  with the mirror cameras held as they are, turning the front camera by about
-  19° and the rear by about 3° takes the disagreement from 6–10° to about
-  0.5°. Then a far point ahead at the camera's height is on the level line,
-  and buildings stand upright.
+* **How far down the front camera points.** The file has 33.3°. In clips
+  from the car that makes everything ahead lean. Two measures say about
+  12.4°: the direction the picture moves in while the car drives straight
+  (that direction must be level and dead ahead), and the same things seen by
+  two cameras at one moment. With it, a far point ahead at the camera's
+  height is on the level line and buildings stand upright.
 * **Front-to-rear positions.** The file has the rear camera 4.75 m behind the
   front one, more than the car (4.14 m). The player uses the car's size.
 
-The lens numbers and the mirror cameras are used as they are in the file.
+All the other angles and the lens numbers are used as they are in the file.
+The side the front and rear cameras look to, and their roll, were checked
+three ways and agree with the file to about 1°: the travel direction while
+driving, where the straight lines of a parking garage meet, and upright bars
+ahead. (A first version turned them by about 3° to agree with the mirror
+cameras; a gate dead ahead then showed right of the middle and its bars
+leaned.) The mirror cameras are the least sure: the same measures put the
+right one about 2.5° off, which is not corrected.
 Measured on one car; another car's cameras can sit a little differently.
 
 ---

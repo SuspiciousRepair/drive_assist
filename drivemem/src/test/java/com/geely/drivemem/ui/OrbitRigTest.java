@@ -69,8 +69,8 @@ public class OrbitRigTest {
     @Test public void theFrontCameraLooksNearlyLevelAndTheMirrorsDown() {
         // The numbers the pictures gave. The front camera is not 33 degrees
         // down (the car's own file) and not 26 (the old guess).
-        assertEquals(14.3, OrbitRig.downDeg(OrbitRig.FRONT), 0.5);
-        assertEquals(40.6, OrbitRig.downDeg(OrbitRig.REAR), 0.5);
+        assertEquals(12.4, OrbitRig.downDeg(OrbitRig.FRONT), 0.5);
+        assertEquals(39.7, OrbitRig.downDeg(OrbitRig.REAR), 0.5);
         assertEquals(45.3, OrbitRig.downDeg(OrbitRig.RIGHT), 0.5);
         assertEquals(48.1, OrbitRig.downDeg(OrbitRig.LEFT), 0.5);
         // Each one looks to its own side, within a few degrees.
@@ -78,6 +78,27 @@ public class OrbitRigTest {
             double off = (OrbitRig.yawDeg(cam) - cam * 90 + 540) % 360 - 180;
             assertTrue("cam " + cam + " off " + off, Math.abs(off) < 5);
         }
+    }
+
+    @Test public void aLevelLineAheadIsLevelInTheFrontAndRearPicture() {
+        // Two far points at the camera's height, 20 degrees each side of
+        // where it looks: nearly the same height in the cell. With a roll of
+        // 3 degrees a gate ahead leaned.
+        float[] pos = OrbitRig.positions();
+        for (int cam : new int[] { OrbitRig.FRONT, OrbitRig.REAR }) {
+            double[] v = new double[2];
+            for (int k = 0; k < 2; k++) {
+                double w = Math.toRadians(OrbitRig.yawDeg(cam) + (k == 0 ? -20 : 20));
+                v[k] = cell(cam, new double[] { pos[cam * 3] + 1000 * Math.sin(w), pos[cam * 3 + 1],
+                    pos[cam * 3 + 2] + 1000 * Math.cos(w) })[1];
+            }
+            assertEquals("cam " + cam, v[0], v[1], 0.012);
+        }
+    }
+
+    @Test public void theFrontCameraLooksStraightAhead() {
+        // A gate dead ahead must be in the middle of the front view.
+        assertEquals(0.0, OrbitRig.yawDeg(OrbitRig.FRONT), 1.0);
     }
 
     @Test public void theLensPutsItsEdgeFurtherOutThanAPlainFisheye() {
@@ -118,7 +139,7 @@ public class OrbitRigTest {
     }
 
     @Test public void aCameraDoesNotCountOffItsLens() {
-        // Straight up is off the front camera's picture: it points 14
+        // Straight up is off the front camera's picture: it points 12
         // degrees down and its cell reaches about 50 degrees above level.
         double[] up = ray(0, -85);
         assertEquals(0.0, weight(OrbitRig.FRONT, up), 0.0);
