@@ -49,6 +49,25 @@ final class SubtitleLine {
         return "g" + g;
     }
 
+    /** No frame for this long: the picture has stopped. */
+    static final long FRAME_STALE_MS = 3000;
+
+    /** Whether the car is worth reading this second. The line goes on a
+     * frame; with no frame (the camera stopped: the car is off, or the
+     * engine stalled) nobody will see it, and each read is logged by the
+     * vendor VHAL. `lastFrameUpMs` 0: no frame yet. */
+    static boolean wantsSample(long lastFrameUpMs, long nowUpMs) {
+        return lastFrameUpMs > 0 && nowUpMs - lastFrameUpMs <= FRAME_STALE_MS;
+    }
+
+    /** Whether the speed limit is worth reading this second. Standing still
+     * (or speed unknown) it is not: three property reads a second, each one
+     * logged by the vendor VHAL, for a number that says nothing about a
+     * parked car. */
+    static boolean wantsLimit(Float kmh) {
+        return kmh != null && kmh > 0f;
+    }
+
     /** The first plausible speed limit of the candidates, in order, or -1.
      * A real limit is a small round number; anything else is an enum, a
      * sentinel or noise, and putting it on screen would be a lie. */

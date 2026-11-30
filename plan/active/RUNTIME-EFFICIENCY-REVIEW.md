@@ -1,7 +1,7 @@
 # Runtime efficiency review
 
-Status (2026-11-27): E0, E1, E2 and E4 are marked fixed below. E3 (bitrate),
-E5 (log spam) and E6 (speed-limit reads) are open.
+Status (2026-11-27): E0, E1, E2 and E4 are marked fixed below. E3 (bitrate) is
+open. E5 and E6 are fixed (2026-11-29, see each item).
 
 Scope: what Drive Assist costs the head unit while it runs (CPU, memory,
 flash writes, log volume). Code structure is out of scope here.
@@ -109,10 +109,36 @@ instead of polling; where polling stays, share one read between consumers
 (`CarDataHub` is the natural place). Low priority: the bulk of `logd` load
 is the VHAL talking to the MCU, which we do not control.
 
+Measured 2026-11-29, car off and asleep, 10 s of `logcat -b all`: 556 lines.
+Each read costs two lines (`CarPropertyValue` and `VehicleModules`). ModeHelper's
+subtitle sampler wrote about 84 lines (speed, gear and three limits each
+second) and Drive Assist about 74 (charge current and plug every 2 s, three
+ambient light values every 4 s, four tyre warnings every 10 s).
+
+Fixed 2026-11-29:
+
+- The three ambient light polls and the four tyre warning polls rest while
+  the screen is asleep (`CarActor.registerScreenPoll`).
+- The tyre warning is watched (the VHAL lists it as on-change) and read
+  every 60 s instead of 10 s. The event is not proven, no real warning has
+  been seen; the slow read is the safety net.
+- The charging current is not read while the plug says "no cable"
+  (`CarActor.unplugged`). Both stay 2 s polls: charge detection is not
+  changed here. The car's current value latches after the cable is out
+  (`docs/incidents.md`, 2026-09-14); a poll does not cure that, the plug is
+  the cross-check.
+- ModeHelper's subtitle sampler reads nothing while the encoder gives no
+  frames (`SubtitleLine.wantsSample`).
+
+Still read with the car off: the plug every 2 s, the 12 V rail every 10 s,
+the outside temperature every 15 s. Each has a use while parked.
+
 ### E6. Telemetry sampler reads three speed-limit properties every second
 
 `DashRecorder.sample()` reads camera limit, nav limit and nav speed each
 second even when parked. Skip the three when speed is 0. Minor.
+
+Fixed 2026-11-29: `SubtitleLine.wantsLimit` (no read at speed 0 or unknown).
 
 ## Documentation that disagrees with the code
 

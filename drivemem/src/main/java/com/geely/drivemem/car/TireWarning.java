@@ -20,8 +20,11 @@ public final class TireWarning {
 
     /** ITPMS_TYRE_WARN. */
     static final int PROP = 658548775;
-    /** Every 10 s: the warning comes on slowly, a read is cheap. */
-    static final int POLL_MS = 10_000;
+    /** The car lists the property as on-change, and CarActor watches it
+     * (armDiscreteWatches). No real warning has been seen yet, so the event
+     * is not proven: this slow read is the safety net. A tyre goes soft over
+     * minutes, a warning a minute late loses nothing. */
+    static final int POLL_MS = 60_000;
 
     /** Hub keys, raw value per wheel. */
     public static final String FL = "car.tire_warn_fl", FR = "car.tire_warn_fr",
@@ -39,9 +42,18 @@ public final class TireWarning {
         for (int i = 0; i < KEYS.length; i++) {
             final String key = KEYS[i];
             final int area = AREAS[i];
-            a.registerPoll(key, POLL_MS, c -> read(c, key, area));
+            // Not while the screen is asleep: the car is off, the
+            // warning cannot change, and each read is logged by the VHAL.
+            a.registerScreenPoll(key, POLL_MS, c -> read(c, key, area));
         }
         a.deriveFrom(ANY, KEYS, (CarActor.DeriveFn) TireWarning::any);
+    }
+
+    /** The wheel key for a change event's area id, or null for an area
+     * that is not one wheel. Pure. */
+    static String keyFor(int areaId) {
+        for (int i = 0; i < AREAS.length; i++) if (AREAS[i] == areaId) return KEYS[i];
+        return null;
     }
 
     private static CarActor.Reading read(CarAccess c, String key, int area) {
