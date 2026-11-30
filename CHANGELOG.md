@@ -25,6 +25,12 @@
   at sunrise is not car-tested yet.
 
 ### Changed
+- **Straighter pictures in the clip player.** The single camera views and
+  Orbit now use the car's own camera calibration: where each camera is, how
+  it points and how its lens bends. Things that stand up are upright, the
+  left and right views are level, and in Orbit the pictures of two cameras
+  meet with less of a break. The front camera's angle is measured from
+  recorded clips. Not car-tested.
 - **Fewer car reads while nothing needs them.** The dashcam subtitle no
   longer reads the speed limit while the car stands still, and reads nothing
   while the cameras give no picture. The cabin light and the tyre warning are
