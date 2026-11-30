@@ -12,6 +12,20 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.1 — 2026-11-30
+
+- New: CarPlay night fix. The car's lamps no longer make CarPlay go dark under a bridge or in a garage. Turn it on in Config, Integrations.
+- New: dashcam clips show on the trip map. Touch a mark to play the clip.
+- New: the dashcam subtitle shows the battery power in kW.
+- New: day and night can follow the sun where the car is. Pick it in Config, Appearance.
+- Changed: straighter pictures in the clip player.
+- Changed: less work for the head unit while the car is off.
+- Fixed: the motion sensor is woken after the car sleeps, so trips get their scores again.
+- Fixed: the PIN for Config is a page of its own.
+- Fixed: a trusted Wi-Fi with more than one router is known again.
+- Fixed: the trusted Bluetooth phone counts when it is near, not only when it is connected.
+- Fixed: the trusted iPhone on the cable stays known after the app restarts.
+
 ## v0.13.0 — 2026-11-29
 
 - New: finger gestures. Swipe three fingers to change the car's temperature and fan. Set them in Config, Gestures.

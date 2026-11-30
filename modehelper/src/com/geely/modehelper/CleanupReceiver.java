@@ -15,7 +15,8 @@ import java.io.IOException;
  * In order:
  *   0. the CAN reader and gesture reader switches and the Wi-Fi guard are
  *      turned off, so none of them starts a reader or re-opens ADB while the
- *      steps below run;
+ *      steps below run; the car's own day/night schedule times come back
+ *      ({@link NightSchedule});
  *   1. the car's own lock sound comes back (our mount over the car's
  *      sounds is taken away, through the local root shell);
  *   2. roadcastd is stopped and {@link CanReaderPolicy#DIR} is deleted — a
@@ -23,6 +24,7 @@ import java.io.IOException;
  *      OEM translations copies are unmounted and {@link OemTextPolicy#DIR}
  *      is deleted, so the car's apps show their factory text; a Bluetooth
  *      PIN mount left by BT_PAIR comes off ({@link BtPinPolicy#DIR}); the
+ *      CarPlay night fix copy comes off ({@link CarplayFixPolicy#DIR}); the
  *      gesture touch reader is stopped (it is Drive Assist's code and leaves
  *      no file of its own);
  *   3. "keep ADB always on" is cleared, so nothing re-opens ADB after we go;
@@ -91,6 +93,9 @@ public class CleanupReceiver extends BroadcastReceiver {
         catch (Throwable t) { note = append(note, "gesture switch: " + t); }
         try { WifiGuardReceiver.stopForCleanup(app); }
         catch (Throwable t) { note = append(note, "wifi guard: " + t); }
+        // The car's own day/night times back ("Follow the sun").
+        try { NightSchedule.followCar(app); }
+        catch (Throwable t) { note = append(note, "day/night times: " + t); }
 
         // 1. the car's own lock sound back. Its result was dropped before
         // (review of next, 2026-11-20): with no root shell the mount stayed
@@ -124,6 +129,13 @@ public class CleanupReceiver extends BroadcastReceiver {
                 // 2c. the car's own Bluetooth PIN file back (bt-pin-fix or BT_PAIR)
                 out = adb.execute(BtPinPolicy.unmountCommand());
                 if (!out.contains(BtPinPolicy.REMOVED)) note = append(note, "bt pin: " + out);
+                // 2d. the car's own phone projection service back (CarPlay
+                // night fix). No restart here: the service keeps what it
+                // runs until the car next starts it.
+                app.getSharedPreferences(CarplayFix.PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(CarplayFix.K_ON, false).remove(CarplayFix.K_PENDING).commit();
+                out = adb.execute(CarplayFixPolicy.unmountCommand(false));
+                if (!out.contains(CarplayFixPolicy.REMOVED)) note = append(note, "carplay fix: " + out);
             } else {
                 note = append(note, "could not open ADB to stop the CAN reader or remove the OEM text");
             }

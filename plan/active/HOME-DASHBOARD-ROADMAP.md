@@ -1,6 +1,10 @@
 # Home screen as a dashboard (cards from a YAML file) — plan, not started
 
 Status: **plan only**. Written 2026-11-16. Nothing below is built.
+Checked against the code 2026-11-29: still true. No `dash/` package, no
+`dashboard.yaml`, no action registry, no card renderer and no YAML reader exist.
+Only the old pieces named in the plan are there: `ui/ComfortActivity`, and
+`ui/ComfortCardVisibility` (the hide/show rules, still hard-coded in Java).
 
 Related: `INTEGRATIONS-DSL-ROADMAP.md` (settings pages as data). Both want the
 same two pieces — a card renderer and a registry of built-in actions — so

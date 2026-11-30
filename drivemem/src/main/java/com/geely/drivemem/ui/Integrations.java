@@ -3,6 +3,7 @@ package com.geely.drivemem.ui;
 import android.content.Context;
 
 import com.geely.drivemem.R;
+import com.geely.drivemem.controls.CarplayNightFix;
 import com.geely.drivemem.controls.OemTranslations;
 import com.geely.drivemem.net.AbrpUploader;
 import com.geely.drivemem.sensors.ObdHub;
@@ -69,6 +70,8 @@ final class Integrations {
             R.drawable.ic_lyrics, 0xFFD81B60, Integrations::music),
         new Integration(TelemetryActivity.SEC_OEM_TEXT, R.string.int_oem_name, R.string.int_oem_desc,
             R.drawable.ic_translate, 0xFF5E6AD2, Integrations::oemText),
+        new Integration(TelemetryActivity.SEC_CARPLAY_FIX, R.string.int_cpfix_name, R.string.int_cpfix_desc,
+            R.drawable.ic_phone_projection, 0xFF546E7A, Integrations::carplayFix),
         new Integration(TelemetryActivity.SEC_TOLLS, R.string.int_tolls_name, R.string.int_tolls_desc,
             R.drawable.ic_toll, 0xFFF57C00, Integrations::tolls),
         new Integration(TelemetryActivity.SEC_COMPANION, R.string.int_companion_name, R.string.int_companion_desc,
@@ -112,6 +115,24 @@ final class Integrations {
 
     // modehelper owns this state. Each call asks it again (the page calls
     // every 2 s while open) and shows the answer it already has.
+    private static Status carplayFix(Context c) {
+        CarplayNightFix.refresh(c, null);
+        CarplayNightFix.Status s = CarplayNightFix.last();
+        if (s == null) return off(c);
+        switch (s.state) {
+            case CarplayNightFix.ON:
+                return new Status(State.OK, c.getString(R.string.int_status_on));
+            case CarplayNightFix.BUSY:
+                return new Status(State.BUSY, c.getString(R.string.int_status_working));
+            case CarplayNightFix.ERROR:
+                return new Status(State.ERROR, c.getString(R.string.int_status_failing));
+            case CarplayNightFix.NO_HELPER:
+                return new Status(State.ERROR, c.getString(R.string.int_status_needs_setup));
+            default:
+                return off(c);
+        }
+    }
+
     private static Status oemText(Context c) {
         OemTranslations.refresh(c, null);
         OemTranslations.Status s = OemTranslations.last();

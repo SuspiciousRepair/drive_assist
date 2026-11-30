@@ -255,6 +255,10 @@ public class TripRouteActivity extends Activity {
         double[] split;
         Integer roadScore, driverScore, roadBumps, hardBrakes, hardAccels, hardCorners;
         java.util.List<com.geely.drivemem.state.TollTracker.Passage> tolls = new java.util.ArrayList<>();
+        /** Playable dashcam clips that overlap the trip, oldest first. */
+        java.util.List<com.geely.drivemem.util.Clips.Clip> clips = new java.util.ArrayList<>();
+        /** Those with a pin on the map (TripClips.pinned), as indexes of clips. */
+        int[] clipPins = new int[0];
         /** Parking paid right after this trip, or null. */
         com.geely.drivemem.state.ParkingCost.Row parking;
         /** Start of the next trip (the end of the stop after this one), or 0. */
@@ -359,6 +363,7 @@ public class TripRouteActivity extends Activity {
                 }
             }
             if (joined) d.tolls.sort((x, y) -> Long.compare(x.tsMs, y.tsMs));
+            loadClips(d, startMs, endMs > 0 ? endMs : System.currentTimeMillis());
             if (endMs > 0) {
                 d.parking = com.geely.drivemem.state.ParkingCost.afterTrip(this, endMs);
                 d.nextTripStartMs = com.geely.drivemem.state.ParkingCost.nextTripStart(this, endMs);
@@ -489,6 +494,7 @@ public class TripRouteActivity extends Activity {
                 route.setTollPins(null, null, null);
             }
             refreshTollsToggle();
+            showClipPins(d);
             route.setRoute(d.lat, d.lon, d.speed);
             double[] alt = TripRouteStats.fillGaps(d.alt);
             if (alt != null) {
@@ -609,9 +615,72 @@ public class TripRouteActivity extends Activity {
 
     // ---- Split and undo (issue #210) ----
 
+    // ---- Dashcam clips of the trip ----
+
+    private void loadClips(Loaded d, long startMs, long endMs) {
+        try {
+            for (com.geely.drivemem.util.Clips.Clip c : com.geely.drivemem.util.Clips.list(this)) {
+                if (c.playable() && ValetDetail.clipInWindow(c.whenMs, c.seconds, startMs, endMs)) d.clips.add(c);
+            }
+            d.clips.sort((a, b) -> Long.compare(a.whenMs, b.whenMs));
+            int n = 0;
+            int[] pins = new int[d.clips.size()];
+            for (int i = 0; i < pins.length; i++) {
+                com.geely.drivemem.util.Clips.Clip c = d.clips.get(i);
+                if (TripClips.pinned(c.type, c.held)) pins[n++] = i;
+            }
+            d.clipPins = java.util.Arrays.copyOf(pins, n);
+        } catch (Throwable t) {
+            android.util.Log.w("DriveMem", "trip clips: " + t);
+        }
+    }
+
+    /** A ring on the map for each clip that has one (TripClips), at the
+     * place the car was when the clip began. A touch plays it. */
+    private void showClipPins(Loaded d) {
+        int n = d.clipPins.length;
+        double[] lat = new double[n], lon = new double[n];
+        int m = 0;
+        final int[] clipOf = new int[n];
+        for (int k = 0; k < n; k++) {
+            int at = nearestPointIndex(d.ts, d.clips.get(d.clipPins[k]).whenMs);
+            if (at < 0) continue;
+            lat[m] = d.lat[at]; lon[m] = d.lon[at]; clipOf[m++] = d.clipPins[k];
+        }
+        route.setMarkerIcon(R.drawable.ic_dashcam);
+        route.setBumpMarkers(java.util.Arrays.copyOf(lat, m), java.util.Arrays.copyOf(lon, m));
+        final int count = m;
+        route.setOnBumpPick(m == 0 ? null : idx -> {
+            if (idx >= 0 && idx < count) playClip(d.clips.get(clipOf[idx]), 0);
+        });
+    }
+
+    private void playClip(com.geely.drivemem.util.Clips.Clip c, int seekMs) {
+        startActivity(new android.content.Intent(this, ClipPlayerActivity.class)
+            .putExtra(ClipPlayerActivity.EXTRA_PATH, c.mp4.getAbsolutePath())
+            .putExtra(ClipPlayerActivity.EXTRA_SEEK_MS, seekMs));
+    }
+
+    /** The clip that covers the place picked on the height chart, as
+     * {clip index, seek ms}, or null. */
+    private int[] clipAtMark() {
+        Loaded d = loaded;
+        if (d == null || d.clips.isEmpty() || markedIndex < 0 || markedIndex >= d.ts.length) return null;
+        int n = d.clips.size();
+        long[] starts = new long[n];
+        int[] secs = new int[n];
+        for (int i = 0; i < n; i++) { starts[i] = d.clips.get(i).whenMs; secs[i] = d.clips.get(i).seconds; }
+        return ValetDetail.findClipForTime(d.ts[markedIndex], starts, secs);
+    }
+
+    /** Whether the head row shows "Play clip" now. The mark moves with the
+     * finger; the row is built again only when this changes. */
+    private boolean playShown;
+
     private void onPick(int i) {
         route.setMarker(i);
         markedIndex = i;
+        if (!splitMode && (clipAtMark() != null) != playShown) refreshHead();
         if (!splitMode || loaded == null) return;
         com.geely.drivemem.sensors.TripEdits.Stop st =
             com.geely.drivemem.sensors.TripEdits.snap(i, pointKm, loaded.stops);
@@ -646,6 +715,7 @@ public class TripRouteActivity extends Activity {
         // A trip splits only at a shift to P inside it: no such stop, no button.
         boolean canSplit = endMs > 0 && joinId <= 0 && loaded != null && loaded.lat.length >= 2
             && !loaded.stops.isEmpty();
+        playShown = false;
         if (splitMode) {
             titleView.setText(R.string.trip_split_pick);
             headButton(0, R.string.trip_split_cancel, false, true, this::exitSplit);
@@ -653,6 +723,13 @@ public class TripRouteActivity extends Activity {
             return;
         }
         titleView.setText(titleText);
+        if (clipAtMark() != null) {
+            playShown = true;
+            headButton(R.drawable.ic_dashcam, R.string.trip_play_clip, true, true, () -> {
+                int[] at = clipAtMark();
+                if (at != null) playClip(loaded.clips.get(at[0]), at[1]);
+            });
+        }
         if (joinId > 0) {
             headButton(R.drawable.ic_undo, R.string.trip_undo_join, false, true, () ->
                 com.geely.drivemem.state.TripEditStore.undoJoin(this, joinId, this::finish));

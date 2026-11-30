@@ -50,6 +50,9 @@ public final class CarplayState {
     private static volatile boolean aaConnected = false;
     /** Where the last broadcast is kept across an app restart. */
     private static final String STORE = "carplay_state", STORE_CONNECTED = "connected";
+    /** The cable session's iPhone, kept with the flag above: after an app
+     * restart in the middle of a session nothing tells it again. */
+    private static final String STORE_SESSION_SERIAL = "session_serial";
     /** The car's own CarPlay screen. */
     private static final String SCREEN_PKG = "com.njda.adapter";
     private static final String SCREEN_CLS = "com.njda.adapter.view.CarplayMainActivity";
@@ -72,8 +75,8 @@ public final class CarplayState {
     private static volatile String lastCableSerial = null;
     private static volatile long lastCableAtMs = 0;
     /** The iPhone of the CarPlay session now running over the cable; null
-     * when none (no session, wireless CarPlay, or the app started after the
-     * plug: the iPhone is then not known until it is plugged in again). */
+     * when none (no session, or wireless CarPlay). Kept on disk, so an app
+     * restart in the middle of the session still knows it. */
     private static volatile String sessionSerial = null;
 
     private CarplayState() {}
@@ -209,6 +212,8 @@ public final class CarplayState {
         try {
             connected = app.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean(STORE_CONNECTED, false);
             aaConnected = app.getSharedPreferences(STORE, Context.MODE_PRIVATE).getBoolean(STORE_AA, false);
+            sessionSerial = restoredSession(connected,
+                app.getSharedPreferences(STORE, Context.MODE_PRIVATE).getString(STORE_SESSION_SERIAL, null));
         } catch (Throwable ignored) {}
         try {
             app.registerReceiver(new BroadcastReceiver() {
@@ -230,15 +235,15 @@ public final class CarplayState {
                     String n = intent.getStringExtra("notification");
                     if ("connected".equals(n)) {
                         connected = true;
-                        remember(app, true);
                         sessionSerial = sessionOwner(lastCableSerial, lastCableAtMs,
                             android.os.SystemClock.elapsedRealtime());
+                        remember(app, true, sessionSerial);
                         Log.i(TAG, "carplay: connected" + (sessionSerial != null ? " (cable)" : ""));
                         h.postDelayed(() -> reenableBluetoothIfOff(h), REENABLE_DELAY_MS);
                     } else if ("disconnected".equals(n)) {
                         connected = false;
-                        remember(app, false);
                         sessionSerial = null;
+                        remember(app, false, null);
                         Log.i(TAG, "carplay: disconnected");
                     }
                 }
@@ -260,10 +265,22 @@ public final class CarplayState {
         } catch (Throwable t) { Log.w(TAG, "carplay: usb register: " + t); }
     }
 
-    private static void remember(Context app, boolean on) {
+    private static void remember(Context app, boolean on, String serial) {
         try {
-            app.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putBoolean(STORE_CONNECTED, on).apply();
+            android.content.SharedPreferences.Editor e =
+                app.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putBoolean(STORE_CONNECTED, on);
+            if (on && serial != null) e.putString(STORE_SESSION_SERIAL, serial);
+            else e.remove(STORE_SESSION_SERIAL);
+            e.apply();
         } catch (Throwable ignored) {}
+    }
+
+    /** The cable session's iPhone after an app restart: the stored one, but
+     * only while the stored state says the session is still on. */
+    static String restoredSession(boolean storedConnected, String storedSerial) {
+        if (!storedConnected || storedSerial == null) return null;
+        String s = cleanSerial(storedSerial);
+        return s.isEmpty() ? null : s;
     }
 
     private static void reenableBluetoothIfOff(Handler h) {

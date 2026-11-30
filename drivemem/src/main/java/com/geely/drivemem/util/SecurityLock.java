@@ -62,6 +62,12 @@ public final class SecurityLock {
     private static final Set<String> connectedMacs = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final Map<String, Long> seenBleMacs = new ConcurrentHashMap<>();
     private static final Map<String, Long> seenBeacons = new ConcurrentHashMap<>();
+    /** When a Bluetooth link to a device last came up (elapsed ms). A link
+     * that comes up proves the device is near, also when it drops again. */
+    private static final Map<String, Long> linkedAtMs = new ConcurrentHashMap<>();
+    /** The least time between two "are you near?" calls to the trusted phone. */
+    static final long BT_PROBE_EVERY_MS = 15_000L;
+    private static volatile long lastBtProbeMs = -BT_PROBE_EVERY_MS;
     private static volatile boolean subscribed;
     private static volatile boolean bleMonitoring;
     private static ScanCallback passiveBleCb;
@@ -124,6 +130,7 @@ public final class SecurityLock {
                     String mac = dev.getAddress().toUpperCase(Locale.US);
                     if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(act)) {
                         connectedMacs.add(mac);
+                        linkedAtMs.put(mac, SystemClock.elapsedRealtime());
                     } else if (BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(act)) {
                         connectedMacs.remove(mac);
                     }
@@ -378,8 +385,9 @@ public final class SecurityLock {
         if (ctx != null) Prefs.setSecurityWifiSsidsRaw(ctx, "");
     }
 
-    /** Returns the trusted Wi-Fi the car is connected to, or hears strongly,
-     * matched by router MAC; empty when none. */
+    /** Returns the trusted Wi-Fi the car is connected to, or hears strongly;
+     * empty when none. A network only heard must match by router MAC. One
+     * the car is connected to with its password matches by name. */
     public static String matchedTrustedWifi(Context ctx) {
         if (ctx == null) return "";
         List<WifiEntry> trusted = parseWifiEntries(Prefs.getSecurityWifiSsidsRaw(ctx));
@@ -388,11 +396,24 @@ public final class SecurityLock {
             WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm == null || !wm.isWifiEnabled()) return "";
             android.net.wifi.WifiInfo info = wm.getConnectionInfo();
+            List<android.net.wifi.ScanResult> scans = wm.getScanResults();
             if (info != null) {
                 String hit = matchWifi(info.getSSID(), info.getBSSID(), trusted);
                 if (!hit.isEmpty()) return hit;
+                // Connected to a trusted name through a router not seen
+                // before (another unit or band of a home mesh). A network
+                // with a password proves itself when it connects: a copy of
+                // the name cannot finish the handshake without the password.
+                boolean joined = info.getSupplicantState() == android.net.wifi.SupplicantState.COMPLETED;
+                hit = matchJoinedWifi(info.getSSID(), info.getBSSID(),
+                    joined && isJoinedNetworkSecured(wm, info, scans), trusted);
+                if (!hit.isEmpty()) {
+                    // Remember the router, so it also counts when only heard.
+                    Prefs.setSecurityWifiSsidsRaw(ctx, formatWifiEntries(mergeWifiEntry(trusted, hit,
+                        Collections.singletonList(info.getBSSID()))));
+                    return hit;
+                }
             }
-            List<android.net.wifi.ScanResult> scans = wm.getScanResults();
             if (scans != null) {
                 for (android.net.wifi.ScanResult sr : scans) {
                     if (sr == null || sr.level < WIFI_NEARBY_MIN_RSSI) continue;
@@ -402,6 +423,29 @@ public final class SecurityLock {
             }
         } catch (Throwable ignored) {}
         return "";
+    }
+
+    /** True when the network the car is connected to has a password
+     * (WPA/WPA2/WPA3). Asked two ways: the saved network, then the scan. */
+    private static boolean isJoinedNetworkSecured(WifiManager wm, android.net.wifi.WifiInfo info,
+                                                  List<android.net.wifi.ScanResult> scans) {
+        try {
+            List<android.net.wifi.WifiConfiguration> saved = wm.getConfiguredNetworks();
+            if (saved != null) {
+                for (android.net.wifi.WifiConfiguration c : saved) {
+                    if (c == null || c.networkId != info.getNetworkId()) continue;
+                    return c.allowedKeyManagement.get(android.net.wifi.WifiConfiguration.KeyMgmt.WPA_PSK)
+                        || c.allowedKeyManagement.get(android.net.wifi.WifiConfiguration.KeyMgmt.WPA_EAP);
+                }
+            }
+        } catch (Throwable ignored) {}
+        String bssid = normalizeBssid(info.getBSSID());
+        if (scans != null && !bssid.isEmpty()) {
+            for (android.net.wifi.ScanResult sr : scans) {
+                if (sr != null && bssid.equals(normalizeBssid(sr.BSSID))) return isSecuredCapabilities(sr.capabilities);
+            }
+        }
+        return false;
     }
 
     /** True when at least one layered recovery mechanism is configured. */
@@ -457,6 +501,7 @@ public final class SecurityLock {
         if (mac != null && !mac.isEmpty()) {
             String target = mac.toUpperCase(Locale.US);
             if (connectedMacs.contains(target)) return "Bluetooth";
+            if (seenWithin(linkedAtMs.get(target), now, BLE_PRESENCE_TTL_MS)) return "Bluetooth";
             Long seen = seenBleMacs.get(target);
             if (seen != null && (now - seen) <= BLE_PRESENCE_TTL_MS) return "BLE";
             try {
@@ -473,8 +518,37 @@ public final class SecurityLock {
                     }
                 }
             } catch (Throwable ignored) {}
+            probeTrustedPhone(target, now);
         }
         return "";
+    }
+
+    /** Asks the trusted phone if it is near. A phone does not stay connected
+     * to the car (not during CarPlay, not when the car has no use for it),
+     * and an iPhone changes its BLE address, so a scan cannot find it. A
+     * paired phone in range does answer a call to its own address: the
+     * service query below makes that call. The answer is the link coming up
+     * (ACL_CONNECTED, see ensureSubscribed), some seconds later. No answer
+     * means not near. At most one call each BT_PROBE_EVERY_MS. */
+    private static void probeTrustedPhone(String mac, long nowMs) {
+        if (!probeDue(lastBtProbeMs, nowMs)) return;
+        lastBtProbeMs = nowMs;
+        try {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null || !a.isEnabled()) return;
+            a.getRemoteDevice(mac).fetchUuidsWithSdp();
+        } catch (Throwable t) {
+            Log.w(TAG, "security: bt probe: " + t);
+        }
+    }
+
+    static boolean probeDue(long lastMs, long nowMs) {
+        return nowMs - lastMs >= BT_PROBE_EVERY_MS;
+    }
+
+    /** True when the sighting is at most ttlMs old. */
+    static boolean seenWithin(Long atMs, long nowMs, long ttlMs) {
+        return atMs != null && nowMs - atMs <= ttlMs;
     }
 
     /** True when the owner's trusted phone, cable/wireless CarPlay, iBeacon, or known Wi-Fi is present. */
@@ -682,6 +756,28 @@ public final class SecurityLock {
             if (e.ssid.equalsIgnoreCase(ssid) && e.bssids.contains(bssid)) return e.ssid;
         }
         return "";
+    }
+
+    /** The trusted network name when the car is connected to a network of
+     * that name and the network has a password; else empty. The router MAC
+     * need not be a known one, only a real one. */
+    public static String matchJoinedWifi(String rawSsid, String rawBssid, boolean joinedWithPassword,
+                                         List<WifiEntry> trusted) {
+        if (!joinedWithPassword || trusted == null) return "";
+        String ssid = cleanSsid(rawSsid);
+        if (ssid.isEmpty() || normalizeBssid(rawBssid).isEmpty()) return "";
+        for (WifiEntry e : trusted) {
+            if (e.ssid.equalsIgnoreCase(ssid)) return e.ssid;
+        }
+        return "";
+    }
+
+    /** True when a scan's capabilities text names WPA, WPA2 or WPA3
+     * (e.g. "[WPA2-PSK-CCMP][ESS]"). Open and WEP networks are not. */
+    public static boolean isSecuredCapabilities(String caps) {
+        if (caps == null) return false;
+        String c = caps.toUpperCase(Locale.US);
+        return c.contains("WPA") || c.contains("SAE") || c.contains("EAP");
     }
 
     /** Parses an Apple iBeacon 16-byte UUID from manufacturer data (company ID 0x004C).

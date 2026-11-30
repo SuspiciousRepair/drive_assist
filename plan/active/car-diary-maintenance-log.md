@@ -1,9 +1,14 @@
 # Car Diary & 12V Health Preview
 
-Status (checked against the code 2026-11-27): the diary (Phase 1) and the
-12 V monitor (Phase 2, class `Aux12vMonitor`) are built, and the phone has the
-`/diary` and `/diary.csv` pages. Not found in the code: the dealer sheet
-(`/diary/dealer`) and the MQTT sensors for the diary and the 12 V battery.
+Status (checked against the code 2026-11-29): the diary (Phase 1,
+`state/CarDiary`, `ui/CarDiaryView`) and the 12 V monitor (Phase 2, classes
+`Aux12vMonitor`, `Aux12vHub`, `Aux12vTrendView`; hub keys `car.aux_12v_v` and
+`car.aux_12v_low` in `docs/HUB-DATA.md`) are built, and the phone has the
+`/diary`, `/diary.csv` and `/diary-clip` pages. Still not found in the code
+(checked again): the dealer sheet (`/diary/dealer`), the MQTT sensors for the
+diary and the 12 V battery (nothing in `MqttReporter`), and the hook of the 12 V
+health into Parked Monitoring's safety cutoff. The plan names `Aux12vHealth`;
+the built class is `Aux12vMonitor`.
 This file supersedes the earlier v9 maintenance-log-only draft.
 
 ## Context

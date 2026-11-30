@@ -80,6 +80,9 @@ public final class DashRecorder {
     // Latest telemetry, refreshed off the encoder thread so a slow binder read can
     // never stall the drain loop.
     private volatile String tele = "";
+    // When the encoder last gave a frame (uptime). The subtitle sampler
+    // reads the car only while frames come: see SubtitleLine.wantsSample.
+    private volatile long lastFrameUpMs;
     private volatile boolean valetEdge;
     private boolean lastValet;
 
@@ -343,7 +346,10 @@ public final class DashRecorder {
                     System.currentTimeMillis(), null, recordMode, manualActive ? manualStartWallMs : 0L);
             }
             try {
-                if (car.isReady()) {
+                if (!SubtitleLine.wantsSample(lastFrameUpMs, SystemClock.uptimeMillis())) {
+                    lastSpeed = null;   // the next sample has no neighbour: no trend
+                    tele = "";          // and no old clock time on the first frame back
+                } else if (car.isReady()) {
                     boolean valet = new File(dir(), "valet.active").exists();
                     if (valet != lastValet) { lastValet = valet; valetEdge = true; }
                     // One short line, only what tells how the car was driven:
@@ -354,13 +360,16 @@ public final class DashRecorder {
                     String trend = SubtitleLine.trend(lastSpeed, sp, up - lastSpeedUpMs);
                     lastSpeed = sp;
                     lastSpeedUpMs = up;
-                    int lim = SubtitleLine.limit(car.readIntProp(P_CAM_LIMIT, 0),
-                        car.readIntProp(P_NAVI_LIMIT, 0), car.readIntProp(P_NAVSPEED, 0));
+                    int lim = !SubtitleLine.wantsLimit(sp) ? -1
+                        : SubtitleLine.limit(car.readIntProp(P_CAM_LIMIT, 0),
+                            car.readIntProp(P_NAVI_LIMIT, 0), car.readIntProp(P_NAVSPEED, 0));
                     // Turn signal omitted: no verified property in field-catalog yet.
                     // The pedal comes from Drive Assist (BrakeSignal); nothing
                     // while its CAN reader is off.
                     boolean brake = BrakeSignal.SHARED.take(SystemClock.elapsedRealtime());
-                    tele = SubtitleLine.line(SUB_TIME.get().format(new Date()), sp, trend, car.readGear(), brake, lim);
+                    // The power too (PowerSignal); nothing while it has no source.
+                    Integer kw = PowerSignal.SHARED.get(SystemClock.elapsedRealtime());
+                    tele = SubtitleLine.line(SUB_TIME.get().format(new Date()), sp, trend, car.readGear(), kw, brake, lim);
                 }
             } catch (Throwable t) { Log.w(TAG, "dashcam: sample: " + t); }
             try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
@@ -440,6 +449,7 @@ public final class DashRecorder {
                 // key frame; frames before it cannot start a playable file.
                 if (config || buf == null || outFmt == null) { codec.releaseOutputBuffer(idx, false); continue; }
                 long nowUp = SystemClock.uptimeMillis();
+                lastFrameUpMs = nowUp;
                 preRoll.setSpanMs(bufferSec * 1000L);
                 if (manualActive && manualStartUpMs > 0
                         && nowUp - manualStartUpMs >= RecordPolicy.MANUAL_MAX_MS) {

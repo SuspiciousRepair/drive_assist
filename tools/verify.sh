@@ -57,6 +57,7 @@ javac -d "$MH_OUT" \
   modehelper/src/com/geely/modehelper/Vtt.java \
   modehelper/src/com/geely/modehelper/SubtitleLine.java \
   modehelper/src/com/geely/modehelper/BrakeSignal.java \
+  modehelper/src/com/geely/modehelper/PowerSignal.java \
   modehelper/test/com/geely/modehelper/MotionGateTest.java \
   modehelper/test/com/geely/modehelper/MotionEventPolicyTest.java \
   modehelper/test/com/geely/modehelper/MotionStallTest.java \
@@ -72,20 +73,27 @@ javac -d "$MH_OUT" \
   modehelper/test/com/geely/modehelper/VttTest.java \
   modehelper/test/com/geely/modehelper/SubtitleLineTest.java \
   modehelper/test/com/geely/modehelper/BrakeSignalTest.java \
+  modehelper/test/com/geely/modehelper/PowerSignalTest.java \
   modehelper/src/com/geely/modehelper/InstallPolicy.java \
   modehelper/test/com/geely/modehelper/InstallPolicyTest.java \
   modehelper/src/com/geely/modehelper/BtPinPolicy.java \
   modehelper/test/com/geely/modehelper/BtPinPolicyTest.java \
+  modehelper/src/com/geely/modehelper/CarplayFixPolicy.java \
+  modehelper/test/com/geely/modehelper/CarplayFixPolicyTest.java \
+  modehelper/src/com/geely/modehelper/SensorWakePolicy.java \
+  modehelper/test/com/geely/modehelper/SensorWakePolicyTest.java \
   modehelper/src/com/geely/modehelper/RecordPolicy.java \
   modehelper/test/com/geely/modehelper/RecordPolicyTest.java \
   modehelper/src/com/geely/modehelper/ClusterDayNight.java \
-  modehelper/test/com/geely/modehelper/ClusterDayNightTest.java
+  modehelper/test/com/geely/modehelper/ClusterDayNightTest.java \
+  modehelper/src/com/geely/modehelper/NightSchedulePolicy.java \
+  modehelper/test/com/geely/modehelper/NightSchedulePolicyTest.java
 # The dashcam's own: parked motion (gate, events, pre-roll, the stalled
 # decoder), the segment files, the recorder's state and restarts, the
 # subtitle line and its brake pedal.
 for t in MotionGate MotionEventPolicy MotionStall ParkedMonitorPolicy PreRoll \
          FragmentedMp4 SegmentFiles RecorderState RestartBackoff PowerWatch Vtt \
-         SubtitleLine BrakeSignal InstallPolicy RecordPolicy; do
+         SubtitleLine BrakeSignal PowerSignal InstallPolicy RecordPolicy; do
   java -cp "$MH_OUT" "com.geely.modehelper.${t}Test" >/dev/null
 done
 java -cp "$MH_OUT" com.geely.modehelper.RestorePolicyTest
@@ -102,7 +110,10 @@ java -cp "$MH_OUT" com.geely.modehelper.BacklightPolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.CarCapsTest
 java -cp "$MH_OUT" com.geely.modehelper.CompiledCodeTest
 java -cp "$MH_OUT" com.geely.modehelper.BtPinPolicyTest
+java -cp "$MH_OUT" com.geely.modehelper.CarplayFixPolicyTest
+java -cp "$MH_OUT" com.geely.modehelper.SensorWakePolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.ClusterDayNightTest
+java -cp "$MH_OUT" com.geely.modehelper.NightSchedulePolicyTest
 rm -rf "$MH_OUT"; MH_OUT=""   # explicit before exec replaces this shell
 echo "modehelper policy tests: OK"
 

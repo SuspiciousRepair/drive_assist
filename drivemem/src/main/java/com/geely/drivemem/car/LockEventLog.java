@@ -65,7 +65,9 @@ public final class LockEventLog {
         }
     }
 
-    static synchronized void write(Context c, String msg) {
+    /** One line, with the wall time. Other sources may add theirs (ImuHub's
+     * motion sensor wake, ModeHelper's lines through HelperEvents). */
+    public static synchronized void write(Context c, String msg) {
         Log.i(TAG, "car: " + msg);
         try {
             File dir = c.getExternalFilesDir(null);

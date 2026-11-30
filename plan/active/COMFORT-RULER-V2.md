@@ -1,6 +1,17 @@
 # Comfort ruler v2: one tap, one change
 
 Status: agreed 2026-11-27, in code. Issue: #209. The reference is `docs/COMFORT-TABLE.md`.
+Checked against the code 2026-11-29: built. `hvac/EffortTable` holds the fixed
+list (10 cool marks and 5 warm marks, the same values as the tables below),
+`hvac/ComfortRuler` does the one-setting taps and the hollow mark, the climate
+log has the direction columns (`comfort_event`, `CarDb` v40), and
+`ComfortTable`/`ComfortLearn` are gone (`ComfortHub` deletes an old
+`comfort-table.json`). Tests: `EffortTableTest`, `ComfortRulerTapTest`. The
+"Open" indicator items (warming bar, outline when off a mark) are described as
+done in `docs/COMFORT-TABLE.md`. Still open: step 4 of "Order of work", real
+drives in cool, mild and hot weather (the warm values are a guess until a cold
+season). Not checked: the drawing in `Style.comfortRuler()` and the MQTT/overlay
+step ranges.
 
 ## The problem
 

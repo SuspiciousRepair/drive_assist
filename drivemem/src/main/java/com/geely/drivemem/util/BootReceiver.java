@@ -210,6 +210,7 @@ public class BootReceiver extends BroadcastReceiver {
         com.geely.drivemem.controls.WifiKeep.syncHelper(ctx);
         com.geely.drivemem.controls.AdbGate.syncAlwaysOn(ctx);
         com.geely.drivemem.controls.HelperSync.push(ctx);
+        com.geely.drivemem.controls.SunSchedule.sync(ctx);
         try { AppBackup.autoIfDue(ctx); } catch (Throwable t) { Log.w(CarAccess.TAG, "backup: " + t); }
         try { com.geely.drivemem.web.PhoneServer.ensure(ctx); } catch (Throwable t) { Log.w(CarAccess.TAG, "phone: " + t); }
         try { com.geely.drivemem.sensors.GpsOwner.ensure(ctx); } catch (Throwable t) { Log.w(CarAccess.TAG, "gps: " + t); }

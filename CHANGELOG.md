@@ -2,6 +2,82 @@
 
 ## [Unreleased]
 
+## [v0.13.1] — 2026-11-30
+
+### Added
+- **CarPlay night fix (Config → Integrations).** Under a bridge, in a
+  tunnel or in a garage the car's lamps come on, and CarPlay goes dark and
+  then light again. With this on, the lamps no longer tell CarPlay "night":
+  it follows only the head unit's own day/night. Off by default. ModeHelper
+  makes a copy of the car's phone projection service on the car, with that
+  one call removed, and mounts the copy over the original; the car's own
+  files are not changed. It does this only when the service is the version
+  the change was made for (1.4.8.260128023317), and puts the copy back
+  after each car start. Turn on and Turn off wait for Park, because the
+  service restarts and an open phone session restarts with it. If the
+  service crashes, the copy is taken off and the switch goes off. Turn off,
+  or Cleanup, brings the factory service back. The same change, made by
+  hand, ran for a day on the car with no flicker and no crash; the switch
+  itself is not car-tested. Android Auto gets the same signal from the same
+  service; that is not tested.
+- **Dashcam clips on the trip map.** A trip's page marks each event clip,
+  held clip and hand-started recording on the map, where the car was when
+  it began. Touch a mark to play it. With a continuous recording, pick a
+  place on the height chart and touch **Play clip**: the video opens at
+  that moment.
+- **Power in the dashcam subtitle.** The line shows the battery power in
+  kW while the car is out of Park (`+12 kW` drawing, `-18 kW`
+  regenerating).
+- **Day and night: follow the car or follow the sun (Config → Appearance).**
+  Two tiles, each with its two times. **Follow the car** is how it was.
+  With **Follow the sun**, the car's own day/night schedule changes at
+  sunrise and sunset where the car is, not at its fixed 06:30 and 18:00.
+  Darkest mode now has its own card, with less text. The car still
+  does the change itself; Drive Assist only sets the two times of the car's
+  schedule, and works them out from the car's place with no internet. A car
+  set to always Light or always Dark stays there. Pick **Follow the car**, or
+  run Cleanup, and the car's own times come back. With no place yet, or where
+  the sun does not rise or set that day, the times stay as they are.
+  On the car, the two times were set from the sun; the change at sunset and
+  at sunrise is not car-tested yet.
+
+### Changed
+- **Straighter pictures in the clip player.** The single camera views and
+  Orbit now use the car's own camera calibration: where each camera is, how
+  it points and how its lens bends. Things that stand up are upright, the
+  left and right views are level, and in Orbit the pictures of two cameras
+  meet with less of a break. The front camera's angle is measured from
+  recorded clips. Not car-tested.
+- **Fewer car reads while nothing needs them.** The dashcam subtitle no
+  longer reads the speed limit while the car stands still, and reads nothing
+  while the cameras give no picture. The cabin light and the tyre warning are
+  not read while the screen is asleep, and the charging current is not read
+  without a cable. Less work for the head unit with the car off.
+
+### Fixed
+
+- **Trip scores came back empty after the car slept.** After the head unit
+  sleeps, its motion sensor can stay silent until a reboot, so trips had no
+  Driver and Road score, no bump marks on the map and no impact events.
+  Drive Assist now sees a sensor that sends nothing for 20 seconds while
+  the car is out of Park, and ModeHelper restarts the head unit's sensor
+  chip (through the local root shell, at most once in five minutes, twice
+  in one drive). The sensor is back in about two seconds. `car-events.log`
+  gets a line for each request and for the data coming back. Trips already
+  recorded without scores stay without them. The restart was done by hand
+  on the car, in Park; the automatic path is not car-tested.
+- **The PIN for Config is a page of its own.** The keypad was a window that
+  did not cover the whole Config page. Config now opens after the PIN page,
+  and the PIN page closes by itself when a trusted phone or Wi-Fi appears.
+- **A trusted Wi-Fi with more than one router is known again.** A home mesh
+  has many routers; the car knew only the ones heard on the day you trusted
+  the network, and asked for the PIN on the others. A network the car is
+  connected to with its password now counts by its name.
+- **The trusted Bluetooth phone counts when it is near, not only when it is
+  connected.** The car now asks the paired phone if it is there.
+- **The trusted iPhone on the cable stays known after the app restarts**
+  (an update in the middle of a CarPlay session made the PIN come back).
+
 ## [v0.13.0] — 2026-11-29
 
 ### Added

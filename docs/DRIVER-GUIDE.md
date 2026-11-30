@@ -128,6 +128,11 @@ were recorded: nothing is ever deleted. The height chart marks each toll with a
 line; in split mode it also marks each shift to P. The CSV and GPX exports keep the trips as
 recorded.
 
+**Dashcam clips of a trip.** The map of the trip screen marks each event clip, held clip and
+hand-started recording with a ring, where the car was when the clip began. Touch a ring to play
+it. With a continuous recording, touch the height chart at a place and tap **Play clip**: the
+video opens at that moment.
+
 If the car was lent out in **Valet** mode, tap its card for a detail screen: a
 map of every move, a timeline, the dashcam clips from that time, and the numbers
 (moves, time moving and parked, distance, top speed and power, battery and
@@ -379,13 +384,22 @@ Set them in **Config → Gestures**:
   is closed (with a PIN set, the PIN opens it). The floating panel shows only
   the climate, and finger gestures are off. Under **Config → Security** you can set a PIN of 4 to 6 digits
   and choose what it guards: ending Valet Mode, opening Config, or both. With
-  no PIN set, nothing asks for one. The PIN is not asked while the car sees
-  something of yours: your iPhone on the USB cable, a known Wi-Fi router, or a
-  trusted Bluetooth phone or beacon. **Forgot PIN?** works with a trusted
+  no PIN set, nothing asks for one. The PIN page is a page of its own; Config
+  opens after it. The PIN is not asked while the car sees
+  something of yours: your iPhone on the USB cable, a trusted Wi-Fi (connected
+  with its password, or one of its known routers heard near), or a
+  trusted Bluetooth phone or beacon near the car (the phone need not be
+  connected). **Forgot PIN?** works with a trusted
   device near, or when parked at the safe place you saved. The PIN stays on
   the car and is not in backups.
 - **Backup and restore**: save your settings, trips and certificates to a USB
   stick and to the car, locked with a password you choose.
+- **Day and night** (Config → Appearance): the car changes between its light
+  and dark look at two fixed times, 06:30 and 18:00. Pick **Follow the sun**
+  and the two times follow sunrise and sunset where the car is; each tile
+  shows its two times. The car's own choice still rules: a car set to always
+  Light or always Dark stays there. Pick **Follow the car** and the car's
+  own times come back.
 - **Darkest mode**: at night, after a minute of driving with no touch, the
   screen goes to its lowest light and a dark layer covers the Dashboard. A
   touch or a gear change brings it back. It runs only in its own hours
@@ -396,10 +410,18 @@ Set them in **Config → Gestures**:
 - **Car app translations** (Config → Integrations): better text for the car's
   own Energy, Wi-Fi, Settings and Permissions apps. The car's files are not changed; Remove
   or Cleanup takes it away. Install and Remove wait for Park.
+- **CarPlay night fix** (Config → Integrations): under a bridge, in a tunnel
+  or in a garage the car's lamps come on, and CarPlay goes dark and then
+  light again. With this on, CarPlay follows only the head unit's own
+  day/night. The car's files are not changed; Turn off or Cleanup takes it
+  away. Turn on and Turn off wait for Park, and a phone session that is open
+  at that moment restarts. It works only on the service version it was made
+  for; on any other, nothing is changed.
 - **Lock sound**: change the sound the car plays when it locks, or import your
   own.
 - **Cleanup**: a screen that removes Drive Assist, its helper and the CAN reader,
-  and gives the car's own lock sound back — useful before a workshop visit.
+  and gives the car's own lock sound and day/night times back — useful before
+  a workshop visit.
 
 ## What Drive Assist can control
 

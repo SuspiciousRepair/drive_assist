@@ -135,6 +135,11 @@ viagens como foram gravadas: nada é apagado. O gráfico de altura marca cada
 pedágio com uma linha; ao dividir, marca também cada parada em P. Os arquivos CSV e GPX mantêm as
 viagens como foram gravadas.
 
+**Gravações da dashcam de uma viagem.** O mapa da tela da viagem marca com um anel cada gravação
+de evento, gravação guardada e gravação iniciada à mão, no lugar onde o carro estava quando ela
+começou. Toque em um anel para assistir. Com gravação contínua, toque no gráfico de altura em um
+ponto e depois em **Ver gravação**: o vídeo abre naquele momento.
+
 Se o carro foi emprestado em modo **Valet**, toque no cartão dele para uma tela
 de detalhe: um mapa de cada trecho, uma linha do tempo, os clipes da dashcam
 daquele período e os números (trechos, tempo em movimento e parado, distância,
@@ -397,13 +402,22 @@ Ajuste em **Config → Gestos**:
   fechado (com um PIN definido, o PIN abre). O painel flutuante mostra só o
   clima, e os gestos com os dedos ficam desligados. Em **Config → Segurança** você define um PIN de 4 a 6 dígitos e
   escolhe o que ele protege: encerrar o modo Valet, abrir o Config, ou os dois.
-  Sem PIN definido, nada pede PIN. O PIN não é pedido enquanto o carro vê algo
-  seu: o seu iPhone no cabo USB, um roteador Wi-Fi conhecido, ou um celular ou
-  beacon Bluetooth de confiança. **Esqueceu o PIN?** funciona com um aparelho de
+  Sem PIN definido, nada pede PIN. A página do PIN é uma página própria; a
+  Config abre depois dela. O PIN não é pedido enquanto o carro vê algo
+  seu: o seu iPhone no cabo USB, um Wi-Fi confiável (conectado com a senha,
+  ou um dos roteadores conhecidos dele por perto), ou um celular ou
+  beacon Bluetooth de confiança perto do carro (o celular não precisa estar
+  conectado). **Esqueceu o PIN?** funciona com um aparelho de
   confiança por perto, ou com o carro estacionado no lugar seguro que você
   salvou. O PIN fica só no carro e não entra nos backups.
 - **Backup e restauração**: salva seus ajustes, viagens e certificados em um pen
   drive e no carro, com uma senha que você escolhe.
+- **Dia e noite** (Config → Aparência): o carro troca entre o visual claro e
+  o escuro em dois horários fixos, 06:30 e 18:00. Escolha **Seguir o sol** e
+  os dois horários seguem o nascer e o pôr do sol de onde o carro está; cada
+  botão mostra os seus dois horários. A escolha do próprio carro continua
+  valendo: um carro ajustado para sempre Claro ou sempre Escuro fica assim.
+  Escolha **Seguir o carro** e os horários do carro voltam.
 - **Modo mais escuro**: à noite, após um minuto dirigindo sem tocar na tela, a
   tela vai para a luz mínima e uma camada escura cobre o Painel. Um toque ou uma
   troca de marcha traz a luz de volta. Funciona só no próprio horário (21:00 às
@@ -414,10 +428,17 @@ Ajuste em **Config → Gestos**:
 - **Tradução dos apps do carro** (Config → Integrações): texto melhor nos apps
   Energia, Wi-Fi, Configurações e Permissões do próprio carro. Os arquivos do
   carro não mudam; Remover ou a Limpeza tira. Instalar e Remover esperam o carro em P.
+- **Correção noturna do CarPlay** (Config → Integrações): sob um viaduto, num
+  túnel ou numa garagem as luzes do carro acendem, e o CarPlay escurece e
+  depois clareia. Com isto ligado, o CarPlay segue só o dia/noite da própria
+  central. Os arquivos do carro não mudam; Desligar ou a Limpeza tira. Ligar e
+  Desligar esperam o carro em P, e uma sessão do telefone aberta nesse momento
+  reinicia. Só funciona na versão do serviço para a qual foi feita; em
+  qualquer outra, nada muda.
 - **Som de travamento**: troca o som que o carro faz ao travar, ou importa o seu.
 - **Limpeza**: uma tela que remove o Drive Assist, o auxiliar e o leitor CAN, e
-  devolve o som de travamento do próprio carro — útil antes de uma visita à
-  oficina.
+  devolve o som de travamento e os horários de dia/noite do próprio carro —
+  útil antes de uma visita à oficina.
 
 ## O que o Drive Assist controla
 

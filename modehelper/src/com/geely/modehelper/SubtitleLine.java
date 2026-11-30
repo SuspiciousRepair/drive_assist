@@ -49,6 +49,25 @@ final class SubtitleLine {
         return "g" + g;
     }
 
+    /** No frame for this long: the picture has stopped. */
+    static final long FRAME_STALE_MS = 3000;
+
+    /** Whether the car is worth reading this second. The line goes on a
+     * frame; with no frame (the camera stopped: the car is off, or the
+     * engine stalled) nobody will see it, and each read is logged by the
+     * vendor VHAL. `lastFrameUpMs` 0: no frame yet. */
+    static boolean wantsSample(long lastFrameUpMs, long nowUpMs) {
+        return lastFrameUpMs > 0 && nowUpMs - lastFrameUpMs <= FRAME_STALE_MS;
+    }
+
+    /** Whether the speed limit is worth reading this second. Standing still
+     * (or speed unknown) it is not: three property reads a second, each one
+     * logged by the vendor VHAL, for a number that says nothing about a
+     * parked car. */
+    static boolean wantsLimit(Float kmh) {
+        return kmh != null && kmh > 0f;
+    }
+
     /** The first plausible speed limit of the candidates, in order, or -1.
      * A real limit is a small round number; anything else is an enum, a
      * sentinel or noise, and putting it on screen would be a lie. */
@@ -57,14 +76,20 @@ final class SubtitleLine {
         return -1;
     }
 
-    /** `time` is HH:mm:ss; `kmh` and `gear` null when unknown; `brake` the
-     * pedal pressed in this second; `limit` -1 when there is none. */
-    static String line(String time, Float kmh, String trend, Integer gear, boolean brake, int limit) {
+    /** The battery power: "+12 kW" drawing, "-30 kW" regenerating, "0 kW". */
+    static String power(int kw) {
+        return (kw > 0 ? "+" : "") + kw + " kW";
+    }
+
+    /** `time` is HH:mm:ss; `kmh`, `gear` and `kw` null when unknown; `brake`
+     * the pedal pressed in this second; `limit` -1 when there is none. */
+    static String line(String time, Float kmh, String trend, Integer gear, Integer kw, boolean brake, int limit) {
         StringBuilder b = new StringBuilder(48);
         b.append(time).append(" \u00B7 ")
          .append(kmh == null ? "?" : String.valueOf(Math.round(kmh))).append(" km/h");
         if (trend != null && !trend.isEmpty()) b.append(' ').append(trend);
         if (gear != null) b.append(" \u00B7 ").append(gear(gear));
+        if (kw != null) b.append(" \u00B7 ").append(power(kw));
         if (brake) b.append(" \u00B7 BRAKE");
         if (limit > 0) b.append(" \u00B7 max ").append(limit);
         return b.toString();

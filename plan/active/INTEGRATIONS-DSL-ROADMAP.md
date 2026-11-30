@@ -3,6 +3,12 @@
 Status: **idea only**. Noted 2026-11-14 while the Config screen got its
 Integrations page (one sidebar item, one tile per integration,
 `ui/Integrations.java`). Nothing below is built.
+Checked against the code 2026-11-29: still true. `Integrations.ALL` is still a
+Java list of seven tiles (Home Assistant, OBD2, ABRP, music, OEM text, tolls,
+Phone Companion). There is no data file, no generic renderer and no import.
+The Spotify example below no longer exists: the Spotify integration was removed
+from the app (its section number 9 is retired; only old `spotify_*` pref names
+stay for the music card, see `Prefs`). The idea itself does not depend on it.
 
 ## The idea
 

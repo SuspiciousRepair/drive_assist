@@ -289,6 +289,12 @@ public class ModeHelperService extends Service {
                             GestureReader.setEnabled(getApplicationContext(), g);
                             log.append(" gestures=").append(g);
                         }
+                        // "Follow the sun": the car's two schedule
+                        // times, or its own times back (NightSchedule).
+                        try {
+                            String night = NightSchedule.onSetMode(getApplicationContext(), it);
+                            if (night != null) carEvent(night);
+                        } catch (Throwable t) { Log.w(TAG, "night schedule: " + t); }
                         if (it.hasExtra("dashcam_limit_gb")) {
                             int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
                             e.putInt("dashcam_limit_gb", gb);
@@ -398,6 +404,24 @@ public class ModeHelperService extends Service {
                     BrakeSignal.SHARED.report(it.getIntExtra(BrakeSignal.EXTRA, -1), SystemClock.elapsedRealtime());
                 }
             }, new IntentFilter(BrakeSignal.ACTION));
+            // The battery power for the dashcam subtitle, from Drive Assist's
+            // hub: when the whole-kW value changes, and every 4 s out of
+            // Park. See PowerSignal.
+            registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent it) {
+                    String from = null;
+                    try {
+                        android.app.PendingIntent pi = it.getParcelableExtra(BrakeSignal.EXTRA_FROM);
+                        if (pi != null) from = pi.getCreatorPackage();
+                    } catch (Throwable ignored) {}
+                    if (!BrakeSignal.fromDriveAssist(from)) {
+                        Log.w(TAG, "dash power ignored: not from Drive Assist (" + from + ")");
+                        return;
+                    }
+                    PowerSignal.SHARED.report(it.getIntExtra(PowerSignal.EXTRA, PowerSignal.UNKNOWN),
+                        SystemClock.elapsedRealtime());
+                }
+            }, new IntentFilter(PowerSignal.ACTION));
             // Authenticated dashcam event & manual long-recording control from Drive Assist.
             registerReceiver(new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent it) {
@@ -434,6 +458,7 @@ public class ModeHelperService extends Service {
             }, new IntentFilter(ClusterDayNight.THEME_CHANGED));
             // OEM translations: a crash of a car app we patched takes its copy away.
             try { OemText.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "oem text watch: " + t); }
+            try { CarplayFix.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "carplay fix watch: " + t); }
             // A BT_PAIR PIN mount left by a helper that died half-way comes off.
             try { BtPinPair.cleanStale(getApplicationContext()); } catch (Throwable t) { Log.w(TAG, "btpair clean: " + t); }
         }
@@ -507,6 +532,7 @@ public class ModeHelperService extends Service {
                 boolean parked = (g != null && g == CarMode.GEAR_PARK);
                 // Car app translations wait for Park to restart the car's apps.
                 try { OemText.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "oem text gear: " + t); }
+                try { CarplayFix.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "carplay fix gear: " + t); }
                 maybeAutoStart();
                 superviseDash();
                 maybeWatchPower();

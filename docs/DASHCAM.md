@@ -182,7 +182,7 @@ WEBVTT
 09:03:32 · 62 km/h · D · max 60
 
 00:00:01.000 --> 00:00:02.000
-09:03:33 · 49 km/h ↓↓ · D · BRAKE · max 60
+09:03:33 · 49 km/h ↓↓ · D · -18 kW · BRAKE · max 60
 ```
 
 ### Data Schema & Sources
@@ -193,6 +193,7 @@ WEBVTT
 | **Speed** | VHAL | `291504647` (`PERF_VEHICLE_SPEED`, km/h) |
 | **Speed change** | from the speed | `↑` rising or `↓` falling by 2 km/h a second or more; doubled (`↑↑`, `↓↓`) at 10 km/h a second or more, about 0.28 g. Nothing when steady |
 | **Gear** | VHAL | `289408001` (`GEAR_SELECTION`: 1=N, 2=R, 4=P, 8=D) |
+| **Power** | CAN or the OBD2 dongle, through Drive Assist | battery power in whole kW (the hub's `energy.power_kw`): `+12 kW` drawing, `-18 kW` regenerating. Only out of Park (`DashPower` to `PowerSignal`) |
 | **Brake pedal** | CAN, through Drive Assist | `BRAKE` while the pedal switch is pressed (the hub's `can.brake`, `ESC_BrakePedalSwitchStatus`). Only while the CAN reader is live |
 | **Speed limit** | VHAL | camera sign, then navigation limit, then navigation speed; only plausible values (5-200) |
 | **Event cue** | Drive Assist / the recorder | for about 2.5 s after an event, the line ends with the event: `IMPACT FRONT 1.2g` (`FRONT`, `REAR`, `LEFT`, `RIGHT`), `BUMP 0.9g`, `EMERGENCY BRAKE 0.6g`, `EMERGENCY BRAKE (ESC)`, or `MANUAL` when a manual recording starts |

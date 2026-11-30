@@ -83,6 +83,14 @@ public final class CarActor {
         return Reading.ok((a > 0.5f && plugged) ? 1 : 0);
     }
 
+    /** True only for a good plug reading that says "no cable". Anything
+     * else (no reading yet, an error) is not proof, and the current is read. */
+    static boolean unplugged(Reading plugConnected) {
+        return plugConnected != null && plugConnected.status == Reading.Status.OK
+            && plugConnected.value instanceof Number
+            && ((Number) plugConnected.value).intValue() == 0;
+    }
+
     // Per-key cached state and change-detection deadband.
     private static final class Cached {
         volatile Reading reading = Reading.LOADING;
@@ -176,17 +184,6 @@ public final class CarActor {
         }
         h.post(this::tick);
 
-        // Raw charging current: 2s poll. Input for car.is_charging derivation.
-        registerPoll("car.charge_a", 2000, c -> {
-            String v = c.readAny(605291008, 0, 'f');   // same raw prop Telemetry.FIELDS reads
-            if (v == null) return Reading.error("no reading");
-            try {
-                return Reading.ok(Float.parseFloat(v));
-            } catch (NumberFormatException e) {
-                return Reading.error("bad value: " + v);
-            }
-        });
-
         // Ground truth for "is a cable physically in the port" — a real
         // connector-engagement property, not derived from current flow like
         // car.is_charging above. Still published on its own too:
@@ -198,6 +195,26 @@ public final class CarActor {
             if (v == null) return Reading.error("no reading");
             try {
                 return Reading.ok(Integer.parseInt(v) != 0 ? 1 : 0);
+            } catch (NumberFormatException e) {
+                return Reading.error("bad value: " + v);
+            }
+        });
+
+        // Raw charging current: 2s poll. Input for car.is_charging derivation.
+        // Not read while the plug poll (registered first, so it runs first in
+        // the same tick) says there is no cable: no cable, no charging
+        // current, and car.is_charging is 0 without a plug whatever this
+        // says. The car's value is known to latch at its last reading after
+        // the cable is out (docs/incidents.md, 2026-09-14): no poll cures
+        // that, the plug is the cross-check, and without a cable this key is
+        // now 0 and not the latched value. Both stay polls on purpose:
+        // charge detection is not changed here.
+        registerPoll("car.charge_a", 2000, c -> {
+            if (unplugged(get("car.plug_connected"))) return Reading.ok(0f);
+            String v = c.readAny(605291008, 0, 'f');   // same raw prop Telemetry.FIELDS reads
+            if (v == null) return Reading.error("no reading");
+            try {
+                return Reading.ok(Float.parseFloat(v));
             } catch (NumberFormatException e) {
                 return Reading.error("bad value: " + v);
             }
@@ -218,22 +235,23 @@ public final class CarActor {
             return (outC != null) ? Reading.ok(outC) : Reading.error("read failed");
         });
 
-        // Always-on polling of ambient light (independent of screen focus).
+        // Ambient light, polled whichever app is in front, but not while the
+        // screen is asleep (car off, lights off): see registerScreenPoll.
         // ambient_color_set is the colour picked by hand; the light's mode
         // says whether the light shows it or follows the drive mode, and
         // telemetry.ambient_color is the colour really shown (#17).
-        registerPoll("telemetry.ambient_color_set", 4000, c -> {
+        registerScreenPoll("telemetry.ambient_color_set", 4000, c -> {
             Integer v = c.readAmbientColor();
             return (v != null) ? Reading.ok(v) : Reading.error("read failed");
         });
-        registerPoll("telemetry.ambient_mode", 4000, c -> {
+        registerScreenPoll("telemetry.ambient_mode", 4000, c -> {
             Integer v = c.readAmbientMode();
             return (v != null) ? Reading.ok(v) : Reading.error("read failed");
         });
         deriveFrom("telemetry.ambient_color",
             new String[]{"telemetry.ambient_color_set", "telemetry.ambient_mode", "car.drive_mode"},
             (DeriveFn) deps -> AmbientLight.derive(deps[0], deps[1], deps[2]));
-        registerPoll("telemetry.ambient_brightness", 4000, c -> {
+        registerScreenPoll("telemetry.ambient_brightness", 4000, c -> {
             Integer v = c.readAmbientBrightness();
             return (v != null) ? Reading.ok(v) : Reading.error("read failed");
         });
@@ -273,9 +291,11 @@ public final class CarActor {
 
     private static final class PollEntry {
         final String key; final int intervalMs; final Poller poller;
+        final boolean screenOnly;
         volatile long lastRunMs = -1;
-        PollEntry(String key, int intervalMs, Poller poller) {
+        PollEntry(String key, int intervalMs, Poller poller, boolean screenOnly) {
             this.key = key; this.intervalMs = intervalMs; this.poller = poller;
+            this.screenOnly = screenOnly;
         }
     }
     private final java.util.List<PollEntry> polls = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -293,9 +313,37 @@ public final class CarActor {
 
     /** Registers a periodic poll, replacing any existing entry for the key. */
     public void registerPoll(String key, int intervalMs, Poller poller) {
+        registerPoll(key, intervalMs, poller, false);
+    }
+
+    /** A poll that rests while the screen is asleep (the car is off): for
+     * values that only mean something to a person in the car. The vendor
+     * VHAL logs every read, so a read nobody uses costs log CPU all night.
+     * The cache keeps the last value; the first tick after the screen wakes
+     * reads again. */
+    public void registerScreenPoll(String key, int intervalMs, Poller poller) {
+        registerPoll(key, intervalMs, poller, true);
+    }
+
+    /** True while the screen is awake. The darkest-mode "panel off" is a
+     * backlight level, not sleep, so it counts as awake. */
+    interface ScreenState { boolean awake(); }
+    private volatile ScreenState screenState = this::screenAwake;
+    void setScreenStateForTesting(ScreenState s) { screenState = s; }
+
+    private boolean screenAwake() {
+        try {
+            if (ctx == null) return true;
+            android.os.PowerManager pm =
+                (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Throwable t) { return true; }   // when in doubt, read
+    }
+
+    private void registerPoll(String key, int intervalMs, Poller poller, boolean screenOnly) {
         h.post(() -> {
             polls.removeIf(p -> p.key.equals(key));
-            PollEntry pe = new PollEntry(key, intervalMs, poller);
+            PollEntry pe = new PollEntry(key, intervalMs, poller, screenOnly);
             polls.add(pe);
             recomputeMasterTick();
             // Read immediately instead of waiting for next loop tick.
@@ -375,8 +423,13 @@ public final class CarActor {
             // age: after a long suspend it still holds the values from before
             // the sleep, and telemetry.tick listeners (ChargeSession, the 30 s
             // sampler) read it. Polling first gives them this tick's values.
+            Boolean awake = null;   // asked once a tick, and only if a poll needs it
             for (PollEntry p : polls) {
                 if (p.lastRunMs < 0 || now - p.lastRunMs >= p.intervalMs) {
+                    if (p.screenOnly) {
+                        if (awake == null) awake = screenState.awake();
+                        if (!awake) continue;   // stays due: read on the first tick awake
+                    }
                     p.lastRunMs = now;
                     Reading r;
                     try { r = p.poller.poll(car); }
@@ -555,6 +608,26 @@ public final class CarActor {
         });
     }
 
+    /** The hub key for an event's area id, or null to drop the event. */
+    interface AreaKey { String keyFor(int areaId); }
+
+    /** One watch for a property that has a hub key per area. Only an addition
+     * to that key's poll: a watch that fails or never fires is not an error,
+     * the poll still reads. */
+    private void watchByAreaNow(int prop, AreaKey keys) {
+        android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback cb =
+            new android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback() {
+                @Override public void onChangeEvent(android.car.hardware.CarPropertyValue v) {
+                    Object val = v.getValue();
+                    String key = keys.keyFor(v.getAreaId());
+                    if (key == null || !(val instanceof Integer)) return;
+                    h.post(() -> ingest(key, Reading.ok(val)));
+                }
+                @Override public void onErrorEvent(int p, int a) { }   // the poll reports errors
+            };
+        if (!car.watch(prop, cb)) Log.i(CarAccess.TAG, "watch " + prop + " failed, poll only");
+    }
+
     private void watchRawMultiAreaNow(String key, int prop) {
         android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback cb =
             new android.car.hardware.property.CarPropertyManager.CarPropertyEventCallback() {
@@ -616,6 +689,7 @@ public final class CarActor {
         watchRawNow(HVAC_FRONT_DEFROST, CarAccess.HVAC_MAX_DEFROST, 75);
         watchRawNow(AEB, CarAccess.AEB_PROP, 0);
         watchRawNow(HVAC_FAN, Modes.HVAC_FAN, 75, true);
+        watchByAreaNow(TireWarning.PROP, TireWarning::keyFor);
     }
 
     // Adapter from real Handler to HandlerLike interface (production code path).

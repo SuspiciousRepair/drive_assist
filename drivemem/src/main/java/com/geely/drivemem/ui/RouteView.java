@@ -52,7 +52,8 @@ public class RouteView extends View {
     private final Paint pinText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private double[] spXm = new double[0], spYm = new double[0];   // metres, same frame as xs/ys
     private float[] spX = new float[0], spY = new float[0];
-    private final android.graphics.drawable.Drawable acIcon, dcIcon, bumpIcon;
+    private final android.graphics.drawable.Drawable acIcon, dcIcon;
+    private android.graphics.drawable.Drawable bumpIcon;
     // Bump strike markers (ValetDetailActivity): amber rings drawn on the route, tappable.
     private double[] bumpLat = new double[0], bumpLon = new double[0];
     private double[] bumpXm = new double[0], bumpYm = new double[0];
@@ -216,6 +217,14 @@ public class RouteView extends View {
     }
 
     void setOnBumpPick(OnSpotPick l) { onBumpPick = l; }
+
+    /** The same rings with another icon: the trip page marks its dashcam
+     * clips with them. */
+    void setMarkerIcon(int drawableRes) {
+        bumpIcon = getContext().getDrawable(drawableRes).mutate();
+        bumpIcon.setTint(Style.WARN);
+        invalidate();
+    }
 
     /** Toll crossing markers along the trip route (high-contrast pill labels). */
     void setTollPins(double[] lat, double[] lon, String[] labels) {

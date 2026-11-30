@@ -157,32 +157,69 @@ run simultaneously with the hardware encoder; that remains a separate test.
 
 ## 5. Optical Geometry & Fisheye Dewarping
 
-All four camera sensors output unstitched, raw equidistant fisheye images. The front and rear sensors are mounted with 180° physical rotation.
+All four cameras give raw fisheye pictures, not stitched. In a recorded clip
+(1920x800, four cells of 960x400) the cells are: top left = left mirror, top
+right = right mirror, bottom left = front, bottom right = rear. Every cell
+arrives turned 180°. A cell holds the whole 1280x800 sensor, squeezed.
 
-### Dewarping Shader (GLSL)
+### The car's own calibration
 
-The factory polynomial coefficients and dewarping transform:
+The car keeps its 360-view calibration in `/mnt/mtkdata/avmdata/param.bin`
+(2168 bytes, starts with `AVM1APRM`, little-endian 32-bit floats). Its
+pictures are 1280x720: the middle 720 rows of the 1280x800 sensor. The parts
+the clip player uses:
 
-```glsl
-// Factory polynomial correction constants
-const float K1 =  0.0641;
-const float K2 =  0.0130;
-const float K3 = -0.0062;
-const float K4 =  0.00025;
+| Offset | Content |
+|---|---|
+| 140 | Four blocks of 21 floats, in the order rear, front, left, right. Each: a 3x3 matrix (not used), a 3x3 rotation whose rows are the camera's x, y and z in the car, and the camera's position in mm |
+| 656 | Four 3x3 lens matrices, in the order front, left, right, rear: focal length about 321 px, and the middle of the picture |
+| 1088 | `k1..k4`, the same for the four cameras |
 
-// Coordinate transformation within a 2x2 quad
-vec2 c = (local * 2.0 - 1.0) * uCellScale;
-c.x *= uFlipX;                                    // Mirror horizontal axis if required
-c = mat2(uRot.x, uRot.y, -uRot.y, uRot.x) * c;    // 180 deg rotation: uRot = vec2(-1.0, 0.0)
+The car's axes in that file are x to the right, y to the rear, z down.
 
-float rr    = length(c);
-float theta = atan(rr * uTanHalfFov);
-float t2    = theta * theta;
-float rd    = theta * (1.0 + t2 * (K1 + t2 * (K2 + t2 * (K3 + t2 * K4))));
+The lens model is the usual fisheye one. A ray at angle `a` (radians) from
+the middle of the lens lands `f * a * (1 + k1 a² + k2 a⁴ + k3 a⁶ + k4 a⁸)`
+pixels from the middle of the picture:
 
-vec2 cellLocal = (c / rr * rd * uFishScale) * 0.5 + 0.5;
-vec2 globalUV  = (vec2(quadX, quadY) + cellLocal) * 0.5; // Remap back to 2x2 quadrant
 ```
+k1 =  0.073141    k2 =  0.034577    k3 = -0.024353    k4 =  0.004426
+```
+
+A pixel `(u, v)` of the 1280x720 picture is at `(1 - u / 1280, (v + 40) / 800)`
+in its cell, with the cell's y going up.
+
+### What the clip player uses
+
+`OrbitRig.java` holds the numbers; the two shaders in `ClipPlayerActivity`
+(one camera, and Orbit) use the same lens steps.
+
+| Camera | Looks to | Points down | Roll | Height |
+|---|---|---|---|---|
+| Front | -0.7° | 12.4° | -0.4° | 0.69 m |
+| Right mirror | 86.8° | 45.3° | -2.9° | 0.95 m |
+| Rear | -176.6° | 39.7° | 1.5° | 0.55 m |
+| Left mirror | -91.6° | 48.1° | -0.7° | 0.96 m |
+
+Two things are not taken from the file as they are:
+
+* **How far down the front camera points.** The file has 33.3°. In clips
+  from the car that makes everything ahead lean. Two measures say about
+  12.4°: the direction the picture moves in while the car drives straight
+  (that direction must be level and dead ahead), and the same things seen by
+  two cameras at one moment. With it, a far point ahead at the camera's
+  height is on the level line and buildings stand upright.
+* **Front-to-rear positions.** The file has the rear camera 4.75 m behind the
+  front one, more than the car (4.14 m). The player uses the car's size.
+
+All the other angles and the lens numbers are used as they are in the file.
+The side the front and rear cameras look to, and their roll, were checked
+three ways and agree with the file to about 1°: the travel direction while
+driving, where the straight lines of a parking garage meet, and upright bars
+ahead. (A first version turned them by about 3° to agree with the mirror
+cameras; a gate dead ahead then showed right of the middle and its bars
+leaned.) The mirror cameras are the least sure: the same measures put the
+right one about 2.5° off, which is not corrected.
+Measured on one car; another car's cameras can sit a little differently.
 
 ---
 

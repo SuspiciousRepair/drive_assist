@@ -124,4 +124,40 @@ public class SecurityLockTest {
         org.junit.Assert.assertNull(SecurityLock.parseIBeaconUuid(new byte[]{0x02, 0x15, 0x01}));
         org.junit.Assert.assertNull(SecurityLock.parseIBeaconUuid(new byte[23]));
     }
+
+    @Test public void aJoinedPasswordNetworkIsTrustedByNameThroughAnyOfItsRouters() {
+        java.util.List<SecurityLock.WifiEntry> trusted = SecurityLock.parseWifiEntries(
+            "HomeNet\taa:bb:cc:00:11:22");
+        // Another unit of the home mesh: a router MAC not saved before.
+        assertEquals("HomeNet", SecurityLock.matchJoinedWifi("\"HomeNet\"", "aa:bb:cc:00:99:01", true, trusted));
+        // Not joined with a password (open copy of the name, or only heard).
+        assertEquals("", SecurityLock.matchJoinedWifi("HomeNet", "aa:bb:cc:00:99:01", false, trusted));
+        // Another network.
+        assertEquals("", SecurityLock.matchJoinedWifi("CafeGuest", "aa:bb:cc:00:99:01", true, trusted));
+        // Android hides the router MAC: not a real connection reading.
+        assertEquals("", SecurityLock.matchJoinedWifi("HomeNet", "02:00:00:00:00:00", true, trusted));
+        // Only heard, unknown router: still refused by the MAC rule.
+        assertEquals("", SecurityLock.matchWifi("HomeNet", "aa:bb:cc:00:99:01", trusted));
+    }
+
+    @Test public void onlyPasswordNetworksCountAsSecured() {
+        assertTrue(SecurityLock.isSecuredCapabilities("[WPA2-PSK-CCMP][ESS]"));
+        assertTrue(SecurityLock.isSecuredCapabilities("[RSN-SAE-CCMP][ESS]"));
+        assertTrue(SecurityLock.isSecuredCapabilities("[WPA2-EAP-CCMP][ESS]"));
+        assertFalse(SecurityLock.isSecuredCapabilities("[ESS]"));
+        assertFalse(SecurityLock.isSecuredCapabilities("[WEP][ESS]"));
+        assertFalse(SecurityLock.isSecuredCapabilities(null));
+    }
+
+    @Test public void aPhoneThatAnsweredIsNearForAWhileAndIsNotAskedTooOften() {
+        long now = 1_000_000L;
+        // The link came up and dropped again: still near for the window.
+        assertTrue(SecurityLock.seenWithin(now - 10_000L, now, SecurityLock.BLE_PRESENCE_TTL_MS));
+        assertFalse(SecurityLock.seenWithin(now - 60_000L, now, SecurityLock.BLE_PRESENCE_TTL_MS));
+        // Never answered.
+        assertFalse(SecurityLock.seenWithin(null, now, SecurityLock.BLE_PRESENCE_TTL_MS));
+        // One call, then wait.
+        assertFalse(SecurityLock.probeDue(now - 5_000L, now));
+        assertTrue(SecurityLock.probeDue(now - SecurityLock.BT_PROBE_EVERY_MS, now));
+    }
 }

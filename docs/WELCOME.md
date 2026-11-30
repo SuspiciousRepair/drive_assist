@@ -52,7 +52,15 @@ System) removes it.
   you tap Install in **Car app translations**. A patched copy is put in
   front of each app; the car's own files are not changed. Remove (or a
   reboot with the integration off) gives the factory text back.
+- **The car's phone projection service** (CarPlay), only after you tap
+  Turn on in **CarPlay night fix**. A copy with one call removed is put in
+  front of the service, so the car's lamps do not make CarPlay go dark. The
+  car's own files are not changed. Turn off (or a reboot with it off) gives
+  the factory service back.
 - **Screen brightness**: Darkest mode dims the panel at night.
+- **The two times of the car's day/night schedule**, only while **Follow
+  the sun** is picked: sunrise and sunset where the car is, worked out on
+  the car. **Follow the car**, or Cleanup, gives the car's own times back.
 - **The cluster's day or night look** (the screen behind the wheel): after
   each car start, ModeHelper sends the head unit's day or night mode to the
   cluster twice, 15 s and 90 s after the start.

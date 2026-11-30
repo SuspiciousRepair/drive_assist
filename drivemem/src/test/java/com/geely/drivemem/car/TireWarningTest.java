@@ -45,4 +45,13 @@ public class TireWarningTest {
         assertEquals(TireWarning.RL, TireWarning.KEYS[2]); assertEquals(4, TireWarning.AREAS[2]);
         assertEquals(TireWarning.RR, TireWarning.KEYS[3]); assertEquals(8, TireWarning.AREAS[3]);
     }
+
+    // A change event carries one wheel's area id.
+    @Test public void anEventGoesToItsWheelAndOtherAreasAreDropped() {
+        assertEquals(TireWarning.FL, TireWarning.keyFor(1));
+        assertEquals(TireWarning.RR, TireWarning.keyFor(8));
+        assertEquals(null, TireWarning.keyFor(0));
+        assertEquals(null, TireWarning.keyFor(3));    // two wheels in one id
+        assertEquals(null, TireWarning.keyFor(15));
+    }
 }

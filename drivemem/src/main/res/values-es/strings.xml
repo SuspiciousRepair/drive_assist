@@ -185,6 +185,10 @@
     <string name="cfg_appearance_dark">Oscuro</string>
     <string name="cfg_appearance_auto">Automático</string>
     <string name="cfg_appearance_note">Automático sigue el propio ajuste de día/noche de esta unidad. Neon y Noturno siempre usan su único esquema de color fijo, sea cual sea este ajuste.</string>
+    <string name="cfg_day_night_header">Día y noche</string>
+    <string name="cfg_follow_car">Seguir el auto</string>
+    <string name="cfg_follow_sun">Seguir el sol</string>
+    <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">Lado del conductor</string>
     <string name="cfg_drive_side_left">Izquierdo</string>
     <string name="cfg_drive_side_right">Derecho</string>
@@ -203,7 +207,7 @@
     <string name="cfg_extra_dark_global">En todas las pantallas</string>
     <string name="cfg_extra_dark_shade">Oscuridad</string>
     <string name="cfg_extra_dark_label">Modo más oscuro</string>
-    <string name="cfg_extra_dark_note" formatted="false">En su horario, con el auto en modo oscuro, después de un minuto conduciendo sin tocar la pantalla, el Modo más oscuro baja la luz de la pantalla al mínimo. Oscuridad la hace aún más oscura, con una capa oscura encima: 0 % es solo la luz mínima, 100 % apaga la pantalla. Toca la pantalla o cambia de marcha para que vuelva la luz. El primer toque solo enciende la pantalla. El brillo del auto no cambia.</string>
+    <string name="cfg_extra_dark_note">De noche, tras un minuto conduciendo sin tocar la pantalla, la pantalla baja a su luz mínima.</string>
     <string name="cfg_theme_selection_header">Selección de tema</string>
     <string name="cfg_theme_sub">Se aplica a todas las pantallas de Drive Assist. La miniatura muestra el color y la forma de las tarjetas — el cambio es inmediato.</string>
     <string name="cfg_theme_selected">%1$s  ✓</string>
@@ -587,6 +591,7 @@
     <string name="route_stat_time_split">En marcha %1$s · parado %2$s</string>
     <string name="route_stat_time_split_parked">En marcha %1$s · parado %2$s · estacionado %3$s</string>
     <string name="trip_split">Dividir</string>
+    <string name="trip_play_clip">Ver grabación</string>
     <string name="trip_split_pick">Elige dónde dividir</string>
     <string name="trip_split_cancel">Cancelar</string>
     <string name="trip_split_here">Dividir aquí</string>
@@ -686,6 +691,16 @@
     <string name="cfg_oem_st_err_none">Las apps del coche no son las mismas para las que se hizo el texto. No se cambió nada.</string>
     <string name="cfg_oem_st_err_other">Error. Inténtalo de nuevo.</string>
     <string name="cfg_oem_st_busy">Ocupado. Espera un momento.</string>
+    <string name="int_cpfix_name">Corrección nocturna de CarPlay</string>
+    <string name="int_cpfix_desc">Las luces del coche ya no oscurecen CarPlay.</string>
+    <string name="cfg_cpfix_turn_on">Encender</string>
+    <string name="cfg_cpfix_turn_off">Apagar</string>
+    <string name="cfg_cpfix_hint">CarPlay sigue claro cuando las luces del coche se encienden. Apagar devuelve el servicio de fábrica.</string>
+    <string name="cfg_cpfix_st_off">Apagado. Funciona el servicio del propio coche.</string>
+    <string name="cfg_cpfix_st_on">Encendido.</string>
+    <string name="cfg_cpfix_st_park">Esperando la P: CarPlay se reinicia al aplicar.</string>
+    <string name="cfg_cpfix_st_crash">Apagado tras un fallo del servicio de CarPlay del coche. Volvió el servicio de fábrica.</string>
+    <string name="cfg_cpfix_st_none">El servicio de CarPlay de este coche es de otra versión. No se cambió nada.</string>
     <string name="obd_live_header">Datos en vivo</string>
     <string name="obd_compare_can">Comparar con CAN</string>
     <string name="energy_net_short">neta</string>

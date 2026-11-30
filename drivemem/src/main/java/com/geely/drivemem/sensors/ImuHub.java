@@ -105,6 +105,13 @@ public final class ImuHub {
     private static long lastSummaryMs;
     private static boolean savedCalZ, savedCalXy;
 
+    // The sensor that stays silent after a sleep (ImuStall). All on the imu
+    // thread, on SystemClock.elapsedRealtime(); 0 = never.
+    private static final String HELPER_WAKE = "com.geely.modehelper.SENSOR_WAKE";
+    private static final long STALL_CHECK_MS = 10_000L;
+    private static long listeningSinceMs, lastSampleMs, lastWakeMs, awaitingWakeMs;
+    private static int wakesThisDrive;
+
     private ImuHub() {}
 
     /** True when the head unit has the motion sensor the impact detection
@@ -232,6 +239,9 @@ public final class ImuHub {
                 sensorManager.unregisterListener(SENSOR_LISTENER);
                 registered = false;
                 registeredBatchUs = -1;
+                handler.removeCallbacks(STALL_CHECK);
+                listeningSinceMs = 0L;
+                wakesThisDrive = 0;
                 flushSummary(System.currentTimeMillis());
                 LOG.close();
                 Listener l = liveListener;
@@ -248,17 +258,22 @@ public final class ImuHub {
         } else {
             FILTER.onResumeStream();
             lastSummaryMs = System.currentTimeMillis();
+            listeningSinceMs = android.os.SystemClock.elapsedRealtime();
         }
         boolean ok = sensorManager.registerListener(
             SENSOR_LISTENER, accel, SAMPLING_PERIOD_US, wantBatchUs, handler);
         registered = ok;
         registeredBatchUs = ok ? wantBatchUs : -1;
+        handler.removeCallbacks(STALL_CHECK);
+        if (ok) handler.postDelayed(STALL_CHECK, STALL_CHECK_MS);
+        else listeningSinceMs = 0L;
         Log.i(TAG, "imu: registered 16Hz batch=" + wantBatchUs + "us ok=" + ok);
     }
 
     private static final SensorEventListener SENSOR_LISTENER = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent e) {
             if (e.sensor.getType() != Sensor.TYPE_ACCELEROMETER) return;
+            onSampleSeen(android.os.SystemClock.elapsedRealtime());
             // No fresh speed, no sample: an old speed would spoil the calibration.
             Float speedKmh = CanEnergyReader.liveSpeedKmh();
             if (speedKmh == null) return;
@@ -291,6 +306,72 @@ public final class ImuHub {
 
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
+
+    /** Every sample, with or without a speed: the sensor is alive. After a
+     * hole in the stream (a sensor that was woken) the filter starts fresh,
+     * as it does after Park. */
+    private static void onSampleSeen(long upMs) {
+        if (ImuStall.afterGap(upMs, lastSampleMs)) {
+            FILTER.onResumeStream();
+            lastSummaryMs = System.currentTimeMillis();
+        }
+        lastSampleMs = upMs;
+        if (awaitingWakeMs > 0L) {
+            note("motion sensor: data back " + (upMs - awaitingWakeMs) / 1000 + " s after the wake request");
+            awaitingWakeMs = 0L;
+        }
+    }
+
+    // While listening: no sample for ImuStall.SILENT_MS means the sensor did
+    // not come back from the head unit's sleep. ModeHelper restarts the chip.
+    private static final Runnable STALL_CHECK = new Runnable() {
+        @Override public void run() {
+            if (!registered || handler == null) return;
+            long up = android.os.SystemClock.elapsedRealtime();
+            if (ImuStall.shouldWake(up, listeningSinceMs, lastSampleMs, lastWakeMs, wakesThisDrive)) {
+                lastWakeMs = up;
+                wakesThisDrive++;
+                requestWake(up);
+            }
+            handler.postDelayed(this, STALL_CHECK_MS);
+        }
+    };
+
+    private static void requestWake(long upMs) {
+        final Context c = app;
+        final Handler h = handler;
+        if (c == null || h == null) return;
+        final long silentS = (upMs - Math.max(listeningSinceMs, lastSampleMs)) / 1000;
+        android.content.BroadcastReceiver back = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context ctx, android.content.Intent r) {
+                // No result data: no ModeHelper, or one older than this command.
+                String code = getResultData();
+                if (code == null) code = "no_helper";
+                android.os.Bundle b = getResultExtras(false);
+                String chip = b != null && b.containsKey("stuck")
+                    ? (b.getBoolean("stuck") ? ", chip log: stuck" : ", chip log: not stuck") : "";
+                if (!"ok".equals(code)) awaitingWakeMs = 0L;
+                note("motion sensor: no data for " + silentS + " s while driving, wake request: " + code + chip);
+            }
+        };
+        // Set now: the samples can be back before the answer is.
+        awaitingWakeMs = upMs;
+        try {
+            c.sendOrderedBroadcast(
+                new android.content.Intent(HELPER_WAKE).setPackage(com.geely.drivemem.net.Updater.HELPER_PKG),
+                null, back, h, android.app.Activity.RESULT_CANCELED, null, null);
+        } catch (Throwable t) {
+            awaitingWakeMs = 0L;
+            Log.w(TAG, "imu: wake request: " + t);
+        }
+    }
+
+    /** One line in files/car-events.log (and logcat). */
+    private static void note(String line) {
+        Context c = app;
+        if (c != null) com.geely.drivemem.car.LockEventLog.write(c, line);
+        else Log.i(TAG, line);
+    }
 
     private static void flushSummary(long nowMs) {
         Context c = app;

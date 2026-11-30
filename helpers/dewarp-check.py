@@ -15,6 +15,10 @@ Two implementations of the same geometry either agree or one is wrong.
 
     python3 helpers/dewarp-check.py
 
+NOTE: this is a port of the dewarp from before the player took the car's own
+camera calibration (OrbitRig.lensCell, docs/EVS-CAMERA.md section 5). It no
+longer matches FRAG_DEWARP; OrbitRigTest checks the new steps.
+
 Needs numpy, pillow and ffmpeg. Keep this in step with FRAG_DEWARP by hand -
 it is a port, not the shader itself, which is the one weakness of the method.
 """

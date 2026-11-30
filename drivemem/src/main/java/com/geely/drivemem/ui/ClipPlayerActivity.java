@@ -43,62 +43,21 @@ public class ClipPlayerActivity extends Activity {
     /** Optional start offset in milliseconds (e.g. 3 s before a Valet bump strike). */
     public static final String EXTRA_SEEK_MS = "seek_ms";
 
-    // Which quadrant each camera is: top-left/right are sides, bottom-left
-    // is front, bottom-right is rear.
+    // One camera by itself: a level view to that camera's side of the car,
+    // the same way a plain camera would show it. Where each camera is in the
+    // clip, how it is fitted on the car and how its lens bends are all in
+    // OrbitRig, from the car's own 360-view calibration; this table only
+    // picks the camera and frames the view.
     //
-    // Front and rear are mounted upside down, which is why those two get 180
-    // degrees and the sides get none.
-    // qy = 0 is the bottom row. Texture space runs bottom-up, so an off-by-one
-    // row here shows the wrong camera in the wrong quadrant. Front and rear
-    // are the bottom pair, left and right the top. Which cell qx/qy select
-    // does NOT depend on the vertex coordinates below: the shader builds the
-    // sample point from them directly.
-    //
-    // All four take 180: the whole composite arrives rotated, rather than the
-    // front and rear being individually upside down. A side reading "flipped
-    // and upside down" at zero is what a 180 error looks like — both axes at
-    // once.
-    //
-    // The 180 is applied to the sampling DIRECTION, at the end, not to the screen
-    // point at the start. Applied at the start the pitch lands downstream of it
-    // and tilts in SAMPLE space, so with every camera at 180 each "look up" was a
-    // look down. That cost three builds of raising numbers that made it worse.
-    // helpers/dewarp-check.py holds the line against v360.
-    //
-    // Framing parameters have been measured against the actual lenses.
-    // They are tuned to minimize black (out-of-image) bands.
-    //
-    // Black fraction is the check that catches this and it costs nothing to
-    // compute, so do it before shipping a framing rather than after.
-    //
-    // Pitch, hfov, and vfov are chosen by visual comparison to OEM
-    // rendering. Perfectly straight lines are not the goal; coverage is.
-    //
-    // Lens and squash parameters are measured via calibration against a
-    // checkerboard. Front/rear use one lens type; mirrors use a different
-    // (narrower) lens. Image center offsets are measured but not yet applied.
-    //                            qx   qy   rot   pitch  hfov  vfov  lens  squash
-    static final float[] FRONT = { 0f,  0f, 180f,  21f,  100f,  70f, 95.4f, 1.561f };
-    // PICKED OFF THE REAL CELL, not computed. p16/v72 was arithmetic from the
-    // mount angle and the supposed +-56 limit, and on the panel it reached only
-    // as far up as the bicycle wheels where the OEM shows the whole alley. The
-    // numbers cannot be trusted to mean degrees while SRC_SQUASH is unmeasured,
-    // so these were chosen by rendering a grid of candidates over a cell pulled
-    // off the car and matching the one that looks like Visão Traseira.
-    // Provisional until helpers/calib says what the lens actually does.
-    static final float[] REAR  = { 1f,  0f, 180f,  30f,  100f,  70f, 94.2f, 1.532f };
-    // The mirrors get the same treatment on the same reasoning - same lens, same
-    // error - but on a WEAKER measurement: their mount is only a lower bound,
-    // ">55 degrees", because the horizon never appeared in frame to be measured
-    // against. 58 is the assumption. If they still read low, that number is the
-    // one to doubt.
-    // Moved with the rear because 17 came out of the same wrong arithmetic, not
-    // because anyone has seen them right: the car was parked with a leaf across
-    // the left mirror, so its cell had nothing in it to frame against. 46 is
-    // where the rear landed, and a sweep of the same cell shows black creeping
-    // in from the top by 56, so this is under the ceiling.
-    static final float[] LEFT  = { 0f,  1f, 180f,  20f,  115f,  55f, 80.3f, 1.713f };
-    static final float[] RIGHT = { 1f,  1f, 180f,  20f,  115f,  55f, 80.3f, 1.713f };
+    // pitch is how far the VIEW looks below level, degrees. It is not the
+    // camera's own angle: the mirror cameras point 45 degrees down and still
+    // give a view 12 degrees below level. hfov and vfov are the size of the
+    // view. With these no part of any view is black (checked on real clips).
+    //                            camera           pitch  hfov  vfov
+    static final float[] FRONT = { OrbitRig.FRONT,   6f,  100f,  70f };
+    static final float[] REAR  = { OrbitRig.REAR,   10f,  100f,  70f };
+    static final float[] LEFT  = { OrbitRig.LEFT,   12f,  115f,  55f };
+    static final float[] RIGHT = { OrbitRig.RIGHT,  12f,  115f,  55f };
 
     // On a fixed-width panel, a larger horizontal FOV spreads more degrees
     // across the same pixels (you see more, smaller), making the frame
@@ -115,16 +74,7 @@ public class ClipPlayerActivity extends Activity {
     // the view, and then `dh > vh` starts trimming WIDTH to fit the height —
     // the shape stops obeying hfov and cropping further makes the picture
     // smaller, not bigger.
-    //
-    // Sides are the worst of it at 5.59:1 — a 1920x343 slot — because their low
-    // vfov is what buys the 34 degrees of lift. They and the rear are still at
-    // 115 and have not been looked at since the aim was fixed.
 
-    // Mount pitch angles: how far down each camera points. Front and rear
-    // are separate values to account for different mounting heights.
-    static final float MOUNT_FRONT = 26f;
-    static final float MOUNT_REAR  = 46f;   // the pitch the rear actually frames at
-    static final float MOUNT_SIDES = 46f;   // ditto, and equally provisional
     static final float[] ALL   = null;          // the raw 2x2, no correction
     // The orbit. Not a camera — a viewpoint in the middle of the car that
     // mixes the cameras that see the way you are looking (OrbitRig).
@@ -148,8 +98,6 @@ public class ClipPlayerActivity extends Activity {
 
     static final float CELL_SCALE_X = 1f;
     static final float CELL_SCALE_Y = CAM_H / CAM_W;     // 0.625, the sensor's shape
-
-    // Source squash is measured per camera; mirrors use a different lens.
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<long[]> spans = new ArrayList<>();
@@ -407,11 +355,7 @@ public class ClipPlayerActivity extends Activity {
         // OrbitRig.coverageTop() as a 128 x 1 texture: linear between entries,
         // and round the circle (REPEAT; 128 is a power of two, as GLES 2 needs).
         private int coverageTexture() {
-            float[] top = OrbitRig.coverageTop(
-                OrbitRig.rotations(new float[] { MOUNT_FRONT, MOUNT_SIDES, MOUNT_REAR, MOUNT_SIDES }),
-                new double[] { Math.toRadians(FRONT[6]), Math.toRadians(RIGHT[6]),
-                               Math.toRadians(REAR[6]),  Math.toRadians(LEFT[6]) },
-                new double[] { FRONT[7], RIGHT[7], REAR[7], LEFT[7] });
+            float[] top = OrbitRig.coverageTop(OrbitRig.rotations());
             ByteBuffer b = ByteBuffer.allocateDirect(top.length);
             for (float e : top) {
                 int v = Math.round((e - OrbitRig.COVER_LO) / (OrbitRig.COVER_HI - OrbitRig.COVER_LO) * 255f);
@@ -479,8 +423,8 @@ public class ClipPlayerActivity extends Activity {
             float[] c = cam;
             boolean orbit = (c != null && c.length == 1);
             float want = orbit ? OrbitRig.ASPECT : (c == null) ? (FULL_W / FULL_H)
-                : (float) (Math.tan(Math.toRadians(c[4]) / 2.0)
-                         / Math.tan(Math.toRadians(c[5]) / 2.0));
+                : (float) (Math.tan(Math.toRadians(c[2]) / 2.0)
+                         / Math.tan(Math.toRadians(c[3]) / 2.0));
             int dw = vw, dh = (int) (vw / want);
             if (dh > vh) { dh = vh; dw = (int) (vh * want); }
             GLES20.glViewport((vw - dw) / 2, (vh - dh) / 2, dw, dh);
@@ -513,46 +457,38 @@ public class ClipPlayerActivity extends Activity {
                 GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "sTop"), 1);
                 GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uTop"),
                     OrbitRig.COVER_LO, OrbitRig.COVER_HI - OrbitRig.COVER_LO);
-                // All in yaw order, NOT the order the table is written in:
-                // 0 front, 1 right, 2 rear, 3 left.
+                // All in OrbitRig's order: 0 front, 1 right, 2 rear, 3 left.
                 GLES20.glUniformMatrix3fv(GLES20.glGetUniformLocation(prog, "uRot"), 4, false,
-                    OrbitRig.rotations(new float[] {
-                        MOUNT_FRONT, MOUNT_SIDES, MOUNT_REAR, MOUNT_SIDES }), 0);
+                    OrbitRig.rotations(), 0);
                 GLES20.glUniform3fv(GLES20.glGetUniformLocation(prog, "uPos"), 4,
                     OrbitRig.positions(), 0);
                 GLES20.glUniform2fv(GLES20.glGetUniformLocation(prog, "uAxis"), 4,
                     OrbitRig.axes(), 0);
-                // Lens half angle and squash per camera: the mirrors are a
-                // different lens from the front and rear.
-                GLES20.glUniform2fv(GLES20.glGetUniformLocation(prog, "uLens"), 4, new float[] {
-                    (float) Math.toRadians(FRONT[6]), FRONT[7],
-                    (float) Math.toRadians(RIGHT[6]), RIGHT[7],
-                    (float) Math.toRadians(REAR[6]),  REAR[7],
-                    (float) Math.toRadians(LEFT[6]),  LEFT[7] }, 0);
-                // Cell of each camera in the 2x2: front=BL, right=TR, rear=BR, left=TL.
-                GLES20.glUniform2fv(GLES20.glGetUniformLocation(prog, "uCell"), 4, new float[] {
-                    FRONT[0], FRONT[1], RIGHT[0], RIGHT[1], REAR[0], REAR[1], LEFT[0], LEFT[1] }, 0);
-                GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "uBall"),
-                    OrbitRig.EYE, OrbitRig.BALL, OrbitRig.BAND);
+                GLES20.glUniform4fv(GLES20.glGetUniformLocation(prog, "uLens"), 4,
+                    OrbitRig.lenses(), 0);
+                GLES20.glUniform4fv(GLES20.glGetUniformLocation(prog, "uK"), 1, OrbitRig.K, 0);
+                GLES20.glUniform2fv(GLES20.glGetUniformLocation(prog, "uCell"), 4,
+                    OrbitRig.cells(), 0);
+                GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uBall"),
+                    OrbitRig.EYE, OrbitRig.BALL, OrbitRig.BAND,
+                    (float) Math.toRadians(OrbitRig.LENS_MAX));
                 GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSharp"), SHARPEN);
                 GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uTexel"),
                     1f / FULL_W, 1f / FULL_H);
             } else if (c != null) {
-                double rot   = Math.toRadians(c[2]);
-                // Straight through with no negation (see FRAG_DEWARP).
-                double pitch = Math.toRadians(c[3]);
-                float tanX = (float) Math.tan(Math.toRadians(c[4]) / 2.0);
-                float tanY = (float) Math.tan(Math.toRadians(c[5]) / 2.0);
-                GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uQuadSelect"), c[0], c[1]);
+                int k = (int) c[0];
+                float tanX = (float) Math.tan(Math.toRadians(c[2]) / 2.0);
+                float tanY = (float) Math.tan(Math.toRadians(c[3]) / 2.0);
+                float[] cells = OrbitRig.cells(), lenses = OrbitRig.lenses();
+                GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uQuadSelect"),
+                    cells[k * 2], cells[k * 2 + 1]);
                 GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uTan"), tanX, tanY);
-                GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uRot"),
-                    (float) Math.cos(rot), (float) Math.sin(rot));
-                GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uPitch"),
-                    (float) Math.cos(pitch), (float) Math.sin(pitch));
-                // Per-camera measured value (see camera table above).
-                GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uLensHalf"),
-                    (float) Math.toRadians(c[6]));
-                GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSrcSquash"), c[7]);
+                GLES20.glUniformMatrix3fv(GLES20.glGetUniformLocation(prog, "uCam"), 1, false,
+                    OrbitRig.view(k, c[1]), 0);
+                GLES20.glUniform4fv(GLES20.glGetUniformLocation(prog, "uLens"), 1, lenses, k * 4);
+                GLES20.glUniform4fv(GLES20.glGetUniformLocation(prog, "uK"), 1, OrbitRig.K, 0);
+                GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uMaxAngle"),
+                    (float) Math.toRadians(OrbitRig.LENS_MAX));
                 GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSharp"), SHARPEN);
                 // One texel of the whole frame (the sampling grid).
                 GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uTexel"),
@@ -624,9 +560,10 @@ public class ClipPlayerActivity extends Activity {
         "uniform mat3  uRot[4];\n" +     // world direction to lens direction
         "uniform vec3  uPos[4];\n" +     // where each camera is, metres
         "uniform vec2  uAxis[4];\n" +    // the side each camera looks to (x, z)
-        "uniform vec2  uLens[4];\n" +    // lens half angle, squash
+        "uniform vec4  uLens[4];\n" +    // lens middle x y, focal x y, in parts of the cell
+        "uniform vec4  uK;\n" +          // how the lens bends (OrbitRig.K)
         "uniform vec2  uCell[4];\n" +    // its cell in the 2x2
-        "uniform vec3  uBall;\n" +       // eye height, ball radius, mix band
+        "uniform vec4  uBall;\n" +       // eye height, ball radius, mix band, lens edge (rad)
         "uniform float uSharp;\n" +
         "uniform vec2  uTexel;\n" +
         "void main() {\n" +
@@ -644,12 +581,14 @@ public class ClipPlayerActivity extends Activity {
         "    float w = smoothstep(0.0, 1.0, 1.0 - (best - dot(r.xz, uAxis[i])) / uBall.z);\n" +
         "    if (w <= 0.0) continue;\n" +
         "    vec3 rc = uRot[i] * normalize(X - uPos[i]);\n" +
-        "    float rad = acos(clamp(rc.z, -1.0, 1.0)) / uLens[i].x;\n" +
-        "    if (rad > 1.0) continue;\n" +
+        "    float a = acos(clamp(rc.z, -1.0, 1.0));\n" +
+        "    if (a > uBall.w) continue;\n" +
+        // How far from the middle of the picture, in focal lengths (OrbitRig.lensCell).
+        "    float a2 = a * a;\n" +
+        "    float bent = a * (1.0 + a2 * (uK.x + a2 * (uK.y + a2 * (uK.z + a2 * uK.w))));\n" +
         "    float dl = length(rc.xy);\n" +
-        // Negated: account for 180-degree rotation
-        "    vec2 dir = dl > 1e-6 ? -rc.xy / dl : vec2(0.0);\n" +
-        "    vec2 cell = vec2(0.5) + dir * rad * vec2(0.5, 0.5 * uLens[i].y);\n" +
+        // Minus: the clip arrives turned 180 degrees.
+        "    vec2 cell = uLens[i].xy - uLens[i].zw * rc.xy * (dl > 1e-6 ? bent / dl : 1.0);\n" +
         "    if (cell.x < 0.0 || cell.x > 1.0 || cell.y < 0.0 || cell.y > 1.0) continue;\n" +
         "    vec2 g = (uCell[i] + cell) * 0.5;\n" +
         "    vec2 sc = (uTexMatrix * vec4(g, 0.0, 1.0)).xy;\n" +
@@ -670,9 +609,10 @@ public class ClipPlayerActivity extends Activity {
         "  gl_FragColor = vec4((ws > 1e-5 ? acc / ws : vec3(0.0)) * fade, 1.0);\n" +
         "}\n";
 
-    // Fisheye-to-rectilinear conversion via 3D geometry: each output pixel
-    // becomes a ray pitched in 3D; its angle to the lens axis picks the
-    // sample radius (same model as ffmpeg v360).
+    // One camera as a plain level view: each output pixel becomes a ray of
+    // that view, uCam turns it into the camera's lens (OrbitRig.view), and
+    // the lens model says where in the cell that ray is (OrbitRig.lensCell;
+    // keep the two in step).
     private static final String FRAG_DEWARP =
         "#extension GL_OES_EGL_image_external : require\n" +
         "precision highp float;\n" +
@@ -681,28 +621,22 @@ public class ClipPlayerActivity extends Activity {
         "uniform samplerExternalOES sTexture;\n" +
         "uniform vec2  uQuadSelect;\n" +
         "uniform vec2  uTan;\n" +
-        "uniform vec2  uRot;\n" +
-        "uniform vec2  uPitch;\n" +
-        "uniform float uLensHalf;\n" +
-        "uniform float uSrcSquash;\n" +
+        "uniform mat3  uCam;\n" +
+        "uniform vec4  uLens;\n" +      // lens middle x y, focal x y, in parts of the cell
+        "uniform vec4  uK;\n" +
+        "uniform float uMaxAngle;\n" +
         "uniform float uSharp;\n" +
         "uniform vec2  uTexel;\n" +
         "void main() {\n" +
         "  vec2 p = vRawTextureCoord * 2.0 - 1.0;\n" +
-        "  vec3 ray = normalize(vec3(p.x * uTan.x, p.y * uTan.y, 1.0));\n" +
-        "  ray = vec3(ray.x,\n" +
-        "             ray.y * uPitch.x + ray.z * uPitch.y,\n" +
-        "            -ray.y * uPitch.y + ray.z * uPitch.x);\n" +
-        "  float theta = acos(clamp(ray.z, -1.0, 1.0));\n" +
-        "  float r = theta / uLensHalf;\n" +
-        "  float dl = length(ray.xy);\n" +
-        "  vec2 dir = dl > 1e-6 ? ray.xy / dl : vec2(0.0);\n" +
-        // The 180-degree rotation is applied to the direction (not the initial
-        // point), so the pitch is computed in the correct space.
-        "  dir = mat2(uRot.x, uRot.y, -uRot.y, uRot.x) * dir;\n" +
-        // Squash corrects the aspect: sensor is squeezed into a narrower cell.
-        "  vec2 cell = vec2(0.5) + dir * r * vec2(0.5, 0.5 * uSrcSquash);\n" +
-        "  if (r > 1.0 || cell.x < 0.0 || cell.x > 1.0 || cell.y < 0.0 || cell.y > 1.0) {\n" +
+        "  vec3 rc = uCam * normalize(vec3(p.x * uTan.x, p.y * uTan.y, 1.0));\n" +
+        "  float a = acos(clamp(rc.z, -1.0, 1.0));\n" +
+        "  float a2 = a * a;\n" +
+        "  float bent = a * (1.0 + a2 * (uK.x + a2 * (uK.y + a2 * (uK.z + a2 * uK.w))));\n" +
+        "  float dl = length(rc.xy);\n" +
+        // Minus: the clip arrives turned 180 degrees.
+        "  vec2 cell = uLens.xy - uLens.zw * rc.xy * (dl > 1e-6 ? bent / dl : 1.0);\n" +
+        "  if (a > uMaxAngle || cell.x < 0.0 || cell.x > 1.0 || cell.y < 0.0 || cell.y > 1.0) {\n" +
         "    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return;\n" +
         "  }\n" +
         "  vec2 g = (uQuadSelect + cell) * 0.5;\n" +
