@@ -57,6 +57,7 @@ javac -d "$MH_OUT" \
   modehelper/src/com/geely/modehelper/Vtt.java \
   modehelper/src/com/geely/modehelper/SubtitleLine.java \
   modehelper/src/com/geely/modehelper/BrakeSignal.java \
+  modehelper/src/com/geely/modehelper/PowerSignal.java \
   modehelper/test/com/geely/modehelper/MotionGateTest.java \
   modehelper/test/com/geely/modehelper/MotionEventPolicyTest.java \
   modehelper/test/com/geely/modehelper/MotionStallTest.java \
@@ -72,6 +73,7 @@ javac -d "$MH_OUT" \
   modehelper/test/com/geely/modehelper/VttTest.java \
   modehelper/test/com/geely/modehelper/SubtitleLineTest.java \
   modehelper/test/com/geely/modehelper/BrakeSignalTest.java \
+  modehelper/test/com/geely/modehelper/PowerSignalTest.java \
   modehelper/src/com/geely/modehelper/InstallPolicy.java \
   modehelper/test/com/geely/modehelper/InstallPolicyTest.java \
   modehelper/src/com/geely/modehelper/BtPinPolicy.java \
@@ -85,7 +87,7 @@ javac -d "$MH_OUT" \
 # subtitle line and its brake pedal.
 for t in MotionGate MotionEventPolicy MotionStall ParkedMonitorPolicy PreRoll \
          FragmentedMp4 SegmentFiles RecorderState RestartBackoff PowerWatch Vtt \
-         SubtitleLine BrakeSignal InstallPolicy RecordPolicy; do
+         SubtitleLine BrakeSignal PowerSignal InstallPolicy RecordPolicy; do
   java -cp "$MH_OUT" "com.geely.modehelper.${t}Test" >/dev/null
 done
 java -cp "$MH_OUT" com.geely.modehelper.RestorePolicyTest

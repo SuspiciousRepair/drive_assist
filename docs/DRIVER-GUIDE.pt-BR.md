@@ -135,6 +135,11 @@ viagens como foram gravadas: nada é apagado. O gráfico de altura marca cada
 pedágio com uma linha; ao dividir, marca também cada parada em P. Os arquivos CSV e GPX mantêm as
 viagens como foram gravadas.
 
+**Gravações da dashcam de uma viagem.** O mapa da tela da viagem marca com um anel cada gravação
+de evento, gravação guardada e gravação iniciada à mão, no lugar onde o carro estava quando ela
+começou. Toque em um anel para assistir. Com gravação contínua, toque no gráfico de altura em um
+ponto e depois em **Ver gravação**: o vídeo abre naquele momento.
+
 Se o carro foi emprestado em modo **Valet**, toque no cartão dele para uma tela
 de detalhe: um mapa de cada trecho, uma linha do tempo, os clipes da dashcam
 daquele período e os números (trechos, tempo em movimento e parado, distância,

@@ -367,7 +367,9 @@ public final class DashRecorder {
                     // The pedal comes from Drive Assist (BrakeSignal); nothing
                     // while its CAN reader is off.
                     boolean brake = BrakeSignal.SHARED.take(SystemClock.elapsedRealtime());
-                    tele = SubtitleLine.line(SUB_TIME.get().format(new Date()), sp, trend, car.readGear(), brake, lim);
+                    // The power too (PowerSignal); nothing while it has no source.
+                    Integer kw = PowerSignal.SHARED.get(SystemClock.elapsedRealtime());
+                    tele = SubtitleLine.line(SUB_TIME.get().format(new Date()), sp, trend, car.readGear(), kw, brake, lim);
                 }
             } catch (Throwable t) { Log.w(TAG, "dashcam: sample: " + t); }
             try { Thread.sleep(1000); } catch (InterruptedException e) { return; }

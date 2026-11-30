@@ -398,6 +398,24 @@ public class ModeHelperService extends Service {
                     BrakeSignal.SHARED.report(it.getIntExtra(BrakeSignal.EXTRA, -1), SystemClock.elapsedRealtime());
                 }
             }, new IntentFilter(BrakeSignal.ACTION));
+            // The battery power for the dashcam subtitle, from Drive Assist's
+            // hub: when the whole-kW value changes, and every 4 s out of
+            // Park. See PowerSignal.
+            registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent it) {
+                    String from = null;
+                    try {
+                        android.app.PendingIntent pi = it.getParcelableExtra(BrakeSignal.EXTRA_FROM);
+                        if (pi != null) from = pi.getCreatorPackage();
+                    } catch (Throwable ignored) {}
+                    if (!BrakeSignal.fromDriveAssist(from)) {
+                        Log.w(TAG, "dash power ignored: not from Drive Assist (" + from + ")");
+                        return;
+                    }
+                    PowerSignal.SHARED.report(it.getIntExtra(PowerSignal.EXTRA, PowerSignal.UNKNOWN),
+                        SystemClock.elapsedRealtime());
+                }
+            }, new IntentFilter(PowerSignal.ACTION));
             // Authenticated dashcam event & manual long-recording control from Drive Assist.
             registerReceiver(new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent it) {
