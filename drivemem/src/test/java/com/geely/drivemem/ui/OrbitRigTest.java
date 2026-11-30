@@ -6,53 +6,89 @@ import static org.junit.Assert.*;
 
 /** OrbitRig: the geometry the Orbit view paints the four cameras with. */
 public class OrbitRigTest {
-    private static final float[] MOUNT = {
-        ClipPlayerActivity.MOUNT_FRONT, ClipPlayerActivity.MOUNT_SIDES,
-        ClipPlayerActivity.MOUNT_REAR, ClipPlayerActivity.MOUNT_SIDES };
-    private static final float[] ROT = OrbitRig.rotations(MOUNT);
-    private static final float[][] CAM = {
+    private static final float[] ROT = OrbitRig.rotations();
+    private static final float[] LENS = OrbitRig.lenses();
+    private static final float[][] VIEW = {
         ClipPlayerActivity.FRONT, ClipPlayerActivity.RIGHT,
         ClipPlayerActivity.REAR, ClipPlayerActivity.LEFT };
 
     private static double[] cell(int cam, double[] p) {
-        return OrbitRig.cell(cam, p, ROT, Math.toRadians(CAM[cam][6]), CAM[cam][7]);
+        return OrbitRig.cell(cam, p, ROT);
+    }
+
+    /** The direction camera cam looks: row z of its matrix. */
+    private static double[] sight(int cam) {
+        return new double[] { ROT[cam * 9 + 2], ROT[cam * 9 + 5], ROT[cam * 9 + 8] };
     }
 
     /** A point 3 m along the line a camera looks down. */
     private static double[] onAxis(int cam) {
         float[] pos = OrbitRig.positions();
-        double w = cam * Math.PI / 2, m = Math.toRadians(MOUNT[cam]);
+        double[] z = sight(cam);
         return new double[] {
-            pos[cam * 3]     + 3 * Math.sin(w) * Math.cos(m),
-            pos[cam * 3 + 1] - 3 * Math.sin(m),
-            pos[cam * 3 + 2] + 3 * Math.cos(w) * Math.cos(m) };
+            pos[cam * 3] + 3 * z[0], pos[cam * 3 + 1] + 3 * z[1], pos[cam * 3 + 2] + 3 * z[2] };
     }
 
-    @Test public void aPointOnTheCamerasAxisIsTheMiddleOfItsCell() {
+    @Test public void aPointOnTheCamerasAxisIsTheMiddleOfItsLens() {
         for (int cam = 0; cam < 4; cam++) {
             double[] c = cell(cam, onAxis(cam));
-            assertEquals("cam " + cam, 0.5, c[0], 1e-4);
-            assertEquals("cam " + cam, 0.5, c[1], 1e-4);
-            assertEquals("cam " + cam, 0.0, c[2], 1e-4);
+            assertEquals("cam " + cam, LENS[cam * 4], c[0], 1e-4);
+            assertEquals("cam " + cam, LENS[cam * 4 + 1], c[1], 1e-4);
+            assertEquals("cam " + cam, 0.0, c[2], 1e-3);
+            // The middle of the lens is near the middle of the cell.
+            assertEquals("cam " + cam, 0.5, c[0], 0.02);
+            assertEquals("cam " + cam, 0.5, c[1], 0.02);
         }
     }
 
     @Test public void thePictureIsUpsideDownInTheCell() {
         // The clip arrives turned 180 degrees. A point above the front
-        // camera's axis is in the lower half of its cell, and a point to its
-        // right is in the left half.
+        // camera's axis is lower in its cell, and a point to its right is
+        // more to the left.
         double[] mid = onAxis(OrbitRig.FRONT);
+        double[] at = cell(OrbitRig.FRONT, mid);
         double[] up = { mid[0], mid[1] + 1, mid[2] };
         double[] right = { mid[0] + 1, mid[1], mid[2] };
-        assertTrue(cell(OrbitRig.FRONT, up)[1] < 0.5);
-        assertTrue(cell(OrbitRig.FRONT, right)[0] < 0.5);
+        assertTrue(cell(OrbitRig.FRONT, up)[1] < at[1] - 0.05);
+        assertTrue(cell(OrbitRig.FRONT, right)[0] < at[0] - 0.05);
     }
 
     @Test public void theHorizonIsTheMountAngleFromTheMiddle() {
-        // Far ahead at the camera's own height: off the axis by the mount.
-        double[] far = { 0, 0.60, 1000 };
-        double want = MOUNT[OrbitRig.FRONT] / CAM[OrbitRig.FRONT][6];
-        assertEquals(want, cell(OrbitRig.FRONT, far)[2], 1e-3);
+        // Far away to the camera's side, at the camera's own height: off its
+        // axis by how far down it points.
+        float[] pos = OrbitRig.positions();
+        for (int cam = 0; cam < 4; cam++) {
+            double w = Math.toRadians(OrbitRig.yawDeg(cam));
+            double[] far = { pos[cam * 3] + 1000 * Math.sin(w), pos[cam * 3 + 1],
+                             pos[cam * 3 + 2] + 1000 * Math.cos(w) };
+            assertEquals("cam " + cam, OrbitRig.downDeg(cam),
+                cell(cam, far)[2] * OrbitRig.LENS_MAX, 0.01);
+        }
+    }
+
+    @Test public void theFrontCameraLooksNearlyLevelAndTheMirrorsDown() {
+        // The numbers the pictures gave. The front camera is not 33 degrees
+        // down (the car's own file) and not 26 (the old guess).
+        assertEquals(14.3, OrbitRig.downDeg(OrbitRig.FRONT), 0.5);
+        assertEquals(40.6, OrbitRig.downDeg(OrbitRig.REAR), 0.5);
+        assertEquals(45.3, OrbitRig.downDeg(OrbitRig.RIGHT), 0.5);
+        assertEquals(48.1, OrbitRig.downDeg(OrbitRig.LEFT), 0.5);
+        // Each one looks to its own side, within a few degrees.
+        for (int cam = 0; cam < 4; cam++) {
+            double off = (OrbitRig.yawDeg(cam) - cam * 90 + 540) % 360 - 180;
+            assertTrue("cam " + cam + " off " + off, Math.abs(off) < 5);
+        }
+    }
+
+    @Test public void theLensPutsItsEdgeFurtherOutThanAPlainFisheye() {
+        // 90 degrees to the right of the front lens: the bend numbers put it
+        // further out than angle x focal length, and still in the cell.
+        double[] c = OrbitRig.lensCell(OrbitRig.FRONT, 1, 0, 0);
+        double plain = LENS[0] - LENS[2] * Math.PI / 2;
+        assertTrue(c[0] < plain);
+        assertTrue("u " + c[0], c[0] >= 0);
+        assertEquals(LENS[1], c[1], 1e-9);
+        assertEquals(90.0 / OrbitRig.LENS_MAX, c[2], 1e-9);
     }
 
     private static double[] ray(double yawDeg, double pitchDownDeg) {
@@ -82,8 +118,8 @@ public class OrbitRigTest {
     }
 
     @Test public void aCameraDoesNotCountOffItsLens() {
-        // Straight up is off the front lens: it points 26 degrees down and
-        // sees about 95 degrees from its middle.
+        // Straight up is off the front camera's picture: it points 14
+        // degrees down and its cell reaches about 50 degrees above level.
         double[] up = ray(0, -85);
         assertEquals(0.0, weight(OrbitRig.FRONT, up), 0.0);
     }
@@ -118,8 +154,18 @@ public class OrbitRigTest {
         assertEquals(1f, ax[2], 1e-6f); assertEquals(0f, ax[3], 1e-6f);     // right: +x
         assertEquals(-1f, ax[5], 1e-6f);                                    // rear: -z
         assertEquals(-1f, ax[6], 1e-6f);                                    // left: -x
-        // Column order: the right camera's lens x is world -z.
-        assertEquals(-1f, ROT[9 + 6], 1e-6f);
+        assertEquals(16, LENS.length);
+        assertArrayEquals(new float[] { 0, 0,  1, 1,  1, 0,  0, 1 }, OrbitRig.cells(), 0f);
+        // Column order: the right camera's lens x is near world -z, and each
+        // matrix only turns (its rows have length 1 and are square to each other).
+        assertEquals(-1f, ROT[9 + 6], 0.01f);
+        for (int cam = 0; cam < 4; cam++)
+            for (int a = 0; a < 3; a++)
+                for (int b = a; b < 3; b++) {
+                    double dot = 0;
+                    for (int k = 0; k < 3; k++) dot += ROT[cam * 9 + k * 3 + a] * ROT[cam * 9 + k * 3 + b];
+                    assertEquals("cam " + cam, a == b ? 1.0 : 0.0, dot, 1e-5);
+                }
     }
 
     // Where on the screen camera cam shows world point w: the viewpoint's
@@ -183,14 +229,58 @@ public class OrbitRigTest {
         assertEquals(-10, Math.toDegrees(Math.asin(r[1])), 1e-6);
     }
 
-    @Test public void theMirrorCamerasSeeOnlyToTheHorizonToTheSide() {
-        double[] lens = new double[4], sq = new double[4];
-        for (int i = 0; i < 4; i++) { lens[i] = Math.toRadians(CAM[i][6]); sq[i] = CAM[i][7]; }
-        float[] top = OrbitRig.coverageTop(ROT, lens, sq);
+    @Test public void theMirrorCamerasSeeLessSkyThanTheFront() {
+        float[] top = OrbitRig.coverageTop(ROT);
         int n = OrbitRig.COVER;
-        assertTrue("front " + top[0], top[0] > 20);                 // the front camera sees sky
-        assertTrue("rear " + top[n / 2], top[n / 2] > 5 && top[n / 2] < 20);
-        assertTrue("right " + top[n / 4], top[n / 4] < 5);          // a mirror camera: the horizon
-        assertTrue("left " + top[3 * n / 4], top[3 * n / 4] < 5);
+        assertTrue("front " + top[0], top[0] > 30);                 // the front camera sees sky
+        assertTrue("rear " + top[n / 2], top[n / 2] > 12 && top[n / 2] < 25);
+        assertTrue("right " + top[n / 4], top[n / 4] > 10 && top[n / 4] < 22);
+        assertTrue("left " + top[3 * n / 4], top[3 * n / 4] > 10 && top[3 * n / 4] < 22);
+        // All the way round there is picture up to level and a little above.
+        for (int k = 0; k < n; k++) assertTrue("at " + k + ": " + top[k], top[k] > 10);
+    }
+
+    // ---- one camera by itself ----
+
+    @Test public void theMiddleOfASingleViewLooksToTheCamerasSideBelowLevel() {
+        for (int cam = 0; cam < 4; cam++) {
+            float[] m = OrbitRig.view(cam, VIEW[cam][1]);
+            // The middle ray of the view (0, 0, 1) in the lens: column 2.
+            double[] viaView = { m[6], m[7], m[8] };
+            double w = Math.toRadians(cam * 90), d = Math.toRadians(VIEW[cam][1]);
+            double[] dir = { Math.sin(w) * Math.cos(d), -Math.sin(d), Math.cos(w) * Math.cos(d) };
+            for (int row = 0; row < 3; row++) {
+                double direct = ROT[cam * 9 + row] * dir[0] + ROT[cam * 9 + 3 + row] * dir[1]
+                    + ROT[cam * 9 + 6 + row] * dir[2];
+                assertEquals("cam " + cam + " row " + row, direct, viaView[row], 1e-5);
+            }
+        }
+    }
+
+    @Test public void theTableNamesTheCameraItShows() {
+        assertEquals(OrbitRig.FRONT, (int) ClipPlayerActivity.FRONT[0]);
+        assertEquals(OrbitRig.RIGHT, (int) ClipPlayerActivity.RIGHT[0]);
+        assertEquals(OrbitRig.REAR,  (int) ClipPlayerActivity.REAR[0]);
+        assertEquals(OrbitRig.LEFT,  (int) ClipPlayerActivity.LEFT[0]);
+    }
+
+    @Test public void noSingleViewHasABlackPart() {
+        // Every point of each view is on that camera's lens and in its cell.
+        for (int cam = 0; cam < 4; cam++) {
+            float[] m = OrbitRig.view(cam, VIEW[cam][1]);
+            double tx = Math.tan(Math.toRadians(VIEW[cam][2]) / 2), ty = Math.tan(Math.toRadians(VIEW[cam][3]) / 2);
+            for (int i = 0; i <= 40; i++)
+                for (int j = 0; j <= 20; j++) {
+                    double x = (i / 20.0 - 1) * tx, y = (j / 10.0 - 1) * ty, n = Math.sqrt(x * x + y * y + 1);
+                    x /= n; y /= n; double z = 1 / n;
+                    double[] c = OrbitRig.lensCell(cam,
+                        m[0] * x + m[3] * y + m[6] * z,
+                        m[1] * x + m[4] * y + m[7] * z,
+                        m[2] * x + m[5] * y + m[8] * z);
+                    String at = "cam " + cam + " at " + i + "," + j;
+                    assertTrue(at, c[2] < 0.9);
+                    assertTrue(at, c[0] > 0 && c[0] < 1 && c[1] > 0 && c[1] < 1);
+                }
+        }
     }
 }
