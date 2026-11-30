@@ -118,7 +118,7 @@ public final class HelperSync {
         }
     }
 
-    /** "Day and night by the sun" (SunSchedule): the two times of the car's
+    /** "Follow the sun" (SunSchedule): the two times of the car's
      * own day/night schedule, "HH:mm". modehelper writes them (a plain app
      * cannot) and keeps the times the car had. Safe on every watchdog tick:
      * a time the car already has is not written again. */

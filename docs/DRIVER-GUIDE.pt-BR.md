@@ -404,12 +404,12 @@ Ajuste em **Config → Gestos**:
   salvou. O PIN fica só no carro e não entra nos backups.
 - **Backup e restauração**: salva seus ajustes, viagens e certificados em um pen
   drive e no carro, com uma senha que você escolhe.
-- **Dia e noite pelo sol** (Config → Aparência → Modo escuro): o carro troca
-  entre o visual claro e o escuro em dois horários fixos, 06:30 e 18:00. Com
-  esta chave ligada, os dois horários seguem o nascer e o pôr do sol de onde
-  o carro está. A escolha do próprio carro continua valendo: um carro
-  ajustado para sempre Claro ou sempre Escuro fica assim. Desligue a chave e
-  os horários do carro voltam.
+- **Dia e noite** (Config → Aparência): o carro troca entre o visual claro e
+  o escuro em dois horários fixos, 06:30 e 18:00. Escolha **Seguir o sol** e
+  os dois horários seguem o nascer e o pôr do sol de onde o carro está; cada
+  botão mostra os seus dois horários. A escolha do próprio carro continua
+  valendo: um carro ajustado para sempre Claro ou sempre Escuro fica assim.
+  Escolha **Seguir o carro** e os horários do carro voltam.
 - **Modo mais escuro**: à noite, após um minuto dirigindo sem tocar na tela, a
   tela vai para a luz mínima e uma camada escura cobre o Painel. Um toque ou uma
   troca de marcha traz a luz de volta. Funciona só no próprio horário (21:00 às

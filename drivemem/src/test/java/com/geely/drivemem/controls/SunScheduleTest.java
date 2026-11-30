@@ -18,6 +18,20 @@ public class SunScheduleTest {
             SunSchedule.parsePlace(SunSchedule.placeText(-23.5505, -46.6333)), 1e-9);
     }
 
+    @Test public void theCarsTimesReadBack() {
+        assertArrayEquals(new String[]{"06:30", "18:00"}, SunSchedule.parseTimes("06:30,18:00"));
+    }
+
+    @Test public void brokenTimesAreNoTimes() {
+        assertNull(SunSchedule.parseTimes(null));
+        assertNull(SunSchedule.parseTimes("null,null"));
+        assertNull(SunSchedule.parseTimes("06:30,null"));
+        assertNull(SunSchedule.parseTimes("6:30,18:00"));
+        assertNull(SunSchedule.parseTimes("06:30,24:00"));
+        assertNull(SunSchedule.parseTimes("06:30;18:00"));
+        assertNull(SunSchedule.parseTimes("06-30,18:00"));
+    }
+
     @Test public void aBrokenPlaceIsNoPlace() {
         assertNull(SunSchedule.parsePlace(null));
         assertNull(SunSchedule.parsePlace(""));

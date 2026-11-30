@@ -289,7 +289,7 @@ public class ModeHelperService extends Service {
                             GestureReader.setEnabled(getApplicationContext(), g);
                             log.append(" gestures=").append(g);
                         }
-                        // "Day and night by the sun": the car's two schedule
+                        // "Follow the sun": the car's two schedule
                         // times, or its own times back (NightSchedule).
                         try {
                             String night = NightSchedule.onSetMode(getApplicationContext(), it);

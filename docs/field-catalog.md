@@ -302,8 +302,8 @@ the head unit's mode within a second on the car (2026-11-30). CarService
 also has a sunrise/sunset schedule (`control_board_rise_time`,
 `control_board_sunset_time`, fed by `557885035`), but it is never used: its
 "manual" check always answers yes, and both keys are empty on the car. A
-plain app cannot write these keys; ModeHelper does, for **Day and night by
-the sun** (`NightSchedule`).
+plain app cannot write these keys; ModeHelper does, for **Follow the sun**
+(`NightSchedule`).
 
 ---
 

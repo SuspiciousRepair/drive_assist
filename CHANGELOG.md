@@ -3,15 +3,18 @@
 ## [Unreleased]
 
 ### Added
-- **Day and night by the sun (Config → Appearance → Dark mode).** Off at
-  first. When on, the car's own day/night schedule changes at sunrise and
-  sunset where the car is, not at its fixed 06:30 and 18:00. The car still
+- **Day and night: follow the car or follow the sun (Config → Appearance).**
+  Two tiles, each with its two times. **Follow the car** is how it was.
+  With **Follow the sun**, the car's own day/night schedule changes at
+  sunrise and sunset where the car is, not at its fixed 06:30 and 18:00.
+  Darkest mode now has its own card, with less text. The car still
   does the change itself; Drive Assist only sets the two times of the car's
   schedule, and works them out from the car's place with no internet. A car
-  set to always Light or always Dark stays there. Turn the switch off, or run
-  Cleanup, and the car's own times come back. With no place yet, or where
-  the sun does not rise or set that day, the times stay as they are. Not
-  car-tested as a whole; the write of the times was tried on the car.
+  set to always Light or always Dark stays there. Pick **Follow the car**, or
+  run Cleanup, and the car's own times come back. With no place yet, or where
+  the sun does not rise or set that day, the times stay as they are.
+  On the car, the two times were set from the sun; the change at sunset and
+  at sunrise is not car-tested yet.
 
 ### Changed
 - **Fewer car reads while nothing needs them.** The dashcam subtitle no

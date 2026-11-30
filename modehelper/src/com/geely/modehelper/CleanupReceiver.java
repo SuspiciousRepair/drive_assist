@@ -92,7 +92,7 @@ public class CleanupReceiver extends BroadcastReceiver {
         catch (Throwable t) { note = append(note, "gesture switch: " + t); }
         try { WifiGuardReceiver.stopForCleanup(app); }
         catch (Throwable t) { note = append(note, "wifi guard: " + t); }
-        // The car's own day/night times back ("Day and night by the sun").
+        // The car's own day/night times back ("Follow the sun").
         try { NightSchedule.followCar(app); }
         catch (Throwable t) { note = append(note, "day/night times: " + t); }
 

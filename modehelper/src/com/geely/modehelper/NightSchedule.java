@@ -8,7 +8,7 @@ import android.provider.Settings;
 
 /**
  * Writes the two times of the car's own day/night schedule, for Drive
- * Assist's "Day and night by the sun".
+ * Assist's "Follow the sun".
  *
  * How the car does it: CarService (CarNightService) keeps the schedule in two
  * Settings.System keys, {@link #KEY_LIGHT} and {@link #KEY_DARK} ("HH:mm";
@@ -39,7 +39,7 @@ final class NightSchedule {
     /** SET_MODE extras: the two times to write. */
     static final String EXTRA_LIGHT = "night_light";
     static final String EXTRA_DARK = "night_dark";
-    /** SET_MODE extra: the switch is off, the car's own times come back. */
+    /** SET_MODE extra: "Follow the car" is picked, the car's own times come back. */
     static final String EXTRA_CAR = "night_follow_car";
 
     /** True while the keys hold our times and the prefs below hold the car's. */

@@ -289,8 +289,10 @@
     <string name="cfg_appearance_dark">Dark</string>
     <string name="cfg_appearance_auto">Auto</string>
     <string name="cfg_appearance_note">Auto follows this head unit\'s own day/night setting. Neon and Noturno always use their one fixed color scheme, whatever this is set to.</string>
-    <string name="cfg_sun_schedule_label">Day and night by the sun</string>
-    <string name="cfg_sun_schedule_note">The car\'s day/night schedule changes at sunrise and sunset where the car is.</string>
+    <string name="cfg_day_night_header">Day and night</string>
+    <string name="cfg_follow_car">Follow the car</string>
+    <string name="cfg_follow_sun">Follow the sun</string>
+    <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">Driver side</string>
     <string name="cfg_drive_side_left">Left</string>
     <string name="cfg_drive_side_right">Right</string>
@@ -308,7 +310,7 @@
     <string name="cfg_extra_dark_global">On every screen</string>
     <string name="cfg_extra_dark_shade">Darkness</string>
     <string name="cfg_extra_dark_label">Darkest mode</string>
-    <string name="cfg_extra_dark_note" formatted="false">In its hours, when the car is in dark mode and you drive for a minute without touching the screen, Darkest mode dims the screen to its lowest light. Darkness makes it even darker, with a dark layer on top: 0 % is the lowest light only, 100 % turns the screen off. Touch the screen or change gear to bring the light back. The first touch only lights the screen. Your car\'s brightness setting does not change.</string>
+    <string name="cfg_extra_dark_note">At night, after a minute of driving with no touch, the screen goes to its lowest light.</string>
     <string name="cfg_theme_selection_header">Theme selection</string>
     <string name="cfg_theme_sub">Applies to every Drive Assist screen. The thumbnail shows the color and the shape of the cards — the change is immediate.</string>
     <string name="cfg_theme_selected">%1$s  ✓</string>
