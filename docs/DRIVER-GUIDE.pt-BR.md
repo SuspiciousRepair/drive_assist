@@ -286,18 +286,18 @@ página do celular no Wi-Fi de casa. Não testado no carro.
 
 Ligue **Config → Integrações → Música → Música do celular** e a tela inicial
 mostra o que o celular toca pelo carro (Bluetooth, Apple CarPlay ou Android
-Auto), de qualquer app, com Tocar e Avançar. Não é preciso entrar em nenhuma
+Auto), de qualquer app, com Anterior, Tocar/Pausar e Avançar. Não é preciso entrar em nenhuma
 conta. O Drive Assist lê isso dos próprios apps de música do carro; nenhuma
 permissão é pedida, e nada sai do carro. O pequeno equalizador (três controles deslizantes) no canto de cima,
 à direita, do cartão abre os ajustes de som do próprio carro, com o equalizador.
 **Cartão grande**, na mesma página, mostra a capa do álbum inteira e botões
-grandes de Tocar e Avançar.
+grandes de Anterior, Tocar/Pausar e Avançar.
 
 Ligue **Busca de letras**, na mesma página, para ver a letra da música. O botão
 **Letra** do cartão aumenta o cartão para duas colunas e a altura toda da tela.
 No alto ficam a capa, a música, o artista e o álbum. Embaixo vem a letra da música, no tempo dela: a
 linha cantada agora em letra grande, a linha anterior e as duas próximas. A
-barra embaixo tem Tocar, Avançar e **✕**, que fecha a letra. O cartão lembra a
+barra embaixo tem Anterior, Tocar/Pausar, Avançar e **✕**, que fecha a letra. O cartão lembra a
 sua última escolha, aberta ou fechada, de uma música para a outra e depois que
 o carro dorme. O cartão volta ao tamanho normal quando o painel do Home Assistant
 aparece, ou quando os outros cartões precisam de mais de uma coluna. Toque em
@@ -444,12 +444,19 @@ Ajuste em **Config → Gestos**:
   salvou. O PIN fica só no carro e não entra nos backups.
 - **Backup e restauração**: salva seus ajustes, viagens e certificados em um pen
   drive e no carro, com uma senha que você escolhe.
-- **Dia e noite** (Config → Aparência): o carro troca entre o visual claro e
-  o escuro em dois horários fixos, 06:30 e 18:00. Escolha **Seguir o sol** e
-  os dois horários seguem o nascer e o pôr do sol de onde o carro está; cada
-  botão mostra os seus dois horários. A escolha do próprio carro continua
-  valendo: um carro ajustado para sempre Claro ou sempre Escuro fica assim.
-  Escolha **Seguir o carro** e os horários do carro voltam.
+- **Dia e noite** (Config → Aparência), em dois grupos.
+  **O carro escurece** vale para todas as telas do carro. **Horário do
+  carro**: o carro troca entre o visual claro e o escuro nos seus dois
+  horários (06:30 e 18:00 de fábrica). **Sol**: os dois horários seguem o
+  nascer e o pôr do sol de onde o carro está. **Sol e câmeras**, só em carro
+  com câmeras 360: os horários do sol, e também o visual escuro onde as
+  câmeras veem pouca luz por um minuto (uma garagem, um túnel, uma
+  tempestade); precisa da dashcam ligada, e com ela desligada funciona como
+  **Sol**. Cada botão mostra os seus dois horários. A escolha do próprio
+  carro continua valendo: um carro ajustado para sempre Claro ou sempre
+  Escuro fica assim. **O Drive Assist fica** vale só para as telas do Drive
+  Assist: **Claro**, **Escuro** ou **Igual ao carro**. Um tema com um visual
+  só não mostra este grupo.
 - **Modo mais escuro**: à noite, após um minuto dirigindo sem tocar na tela, a
   tela vai para a luz mínima e uma camada escura cobre o Painel. Um toque ou uma
   troca de marcha traz a luz de volta. Funciona só no próprio horário (21:00 às

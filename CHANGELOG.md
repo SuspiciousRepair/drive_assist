@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Changed
+- **Day and night card, clearer (Config → Appearance).** Two named groups.
+  **The car goes dark**: **Car's times**, **Sun**, **Sun and cameras** (were
+  "Follow the car", "Follow the sun"). **Drive Assist stays**: **Light**,
+  **Dark**, **Same as the car** (was "Auto"). The note under the tiles is
+  gone; a theme with one look only does not show the second group.
+
+### Fixed
+- **Theme tiles: the picture has round corners.** Its square corners came
+  too near the tile's round outline.
+- **Music card: lyrics for YouTube Music over Bluetooth.** The player adds
+  a note after the artist ("Video available"), and the lyrics search found
+  nothing with it. The note is now cut off.
+- **Music card: no old CarPlay video after the phone leaves.** CarPlay
+  kept its last title after it disconnected, and the card showed it for ten
+  minutes. A stopped CarPlay or Android Auto title now goes with the phone.
+
 ### Added
 - **Every finger gesture has an action you pick (Config → Gestures).**
   Three, four and five fingers each have three settings: swipe up / down,
@@ -24,6 +41,26 @@
   CarPlay or Android Auto. There are three; one set to nothing does not
   show. This takes the place of "Rear defroster button on the Climate card"
   in Config → Elements: if you had it on, it is Button 3. Not car-tested.
+- **Music card: Previous button, and Play/Pause shows one icon.** The
+  three music cards now have Previous, Play/Pause, Next and Lyrics. The
+  Play/Pause button shows Pause while a song plays and Play while it does
+  not. Not car-tested.
+- **Lyrics: the lines glide.** When the song goes to the next line, each
+  line slides up to its new place and grows or fades on the way.
+- **Day and night: sun and cameras (Config → Appearance).** A third tile,
+  only on cars that report the 360 cameras. It is **Sun**, and the car also
+  goes to its dark look where the cameras see little light: a garage, a
+  tunnel, a storm, a dawn that is still dark. The dark look comes after a
+  minute of little light and goes after a minute of light, so a bridge
+  changes nothing. The cameras never make a night light. Every screen
+  follows, because the car itself does the change; CarPlay follows too when
+  the CarPlay night fix is on. It needs the dashcam on (Events or
+  Continuous): the light is read from the recorder's picture, one frame
+  every 5 seconds. With the dashcam off it works as **Sun**. Each change
+  writes a line in `car-events.log`. The two light limits come from one
+  evening of parked clips; noon and driving are not measured yet. In Park
+  the reading rides on the parked motion watch (about 2 % of one processor
+  core, as before); the cost while driving is not measured yet.
 - **Trip page: colour the route by road score.** Touch the colour key under
   the height chart to colour the route and the height chart by road score;
   touch it again for speed. Each stretch has the colour of its own road

@@ -75,6 +75,12 @@ public final class CarCaps {
         return c != null && c.ambient.equals("0");
     }
 
+    /** True only when the car said it has the 360 cameras. For a feature
+     * that needs their picture: no file, or a row not read yet, is a "no". */
+    public static boolean hasCameras(CarCaps c) {
+        return c != null && c.cameras == Cameras.YES;
+    }
+
     /** True only when the car said it has no 360 cameras. Unlike
      * {@link #blocksDashcam}, a row that is not read yet is not a "no": this
      * one hides the way to clips that may be there. */

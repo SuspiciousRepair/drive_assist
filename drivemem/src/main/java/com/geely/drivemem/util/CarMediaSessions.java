@@ -277,12 +277,44 @@ public final class CarMediaSessions {
             PlaybackState st = stateOf(c);
             if (st != null && ended(st.getState())) continue;
             if (gone(l, st, now)) continue;
-            if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
+            boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+            if (phoneLeft(c.getPackageName(), playing,
+                    com.geely.drivemem.state.CarplayState.connected(),
+                    com.geely.drivemem.state.CarplayState.aaConnected())) continue;
+            if (playing) { pick = c; break; }
             if (pick == null && title(c.getMetadata()) != null) pick = c;
         }
         if (pick != current && pick != null) Log.i(TAG, "music: following " + pick.getPackageName());
         current = pick;
         publish();
+    }
+
+    static final String CARPLAY_PACKAGE = "com.njda.carplay";
+    static final String AAUTO_PACKAGE = "com.njda.aauto";
+
+    /** A CarPlay or Android Auto session that does not play, while that phone
+     * link is down: the last thing the phone showed, which nobody can start
+     * again. CarPlay keeps it (stopped, with its title) after the phone
+     * leaves, and the card showed that old video for ten minutes. A session
+     * that plays is kept: the link state may be late. */
+    static boolean phoneLeft(String pkg, boolean playing, boolean carplayOn, boolean aautoOn) {
+        if (playing) return false;
+        if (CARPLAY_PACKAGE.equals(pkg)) return !carplayOn;
+        if (AAUTO_PACKAGE.equals(pkg)) return !aautoOn;
+        return false;
+    }
+
+    /** The phone link came or went (CarplayState): pick the session again. */
+    public static void recheck() { main.post(CarMediaSessions::follow); }
+
+    /** The artist without the note a player adds after it. YouTube Music
+     * sends "Parcels \u2022 Video available" (in the phone's language) over
+     * Bluetooth; with the note the lyrics search found nothing. */
+    static String cleanArtist(String artist) {
+        if (artist == null) return null;
+        int i = artist.indexOf('\u2022');
+        String a = (i > 0 ? artist.substring(0, i) : artist).trim();
+        return a.isEmpty() ? artist.trim() : a;
     }
 
     private static String title(MediaMetadata m) {
@@ -321,6 +353,7 @@ public final class CarMediaSessions {
         t.title = title;
         t.artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST);
         if (t.artist == null) t.artist = m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+        t.artist = cleanArtist(t.artist);
         t.album = m.getString(MediaMetadata.METADATA_KEY_ALBUM);
         t.durationMs = Math.max(0, m.getLong(MediaMetadata.METADATA_KEY_DURATION));
         t.playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;

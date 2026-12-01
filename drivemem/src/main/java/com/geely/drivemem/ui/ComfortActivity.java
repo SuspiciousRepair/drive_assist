@@ -185,7 +185,11 @@ public class ComfortActivity extends Activity {
     private LinearLayout jumboBar, jumboHeader;
     private android.widget.ImageView jumboArtView;
     private TextView jumboTitleView, jumboArtistView, jumboAlbumView;
-    private final java.util.List<View> lyricsOpenButtons = new java.util.ArrayList<>();   // on the condensed card
+    private final java.util.List<View> lyricsOpenButtons = new java.util.ArrayList<>();
+    // The Play/Pause buttons of the three music cards: each shows what a
+    // touch does now (pause while it plays, play while it does not).
+    private final java.util.List<android.widget.ImageView> playPauseIcons = new java.util.ArrayList<>();
+    private TextView playPauseLabel;   // the large card's word under the icon   // on the condensed card
     // Open or closed: the driver's last choice (shrink or the Lyrics button),
     // kept across tracks and restarts (Prefs.getLyricsOpen).
     private boolean lyricsOpen;
@@ -222,6 +226,7 @@ public class ComfortActivity extends Activity {
     // eye needs a beat.
     private static final long LYRICS_LEAD_MS = 400;
     private static final long LYRICS_TICK_MS = 250;
+    private static final long LYRICS_SLIDE_MS = 350;   // a line moving to the next slot
 
     // Charge card: active session progress or retained completed charge with cost input.
     private LinearLayout chargeCard;
@@ -1433,9 +1438,9 @@ public class ComfortActivity extends Activity {
 
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        // "⏯"/"⏭" are icons, not prose — same convention as ❄/☀/⚡.
-        btnRow.addView(mediaTile("⏯", MusicState::playPause), tileLp(76, 0));
-        btnRow.addView(mediaTile("⏭", MusicState::next), tileLp(76, 14));
+        btnRow.addView(iconTile(R.drawable.ic_media_prev, MusicState::previous), tileLp(76, 0));
+        btnRow.addView(playPauseTile(), tileLp(76, 14));
+        btnRow.addView(iconTile(R.drawable.ic_media_next, MusicState::next), tileLp(76, 14));
         android.widget.ImageView lyr = new android.widget.ImageView(this);
         lyr.setImageResource(R.drawable.ic_lyrics);
         lyr.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
@@ -1618,28 +1623,21 @@ public class ComfortActivity extends Activity {
 
         LinearLayout btnBand = new LinearLayout(this);
         btnBand.setOrientation(LinearLayout.HORIZONTAL);
-        btnBand.addView(turboStyleHalf(getString(R.string.music_play_label), "⏯", MusicState::playPause),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        View divider = new View(this);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(Style.dp(this, 1), ViewGroup.LayoutParams.MATCH_PARENT);
         divLp.topMargin = Style.dp(this, 14); divLp.bottomMargin = Style.dp(this, 14);
-        divider.setBackgroundColor(Style.TEXT_DIM);
-        divider.getBackground().setAlpha(60);
-        btnBand.addView(divider, divLp);
-        btnBand.addView(turboStyleHalf(getString(R.string.music_skip_label), "⏭", MusicState::next),
+        btnBand.addView(iconHalf(getString(R.string.music_prev_label), R.drawable.ic_media_prev, MusicState::previous),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        View divider2 = new View(this);
-        divider2.setBackgroundColor(Style.TEXT_DIM);
-        divider2.getBackground().setAlpha(60);
+        btnBand.addView(bandDivider(), new LinearLayout.LayoutParams(divLp));
+        LinearLayout playHalf = iconHalf(getString(R.string.music_play_label), R.drawable.ic_media_play, MusicState::playPause);
+        playPauseIcons.add((android.widget.ImageView) playHalf.getChildAt(0));
+        playPauseLabel = (TextView) playHalf.getChildAt(1);
+        btnBand.addView(playHalf, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        btnBand.addView(bandDivider(), new LinearLayout.LayoutParams(divLp));
+        btnBand.addView(iconHalf(getString(R.string.music_skip_label), R.drawable.ic_media_next, MusicState::next),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View divider2 = bandDivider();
         btnBand.addView(divider2, new LinearLayout.LayoutParams(divLp));
-        LinearLayout lyrHalf = turboStyleHalf(getString(R.string.music_lyrics_label), "", this::openLyrics);
-        // An icon, not a glyph: there is no lyrics character.
-        TextView glyphSlot = (TextView) lyrHalf.getChildAt(0);
-        lyrHalf.removeView(glyphSlot);
-        android.widget.ImageView lyrIcon = new android.widget.ImageView(this);
-        lyrIcon.setImageResource(R.drawable.ic_lyrics);
-        lyrIcon.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
-        lyrHalf.addView(lyrIcon, 0, new LinearLayout.LayoutParams(Style.dp(this, 40), Style.dp(this, 40)));
+        LinearLayout lyrHalf = iconHalf(getString(R.string.music_lyrics_label), R.drawable.ic_lyrics, this::openLyrics);
         lyricsOpenButtons.add(lyrHalf);
         lyricsOpenButtons.add(divider2);
         btnBand.addView(lyrHalf, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1735,15 +1733,13 @@ public class ComfortActivity extends Activity {
         slots.setPadding(padH, 0, padH, 0);
         for (int i = 0; i < lyricSlots.length; i++) {
             TextView t = new TextView(this);
-            boolean now = i == LYRIC_NOW_SLOT;
-            t.setTextSize(now ? 44 : 32);
+            t.setTextSize(lyricSlotSp(i));
             t.setTextColor(Style.TEXT);
             t.setTypeface(null, android.graphics.Typeface.BOLD);
             t.setLines(2);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            // Sung: faint. Now: full. Coming: half.
-            t.setAlpha(i < LYRIC_NOW_SLOT ? 0.35f : now ? 1f : 0.6f);
+            t.setAlpha(lyricSlotAlpha(i));
             t.setPadding(0, Style.dp(this, 8), 0, Style.dp(this, 8));
             lyricSlots[i] = t;
             slots.addView(t);
@@ -1776,11 +1772,12 @@ public class ComfortActivity extends Activity {
         jumboBar.setOrientation(LinearLayout.HORIZONTAL);
         int pad = Style.dp(this, 26);
         jumboBar.setPadding(pad, Style.dp(this, 8), pad, pad);
-        // "⏯"/"⏭" are icons, not prose -- same tiles as the small card.
+        // The same tiles as the small card.
         // Closing shrinks the card back, so it wears the "make it small"
         // sign (two arrows pointing in), not a close ✕.
-        jumboBar.addView(mediaTile("⏯", MusicState::playPause), tileLp(88, 0));
-        jumboBar.addView(mediaTile("⏭", MusicState::next), tileLp(88, 14));
+        jumboBar.addView(iconTile(R.drawable.ic_media_prev, MusicState::previous), tileLp(88, 0));
+        jumboBar.addView(playPauseTile(), tileLp(88, 14));
+        jumboBar.addView(iconTile(R.drawable.ic_media_next, MusicState::next), tileLp(88, 14));
         jumboBar.addView(iconTile(R.drawable.ic_lyrics_collapse, () -> setLyricsOpen(false)), tileLp(88, 14));
         outer.addView(jumboBar);
         paintJumbo();
@@ -1849,7 +1846,43 @@ public class ComfortActivity extends Activity {
         return g;
     }
 
-    // An icon tile with the same shell as mediaTile().
+    // The Play/Pause tile: its icon follows the player (refreshPlayPause).
+    private android.widget.ImageView playPauseTile() {
+        android.widget.ImageView v = iconTile(
+            MusicState.playing() ? R.drawable.ic_media_pause : R.drawable.ic_media_play, MusicState::playPause);
+        playPauseIcons.add(v);
+        return v;
+    }
+
+    // Pause while it plays, Play while it does not: what a touch does now.
+    private void refreshPlayPause() {
+        boolean playing = MusicState.playing();
+        for (android.widget.ImageView v : playPauseIcons)
+            v.setImageResource(playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+        if (playPauseLabel != null)
+            playPauseLabel.setText(playing ? R.string.music_pause_label : R.string.music_play_label);
+    }
+
+    // One button of the large card's band: an icon over a small word.
+    private LinearLayout iconHalf(String label, int drawableRes, Runnable onClick) {
+        LinearLayout half = turboStyleHalf(label, "", onClick);
+        half.removeViewAt(0);   // the glyph slot: these are drawn icons
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(drawableRes);
+        icon.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        half.addView(icon, 0, new LinearLayout.LayoutParams(Style.dp(this, 40), Style.dp(this, 40)));
+        return half;
+    }
+
+    private View bandDivider() {
+        View d = new View(this);
+        d.setBackgroundColor(Style.TEXT_DIM);
+        d.getBackground().setAlpha(60);
+        return d;
+    }
+
+    // An icon tile with the same shell as the ask/switch tiles, and a plain
+    // Runnable: these buttons do not belong to the ruler.
     private android.widget.ImageView iconTile(int drawableRes, Runnable onClick) {
         android.widget.ImageView v = new android.widget.ImageView(this);
         v.setImageResource(drawableRes);
@@ -2016,12 +2049,51 @@ public class ComfortActivity extends Activity {
     // The line sung now (-1: none yet) in the second slot, the one before it
     // above, the next two below. Before the first line the now-slot holds a
     // note, so the first two lines show as coming.
-    private void showLyricLines(Lrc lines, int now) {
+    // `step` is how far the song moved since the last draw. One line up or
+    // down: each line glides from the slot it was in to its new one, growing
+    // or fading on the way. Anything else (a new song, a seek): no motion.
+    private void showLyricLines(Lrc lines, int now, int step) {
         for (int s = 0; s < lyricSlots.length; s++) {
             int i = now - LYRIC_NOW_SLOT + s;
             String text = (s == LYRIC_NOW_SLOT && now < 0) ? "\u266A" : lines == null ? "" : lines.display(i);
             lyricSlots[s].setText(text);
         }
+        boolean slide = (step == 1 || step == -1) && lyricSlots[0].getHeight() > 0;
+        for (int s = 0; s < lyricSlots.length; s++) {
+            TextView t = lyricSlots[s];
+            t.animate().cancel();
+            int from = s + step;   // the slot this line was in
+            boolean inside = slide && from >= 0 && from < lyricSlots.length;
+            float dy = 0, scale = 1, alpha = lyricSlotAlpha(s);
+            if (inside) {
+                TextView f = lyricSlots[from];
+                dy = (f.getTop() + f.getHeight() / 2f) - (t.getTop() + t.getHeight() / 2f);
+                scale = lyricSlotSp(from) / lyricSlotSp(s);
+                alpha = lyricSlotAlpha(from);
+            } else if (slide) {   // a new line: it comes in from outside the slots
+                dy = step * t.getHeight();
+                alpha = 0;
+            }
+            t.setPivotX(0);
+            t.setPivotY(t.getHeight() / 2f);
+            t.setTranslationY(dy);
+            t.setScaleX(scale);
+            t.setScaleY(scale);
+            t.setAlpha(alpha);
+            if (slide)
+                t.animate().translationY(0).scaleX(1).scaleY(1).alpha(lyricSlotAlpha(s))
+                    .setDuration(LYRICS_SLIDE_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    // Sung: faint. Now: full. Coming: half.
+    private static float lyricSlotAlpha(int slot) {
+        return slot < LYRIC_NOW_SLOT ? 0.35f : slot == LYRIC_NOW_SLOT ? 1f : 0.6f;
+    }
+
+    private static float lyricSlotSp(int slot) {
+        return slot == LYRIC_NOW_SLOT ? 44 : 32;
     }
 
     private boolean lyricsWanted() {
@@ -2082,7 +2154,7 @@ public class ComfortActivity extends Activity {
                 lyricsResetIcon.setVisibility(lyricsSyncing && !syncNow.isEmpty() ? View.VISIBLE : View.GONE);
             if (lines == null && lyricsTickLines != null) {   // a new track, lines on the way
                 lyricsTickLines = null;
-                showLyricLines(null, 0);   // blank slots
+                showLyricLines(null, 0, 0);   // blank slots
             }
             if (lines != null) {
                 if (lines != lyricsTickLines) plainIndex = 0;   // a new song starts at its first line
@@ -2096,9 +2168,10 @@ public class ComfortActivity extends Activity {
                     i = plainIndex;   // plain lyrics: where the driver's taps left them
                 }
                 if (lines != lyricsTickLines || i != lyricIndex) {
+                    int step = lines == lyricsTickLines && lyricIndex != Integer.MIN_VALUE ? i - lyricIndex : 0;
                     lyricsTickLines = lines;
                     lyricIndex = i;
-                    if (lyricsSyncing) showSyncList(lines, i); else showLyricLines(lines, i);
+                    if (lyricsSyncing) showSyncList(lines, i); else showLyricLines(lines, i, step);
                 }
             }
             ui.postDelayed(this, LYRICS_TICK_MS);
@@ -2625,18 +2698,6 @@ public class ComfortActivity extends Activity {
         return new java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(new java.util.Date(ms));
     }
 
-    // Generic glyph tile — same shell as the ask/switch tiles, but a plain
-    // Runnable instead of iconTile()'s hardcoded comfortRuler.tap(), since
-    // these two buttons don't belong to the ruler.
-    private TextView mediaTile(String glyph, Runnable onClick) {
-        TextView t = new TextView(this);
-        t.setText(glyph); t.setTextColor(Style.TEXT); t.setTextSize(30);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(Style.tile(this));
-        t.setOnClickListener(v -> onClick.run());
-        return t;
-    }
-
     // Fetches album art on a background thread (java.net — HA's own signed
     // URL, same trusted host the OTA apk comes from, no library needed for
     // one occasional small image) and swaps it in on the UI thread. Skipped
@@ -3076,6 +3137,7 @@ public class ComfortActivity extends Activity {
         ui.post(() -> {
             boolean available = ComfortCardVisibility.showMusicCard(title, ValetSession.isActive(this));
             if (musicCard != null) musicCard.setVisibility(available ? View.VISIBLE : View.GONE);
+            refreshPlayPause();
             if (available) {
                 showMusicText(title, artist);
                 showMusicArt();
@@ -3757,6 +3819,7 @@ public class ComfortActivity extends Activity {
         // (QuickButtons); the hub does not replay, so show its values now.
         quickButtons.refresh();
         MusicState.setListener(musicListener);
+        refreshPlayPause();
         // Same "changed while paused" re-check as the gate, and the same
         // reason: a track can start or end while the screen is off.
         boolean nowMusicAvailable = ComfortCardVisibility.showMusicCard(MusicState.title(), ValetSession.isActive(this));

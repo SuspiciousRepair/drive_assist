@@ -270,17 +270,17 @@ phone page on home Wi-Fi. Not car-tested.
 
 Turn on **Config → Integrations → Music → Phone music** and the home screen
 shows what your phone plays through the car (Bluetooth, Apple CarPlay or
-Android Auto), from any app, with Play and Skip. There is no sign-in. Drive
+Android Auto), from any app, with Previous, Play/Pause and Skip. There is no sign-in. Drive
 Assist reads this from the car's own music apps; no permission is asked, and
 nothing leaves the car. The small equalizer (three sliders) in the card's top-right corner opens the
 car's own sound settings, with the equalizer. **Large card** on the same page
-gives the card full album art and big Play and Skip buttons.
+gives the card full album art and big Previous, Play/Pause and Skip buttons.
 
 Turn on **Lyrics search** on the same page to see the words of the song. The
 **Lyrics** button on the card grows it to two columns and the full height of
 the screen. At the top are the art, the song, the artist and the album. Under them are the words of the song,
 in time with it: the line sung now in large type, the line before it, and the
-next two. The bar at the bottom has Play, Skip and **✕**, which closes the
+next two. The bar at the bottom has Previous, Play/Pause, Skip and **✕**, which closes the
 lyrics. The card remembers your last choice, open or closed, from song to song
 and after the car sleeps. The card goes back to its normal size when the
 Home Assistant panel comes up, or when the other cards need more than one
@@ -425,12 +425,18 @@ Set them in **Config → Gestures**:
   the car and is not in backups.
 - **Backup and restore**: save your settings, trips and certificates to a USB
   stick and to the car, locked with a password you choose.
-- **Day and night** (Config → Appearance): the car changes between its light
-  and dark look at two fixed times, 06:30 and 18:00. Pick **Follow the sun**
-  and the two times follow sunrise and sunset where the car is; each tile
-  shows its two times. The car's own choice still rules: a car set to always
-  Light or always Dark stays there. Pick **Follow the car** and the car's
-  own times come back.
+- **Day and night** (Config → Appearance), in two groups.
+  **The car goes dark** rules every screen of the car. **Car's times**: the
+  car changes between its light and dark look at its own two times (06:30
+  and 18:00 as shipped). **Sun**: the two times follow sunrise and sunset
+  where the car is. **Sun and cameras**, only on a car with 360 cameras: the
+  sun's times, and the dark look too where the cameras see little light for
+  a minute (a garage, a tunnel, a storm); it needs the dashcam on, and with
+  it off it works as **Sun**. Each tile shows its two times. The car's own
+  choice still rules: a car set to always Light or always Dark stays there.
+  **Drive Assist stays** rules only Drive Assist's own screens: **Light**,
+  **Dark**, or **Same as the car**. A theme with one look only does not
+  show this group.
 - **Darkest mode**: at night, after a minute of driving with no touch, the
   screen goes to its lowest light and a dark layer covers the Dashboard. A
   touch or a gear change brings it back. It runs only in its own hours

@@ -40,4 +40,18 @@ public class SunScheduleTest {
         assertNull(SunSchedule.parsePlace("95.0,10.0"));
         assertNull(SunSchedule.parsePlace("10.0,190.0"));
     }
+
+    @Test public void withLightTheSunsTimesStand() {
+        String[] sun = {"05:13", "18:40"};
+        assertArrayEquals(sun, SunSchedule.withCamera(sun, false));
+    }
+
+    @Test public void aDarkPlaceLeavesNoLightPartOfTheDay() {
+        assertArrayEquals(new String[]{"05:13", "05:14"},
+            SunSchedule.withCamera(new String[]{"05:13", "18:40"}, true));
+        assertArrayEquals(new String[]{"05:59", "06:00"},
+            SunSchedule.withCamera(new String[]{"05:59", "18:40"}, true));
+        assertArrayEquals(new String[]{"23:59", "00:00"},
+            SunSchedule.withCamera(new String[]{"23:59", "18:40"}, true));
+    }
 }

@@ -49,6 +49,12 @@ public final class Prefs {
     public static final String KEY_SUN_SCHEDULE = "sun_schedule";
     public static boolean getSunSchedule(Context ctx) { return file(ctx).getBoolean(KEY_SUN_SCHEDULE, false); }
     public static void setSunSchedule(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_SUN_SCHEDULE, v).apply(); }
+    // "Follow the light": the sun's times, and the 360 cameras may make it
+    // dark too (a garage, a tunnel, a storm). Counts only while the sun is
+    // followed (KEY_SUN_SCHEDULE).
+    public static final String KEY_SUN_CAMERA = "sun_camera";
+    public static boolean getSunCamera(Context ctx) { return file(ctx).getBoolean(KEY_SUN_CAMERA, false); }
+    public static void setSunCamera(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_SUN_CAMERA, v).apply(); }
     // The last place the sun times were worked out for, for a start with no
     // GPS fix yet (a garage). Rounded to 0.1 degree: enough for the sun.
     public static final String KEY_SUN_PLACE = "sun_place";
