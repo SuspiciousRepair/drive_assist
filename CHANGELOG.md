@@ -12,8 +12,20 @@
 ### Fixed
 - **Theme tiles: the picture has round corners.** Its square corners came
   too near the tile's round outline.
+- **Music card: lyrics for YouTube Music over Bluetooth.** The player adds
+  a note after the artist ("Video available"), and the lyrics search found
+  nothing with it. The note is now cut off.
+- **Music card: no old CarPlay video after the phone leaves.** CarPlay
+  kept its last title after it disconnected, and the card showed it for ten
+  minutes. A stopped CarPlay or Android Auto title now goes with the phone.
 
 ### Added
+- **Music card: Previous button, and Play/Pause shows one icon.** The
+  three music cards now have Previous, Play/Pause, Next and Lyrics. The
+  Play/Pause button shows Pause while a song plays and Play while it does
+  not. Not car-tested.
+- **Lyrics: the lines glide.** When the song goes to the next line, each
+  line slides up to its new place and grows or fades on the way.
 - **Day and night: sun and cameras (Config → Appearance).** A third tile,
   only on cars that report the 360 cameras. It is **Sun**, and the car also
   goes to its dark look where the cameras see little light: a garage, a

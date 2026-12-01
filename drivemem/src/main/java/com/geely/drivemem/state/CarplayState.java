@@ -225,6 +225,7 @@ public final class CarplayState {
                         app.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putBoolean(STORE_AA, aaConnected).apply();
                     } catch (Throwable ignored) {}
                     Log.i(TAG, "android auto: " + n);
+                    com.geely.drivemem.util.CarMediaSessions.recheck();
                 }
             }, new IntentFilter(ACTION_AA));
         } catch (Throwable t) { Log.w(TAG, "android auto: register: " + t); }
@@ -239,12 +240,14 @@ public final class CarplayState {
                             android.os.SystemClock.elapsedRealtime());
                         remember(app, true, sessionSerial);
                         Log.i(TAG, "carplay: connected" + (sessionSerial != null ? " (cable)" : ""));
+                        com.geely.drivemem.util.CarMediaSessions.recheck();
                         h.postDelayed(() -> reenableBluetoothIfOff(h), REENABLE_DELAY_MS);
                     } else if ("disconnected".equals(n)) {
                         connected = false;
                         sessionSerial = null;
                         remember(app, false, null);
                         Log.i(TAG, "carplay: disconnected");
+                        com.geely.drivemem.util.CarMediaSessions.recheck();
                     }
                 }
             }, new IntentFilter(ACTION));

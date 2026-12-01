@@ -118,4 +118,30 @@ public class CarMediaSessionsTest {
     @Test public void theFirstPictureIsNew() {
         assertEquals(CarMediaSessions.ArtUse.NEW, CarMediaSessions.artUse(null, "a", false));
     }
+
+    @Test public void artistLosesThePlayersNote() {
+        assertEquals("Parcels", CarMediaSessions.cleanArtist("Parcels \u2022 V\u00eddeo dispon\u00edvel"));
+        assertEquals("Parcels", CarMediaSessions.cleanArtist("Parcels"));
+        assertEquals("AC/DC", CarMediaSessions.cleanArtist(" AC/DC "));
+        assertNull(CarMediaSessions.cleanArtist(null));
+    }
+
+    @Test public void artistThatIsOnlyANoteIsKept() {
+        assertEquals("\u2022 Live", CarMediaSessions.cleanArtist("\u2022 Live"));
+    }
+
+    @Test public void aStoppedCarplaySessionIsSkippedOnceThePhoneLeft() {
+        assertTrue(CarMediaSessions.phoneLeft("com.njda.carplay", false, false, false));
+        assertFalse(CarMediaSessions.phoneLeft("com.njda.carplay", false, true, false));
+        assertTrue(CarMediaSessions.phoneLeft("com.njda.aauto", false, true, false));
+        assertFalse(CarMediaSessions.phoneLeft("com.njda.aauto", false, false, true));
+    }
+
+    @Test public void aPlayingSessionIsNeverSkippedForTheLink() {
+        assertFalse(CarMediaSessions.phoneLeft("com.njda.carplay", true, false, false));
+    }
+
+    @Test public void bluetoothDoesNotDependOnThePhoneLink() {
+        assertFalse(CarMediaSessions.phoneLeft("com.android.bluetooth", false, false, false));
+    }
 }

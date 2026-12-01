@@ -82,6 +82,8 @@
     <string name="cfg_bt_music">Música del teléfono</string>
     <string name="cfg_bt_music_hint">Muestra lo que el teléfono reproduce en el coche, desde cualquier app.</string>
     <string name="music_play_label">Reproducir</string>
+    <string name="music_pause_label">Pausar</string>
+    <string name="music_prev_label">Anterior</string>
     <string name="music_skip_label">Siguiente</string>
     <string name="music_lyrics_label">Letra</string>
     <string name="music_lyrics_not_found">No se encontró la letra de esta canción.</string>
