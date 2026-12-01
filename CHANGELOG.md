@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- **Trip page: colour the route by road score.** Touch the colour key under
+  the height chart to colour the route and the height chart by road score;
+  touch it again for speed. Each stretch has the colour of its own road
+  score: green is smooth, red is rough or a hard bump, grey has no
+  motion-sensor data. The touch works only on a trip that has road data.
+  Not car-tested.
+
 ## [v0.13.1] — 2026-11-30
 
 ### Added

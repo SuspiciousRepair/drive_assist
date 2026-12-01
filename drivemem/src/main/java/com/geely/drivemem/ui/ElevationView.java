@@ -24,6 +24,9 @@ public class ElevationView extends View {
 
     private double[] km = new double[0], alt = new double[0], speed = new double[0];
     private int marked = -1;
+    // Set by setColorBy: values, limits and colours other than speed.
+    private double[] colorVal, colorLimits;
+    private int[] colorColors;
 
     /** What a vertical event line marks (issue #210). */
     public static final int EVENT_STOP = 0, EVENT_PARK = 1, EVENT_CHARGE = 2, EVENT_TOLL = 3;
@@ -75,6 +78,16 @@ public class ElevationView extends View {
     public void setProfile(double[] km, double[] alt, double[] speed) {
         this.km = km; this.alt = alt; this.speed = speed;
         marked = -1;   // the old mark points into the old profile
+        rebuild();
+        invalidate();
+    }
+
+    /** Colours the area by other values than speed, as RouteView.setColorBy
+     * does: one value per point, rising limits, one colour per band plus
+     * one for "no data". Null values: back to speed. Values of another
+     * length than the profile are not used. */
+    public void setColorBy(double[] values, double[] limits, int[] bandColors) {
+        colorVal = values; colorLimits = limits; colorColors = bandColors;
         rebuild();
         invalidate();
     }
@@ -164,8 +177,11 @@ public class ElevationView extends View {
             xs[i] = (float) (l + km[i] / tot * (r - l));
             ys[i] = (float) (bottom - (alt[i] - lo) / (hi - lo) * (bottom - top));
         }
-        int[] runs = RouteGeometry.bandRuns(speed);
-        int[] colors = SpeedBucketColors.get();
+        boolean custom = colorVal != null && colorVal.length == n;
+        double[] val = custom ? colorVal : speed;
+        double[] limits = custom ? colorLimits : com.geely.drivemem.sensors.SpeedBuckets.limits();
+        int[] runs = RouteGeometry.bandRuns(val, limits);
+        int[] colors = custom ? colorColors : SpeedBucketColors.get();
         int count = Math.max(0, runs.length - 1);
         fillPaths = new Path[count];
         fillColors = new int[count];
@@ -177,7 +193,7 @@ public class ElevationView extends View {
             p.lineTo(xs[b], bottom);
             p.close();
             fillPaths[j] = p;
-            int col = colors[RouteGeometry.segmentBand(speed, a)];
+            int col = colors[Math.min(colors.length - 1, RouteGeometry.segmentBand(val, a, limits))];
             fillColors[j] = (col & 0x00FFFFFF) | 0x99000000;
         }
         topPath.moveTo(xs[0], ys[0]);

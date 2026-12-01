@@ -20,10 +20,26 @@ public final class RouteGeometry {
         return SpeedBuckets.of(kmh);
     }
 
+    /** Band of a value against rising limits, 0 to limits.length: a limit
+     * belongs to the band above it. A value that is not there (NaN) gets
+     * one band more, limits.length + 1: "no data". */
+    public static int band(double v, double[] limits) {
+        if (Double.isNaN(v)) return limits.length + 1;
+        for (int i = 0; i < limits.length; i++) {
+            if (v < limits[i]) return i;
+        }
+        return limits.length;
+    }
+
     /** Band of the segment from point i to point i + 1: the band of the
      * mean of their speeds. */
     public static int segmentBand(double[] speed, int i) {
         return band((speed[i] + speed[i + 1]) / 2);
+    }
+
+    /** The same against any limits. No data at either end: no data. */
+    public static int segmentBand(double[] v, int i, double[] limits) {
+        return band((v[i] + v[i + 1]) / 2, limits);
     }
 
     /** Cuts a route into runs of segments with the same speed band, so a
@@ -32,14 +48,19 @@ public final class RouteGeometry {
      * from point r[j] to point r[j + 1] and has the band of segment r[j].
      * Empty with fewer than two points. */
     public static int[] bandRuns(double[] speed) {
+        return bandRuns(speed, SpeedBuckets.limits());
+    }
+
+    /** The same for any values and limits ({@link #band(double, double[])}). */
+    public static int[] bandRuns(double[] speed, double[] limits) {
         int n = speed.length;
         if (n < 2) return new int[0];
         int[] r = new int[n];
         int k = 0;
         r[k++] = 0;
-        int cur = segmentBand(speed, 0);
+        int cur = segmentBand(speed, 0, limits);
         for (int i = 1; i < n - 1; i++) {
-            int b = segmentBand(speed, i);
+            int b = segmentBand(speed, i, limits);
             if (b != cur) { r[k++] = i; cur = b; }
         }
         r[k++] = n - 1;
@@ -50,8 +71,12 @@ public final class RouteGeometry {
      * included) of a longer array: one trip out of many. The indices
      * returned are indices into the whole array. */
     public static int[] bandRuns(double[] speed, int from, int to) {
+        return bandRuns(speed, from, to, SpeedBuckets.limits());
+    }
+
+    public static int[] bandRuns(double[] speed, int from, int to, double[] limits) {
         if (to <= from) return new int[0];
-        int[] r = bandRuns(java.util.Arrays.copyOfRange(speed, from, to + 1));
+        int[] r = bandRuns(java.util.Arrays.copyOfRange(speed, from, to + 1), limits);
         for (int i = 0; i < r.length; i++) r[i] += from;
         return r;
     }
