@@ -401,12 +401,18 @@ Set them in **Config → Gestures**:
   the car and is not in backups.
 - **Backup and restore**: save your settings, trips and certificates to a USB
   stick and to the car, locked with a password you choose.
-- **Day and night** (Config → Appearance): the car changes between its light
-  and dark look at two fixed times, 06:30 and 18:00. Pick **Follow the sun**
-  and the two times follow sunrise and sunset where the car is; each tile
-  shows its two times. The car's own choice still rules: a car set to always
-  Light or always Dark stays there. Pick **Follow the car** and the car's
-  own times come back.
+- **Day and night** (Config → Appearance), in two groups.
+  **The car goes dark** rules every screen of the car. **Car's times**: the
+  car changes between its light and dark look at its own two times (06:30
+  and 18:00 as shipped). **Sun**: the two times follow sunrise and sunset
+  where the car is. **Sun and cameras**, only on a car with 360 cameras: the
+  sun's times, and the dark look too where the cameras see little light for
+  a minute (a garage, a tunnel, a storm); it needs the dashcam on, and with
+  it off it works as **Sun**. Each tile shows its two times. The car's own
+  choice still rules: a car set to always Light or always Dark stays there.
+  **Drive Assist stays** rules only Drive Assist's own screens: **Light**,
+  **Dark**, or **Same as the car**. A theme with one look only does not
+  show this group.
 - **Darkest mode**: at night, after a minute of driving with no touch, the
   screen goes to its lowest light and a dark layer covers the Dashboard. A
   touch or a gear change brings it back. It runs only in its own hours

@@ -140,7 +140,7 @@ Drive Assist (`drivemem`) and ModeHelper (`modehelper`) are deliberately separat
 - **Components**: [`NightSchedule.java`](src/com/geely/modehelper/NightSchedule.java), [`NightSchedulePolicy.java`](src/com/geely/modehelper/NightSchedulePolicy.java)
 - **Mechanism**:
   - CarService keeps the car's day/night schedule in two `Settings.System` keys, text `HH:mm`: `control_board_manu_holo_start_time` (light, `06:30` as shipped) and `control_board_manu_dark_start_time` (dark, `18:00`). It reads both again every minute and at once when one changes. A car set to fixed Light or Dark ignores them.
-  - For Drive Assist's **Follow the sun** (Config → Appearance → Day and night), `SET_MODE` carries `night_light` and `night_dark` on every watchdog tick. Drive Assist works the times out (sunrise and sunset where the car is); the helper only writes them, because a plain app cannot. A time the car already has is not written again. A bad time, or light equal to dark, drops the whole request.
+  - For Drive Assist's **Sun** choice (Config → Appearance → Day and night), `SET_MODE` carries `night_light` and `night_dark` on every watchdog tick. Drive Assist works the times out (sunrise and sunset where the car is); the helper only writes them, because a plain app cannot. A time the car already has is not written again. A bad time, or light equal to dark, drops the whole request.
   - The first write keeps the times the car had (prefs `night_car_light`, `night_car_dark`, flag `night_sun`). `SET_MODE` with `night_follow_car` (**Follow the car**) and Cleanup put them back.
   - Each write is a `day/night:` line in Drive Assist's `car-events.log`.
 

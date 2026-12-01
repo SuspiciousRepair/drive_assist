@@ -128,32 +128,38 @@ public final class TelemetryLookSection extends LinearLayout {
             skyCard.addView(randomToggle);
         }
 
-        // Whose times the car's own day/night schedule uses: its own, or
-        // sunrise and sunset where the car is (controls/SunSchedule). Each
-        // tile shows its two times, so the choice needs no text under it.
+        // Two groups, each named by what it rules. First the whole car:
+        // when its own day/night schedule goes dark, by its own two times,
+        // by sunrise and sunset where the car is, or (on a car with 360
+        // cameras) by the sun and also where the cameras see little light
+        // (controls/SunSchedule). Each tile shows its two times.
+        appCard.addView(sectionLabel(activity, activity.getString(R.string.cfg_day_night_car)));
         LinearLayout whenRow = new LinearLayout(activity);
         whenRow.setOrientation(LinearLayout.HORIZONTAL);
-        whenRow.addView(scheduleTile(activity, false, activity.getString(R.string.cfg_follow_car),
+        whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.CAR, activity.getString(R.string.cfg_follow_car),
             com.geely.drivemem.controls.SunSchedule.carTimes(activity)));
-        whenRow.addView(scheduleTile(activity, true, activity.getString(R.string.cfg_follow_sun),
-            com.geely.drivemem.controls.SunSchedule.sunTimes(activity)));
+        String[] sunTimes = com.geely.drivemem.controls.SunSchedule.sunTimes(activity);
+        whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.SUN, activity.getString(R.string.cfg_follow_sun), sunTimes));
+        if (com.geely.drivemem.controls.SunSchedule.canFollowLight(activity)) {
+            whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.LIGHT,
+                activity.getString(R.string.cfg_follow_light), sunTimes));
+        }
         appCard.addView(whenRow);
 
-        // Drive Assist's own look.
-        TextView lookLbl = sectionLabel(activity, activity.getString(R.string.cfg_appearance_header));
-        lookLbl.setPadding(0, Style.dp(activity, 18), 0, 0);
-        appCard.addView(lookLbl);
-        LinearLayout appRow = new LinearLayout(activity);
-        appRow.setOrientation(LinearLayout.HORIZONTAL);
-        appRow.addView(appearanceTile(activity, Style.APPEARANCE_LIGHT, activity.getString(R.string.cfg_appearance_light)));
-        appRow.addView(appearanceTile(activity, Style.APPEARANCE_DARK,  activity.getString(R.string.cfg_appearance_dark)));
-        appRow.addView(appearanceTile(activity, Style.APPEARANCE_AUTO,  activity.getString(R.string.cfg_appearance_auto)));
-        appCard.addView(appRow);
-        TextView appNote = new TextView(activity);
-        appNote.setTextColor(Style.TEXT_DIM); appNote.setTextSize(14);
-        appNote.setPadding(0, Style.dp(activity, 10), 0, 0);
-        appNote.setText(activity.getString(R.string.cfg_appearance_note));
-        appCard.addView(appNote);
+        // Then Drive Assist's own screens: always light, always dark, or
+        // the same as the car. Not shown for a theme with one look only,
+        // where the choice would do nothing.
+        if (Style.byId(Style.savedId(activity)).hasLightVariant()) {
+            TextView lookLbl = sectionLabel(activity, activity.getString(R.string.cfg_day_night_app));
+            lookLbl.setPadding(0, Style.dp(activity, 18), 0, 0);
+            appCard.addView(lookLbl);
+            LinearLayout appRow = new LinearLayout(activity);
+            appRow.setOrientation(LinearLayout.HORIZONTAL);
+            appRow.addView(appearanceTile(activity, Style.APPEARANCE_LIGHT, activity.getString(R.string.cfg_appearance_light)));
+            appRow.addView(appearanceTile(activity, Style.APPEARANCE_DARK,  activity.getString(R.string.cfg_appearance_dark)));
+            appRow.addView(appearanceTile(activity, Style.APPEARANCE_AUTO,  activity.getString(R.string.cfg_appearance_auto)));
+            appCard.addView(appRow);
+        }
 
         // Darkest mode (#89, #130): read by the Dashboard on its next onResume,
         // so no recreate is needed. Its settings show only while it is on.
@@ -272,6 +278,15 @@ public final class TelemetryLookSection extends LinearLayout {
         sw.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Style.dp(activity, 104)));
         sw.post(() -> sw.setImageBitmap(Style.themeSwatch(activity, t, sw.getWidth(), sw.getHeight())));
+        // Round corners that run with the tile's own: a square picture
+        // comes too near the tile's round outline.
+        final float swRadius = Math.max(Style.dp(activity, 4), Style.dp(activity, Style.RADIUS_DP) - p);
+        sw.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), swRadius);
+            }
+        });
+        sw.setClipToOutline(true);
         col.addView(sw);
 
         TextView name = new TextView(activity);
@@ -323,10 +338,10 @@ public final class TelemetryLookSection extends LinearLayout {
         return b;
     }
 
-    /** One of the two day/night schedule tiles: its name, and under it the
-     * two times it stands for, when they are known. */
-    private View scheduleTile(Activity activity, boolean sun, String label, String[] times) {
-        boolean sel = sun == com.geely.drivemem.util.Prefs.getSunSchedule(activity);
+    /** One of the day/night schedule tiles (a SunSchedule choice): its name,
+     * and under it the two times it stands for, when they are known. */
+    private View scheduleTile(Activity activity, int choice, String label, String[] times) {
+        boolean sel = choice == com.geely.drivemem.controls.SunSchedule.choice(activity);
         int fill = sel ? Style.CARD_ON : Style.CARD;
         LinearLayout col = new LinearLayout(activity);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -348,8 +363,8 @@ public final class TelemetryLookSection extends LinearLayout {
             col.addView(when);
         }
         col.setOnClickListener(v -> {
-            if (sun == com.geely.drivemem.util.Prefs.getSunSchedule(activity)) return;
-            com.geely.drivemem.controls.SunSchedule.set(activity, sun);
+            if (choice == com.geely.drivemem.controls.SunSchedule.choice(activity)) return;
+            com.geely.drivemem.controls.SunSchedule.set(activity, choice);
             // A moment for modehelper to write the car's settings: the
             // "Follow the car" tile reads its times from them.
             col.postDelayed(() -> {

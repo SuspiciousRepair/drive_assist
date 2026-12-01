@@ -67,6 +67,7 @@ public final class AppGraph {
         HelperSync.queryAvas(app);
         CarState.ensureSubscribed();
         HelperEvents.ensureRegistered(app);
+        com.geely.drivemem.car.CameraLight.ensureRegistered(app);
     }
 
     private static void bootstrapStateMachines(Application app) {
