@@ -109,11 +109,11 @@ hard bump, and **(i)** explains the scores. Trips recorded before the scores
 existed, and trips with less than 20 seconds of movement, have none.
 
 **Colours of the route.** The route and the height chart are coloured by
-speed. On a trip that has road data, two buttons under the height chart pick
-what the colours show: **Speed** or **Road**. With **Road**, each stretch has
-the colour of its own road score, from green (smooth) to red (rough, or a hard
-bump); grey is a stretch the motion sensor did not measure. The choice stays
-for the next trips you open.
+speed. On a trip that has road data, touch the colour key under the height
+chart to colour them by **road score**; touch it again for speed. With the road
+score, each stretch has the colour of its own score, from green (smooth) to red
+(rough, or a hard bump); grey is a stretch the motion sensor did not measure.
+The choice stays for the next trips you open.
 
 Tap the map next to the sessions to open **all routes in one picture**, for the
 day, week, month or year you are looking at. Routes are recorded

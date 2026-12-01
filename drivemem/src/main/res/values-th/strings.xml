@@ -629,8 +629,6 @@
     <string name="route_stat_scores">คะแนน</string>
     <string name="route_stat_driver_score">การขับขี่</string>
     <string name="route_stat_road_score">ถนน</string>
-    <string name="route_color_speed">ความเร็ว</string>
-    <string name="route_color_road">ถนน</string>
     <string name="route_stat_scores_info">การขับขี่: ความนุ่มนวล การเบรก การออกตัว การเข้าโค้ง และการใช้เบรกชาร์จกลับจากเซ็นเซอร์ความเร่งและ CAN\n\nถนน: ความขรุขระของพื้นผิวและแรงกระแทกในแกนตั้ง แยกจากลักษณะการขับขี่</string>
     <string name="route_score_smooth">ไม่มีเหตุการณ์รุนแรง</string>
     <string name="route_score_bumps">หลุม %d ครั้ง</string>

@@ -205,6 +205,10 @@ public class TripRouteActivity extends Activity {
         legendBox = new LinearLayout(this);
         legendBox.setOrientation(LinearLayout.HORIZONTAL);
         legendBox.setGravity(Gravity.CENTER);
+        legendBox.setOnClickListener(v -> {
+            colorByRoad = !colorByRoad;
+            applyColoring();
+        });
         left.addView(legendBox);
         fillLegend();
 
@@ -256,42 +260,18 @@ public class TripRouteActivity extends Activity {
         return colorByRoad && loaded != null && loaded.road != null;
     }
 
-    /** The colour key under the height chart. A trip with road data also
-     * gets the two buttons that pick what the colours show. */
+    /** The colour key under the height chart. On a trip with road data a
+     * touch on the key changes what the colours show: speed, road score,
+     * speed again. No button of its own: the key is the control. */
     private void fillLegend() {
         legendBox.removeAllViews();
-        boolean road = roadColors();
-        if (loaded != null && loaded.road != null) {
-            legendBox.addView(colorButton(R.string.route_color_speed, !road, false));
-            legendBox.addView(colorButton(R.string.route_color_road, road, true));
-        }
-        legendBox.addView(road
-            ? legend(this, RoadBands.LABELS, RoadBands.colors(), "")
+        boolean canPick = loaded != null && loaded.road != null;
+        legendBox.addView(roadColors()
+            ? legend(this, RoadBands.LABELS, RoadBands.colors(), " " + getString(R.string.route_stat_road_score))
             : legend(this));
-    }
-
-    private TextView colorButton(int textRes, boolean on, boolean byRoad) {
-        TextView b = new TextView(this);
-        b.setText(textRes);
-        b.setTextSize(HEAD_BUTTON_SP);
-        b.setGravity(Gravity.CENTER);
-        b.setMinHeight(Style.dp(this, HEAD_BUTTON_H));
-        int p = Style.dp(this, HEAD_BUTTON_PAD);
-        b.setPadding(p, 0, p, 0);
-        b.setBackground(Style.card(on ? Style.ACCENT : Style.CARD_HI, this, 14));
-        b.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-        b.setTextColor(on ? Style.onFill(Style.ACCENT) : Style.TEXT);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Style.dp(this, 10);
-        lp.rightMargin = Style.dp(this, 10);
-        b.setLayoutParams(lp);
-        b.setOnClickListener(v -> {
-            if (colorByRoad == byRoad) return;
-            colorByRoad = byRoad;
-            applyColoring();
-        });
-        return b;
+        // A row a finger can hit, only when a touch does something.
+        legendBox.setMinimumHeight(canPick ? Style.dp(this, 56) : 0);
+        legendBox.setClickable(canPick);
     }
 
     /** Gives the route and the height chart the picked colours. */
