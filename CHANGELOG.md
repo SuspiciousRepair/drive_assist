@@ -15,6 +15,12 @@
   With the dashcam off it works as **Follow the sun**. Each change writes a
   line in `car-events.log`. The two light limits come from one evening of
   parked clips; noon and driving are not measured yet. Not car-tested.
+- **Trip page: colour the route by road score.** Touch the colour key under
+  the height chart to colour the route and the height chart by road score;
+  touch it again for speed. Each stretch has the colour of its own road
+  score: green is smooth, red is rough or a hard bump, grey has no
+  motion-sensor data. The touch works only on a trip that has road data.
+  Not car-tested.
 
 ## [v0.13.1] — 2026-11-30
 

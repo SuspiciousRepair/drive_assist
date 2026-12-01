@@ -113,4 +113,16 @@ public class DriveScorerTest {
         assertEquals("3-second brake maneuver counts once", 1, snap.hardBrakes);
         assertNull("finish() resets the accumulator", s.snapshot(0.3, DriveScorer.TRIP_MIN_MOVING_S));
     }
+
+    @Test public void pointRoadScoreFollowsTheTripFormula() {
+        // 60 km/h: sqrt(16.67 m/s) = 4.08. A smooth road costs nothing.
+        assertEquals(100, DriveScorer.pointRoadScore(0.2, 0.5, 60));
+        // A rough one: 2.0 / 4.08 = 0.49 -> 100 - (0.49 - 0.06) * 145 = 38.
+        assertEquals(38, DriveScorer.pointRoadScore(2.0, 2.0, 60));
+        // The same shake at a higher speed is a better road.
+        assertTrue(DriveScorer.pointRoadScore(2.0, 2.0, 120) > 38);
+        // A bump strike is the worst road, whatever the rest.
+        assertEquals(0, DriveScorer.pointRoadScore(0.2, DriveScorer.BUMP_PEAK_Z + 0.1, 60));
+        assertEquals(0, DriveScorer.pointRoadScore(0.2, -DriveScorer.BUMP_PEAK_Z - 0.1, 60));
+    }
 }

@@ -24,6 +24,10 @@ public final class DriveScorer {
     static final float HARD_CORNER_MEAN_Y = 2.2f;
     static final float REGEN_KW_THRESHOLD = -3.0f;
 
+    /** Speed-normalized vertical RMS that still costs nothing, and the
+     * points lost for each unit above it. */
+    static final double ROAD_RMS_FREE = 0.06, ROAD_RMS_GAIN = 145.0;
+
     private static final int BUMP_DEBOUNCE_S = 2;
     private static final int EVENT_DEBOUNCE_S = 3;
     private static final int MIN_REGEN_SLOW_S = 10;
@@ -150,7 +154,7 @@ public final class DriveScorer {
         double avgNormRms = sumNormRmsZ / movingSeconds;
         double bumpsPerKm = roadBumps / Math.max(km, 0.5);
         int roadScore = clampScore(100.0
-            - Math.max(0.0, avgNormRms - 0.06) * 145.0
+            - Math.max(0.0, avgNormRms - ROAD_RMS_FREE) * ROAD_RMS_GAIN
             - bumpsPerKm * 3.0);
 
         double avgJerk = jerkSeconds > 0 ? (sumJerk / jerkSeconds) : 0.0;
@@ -175,6 +179,16 @@ public final class DriveScorer {
         Snapshot s = snapshot(odoDistanceKm, minMovingSeconds);
         reset();
         return s;
+    }
+
+    /** Road score (0-100) of one stretch of road: the trip's roughness
+     * formula on one route point (trip_point.road_rms_z, road_peak_z, in
+     * m/s^2). A stretch with a bump strike is 0. Used to colour the route. */
+    public static int pointRoadScore(double rmsZ, double peakZ, double speedKmh) {
+        if (Math.abs(peakZ) > BUMP_PEAK_Z) return 0;
+        double vMps = Math.max(speedKmh / 3.6, 4.0);
+        return clampScore(100.0
+            - Math.max(0.0, rmsZ / Math.sqrt(vMps) - ROAD_RMS_FREE) * ROAD_RMS_GAIN);
     }
 
     private static int clampScore(double v) {

@@ -156,4 +156,29 @@ public class RouteGeometryTest {
             assertTrue("point " + i, d < 2.0 + 1e-3);
         }
     }
+
+    @Test public void bandAgainstAnyLimits() {
+        double[] limits = {20, 40, 60};
+        assertEquals(0, RouteGeometry.band(0, limits));
+        assertEquals(1, RouteGeometry.band(20, limits));
+        assertEquals(3, RouteGeometry.band(99, limits));
+        assertEquals("no data is a band of its own", 4, RouteGeometry.band(Double.NaN, limits));
+    }
+
+    @Test public void bandRunsAgainstAnyLimitsCutAtNoData() {
+        double[] limits = {20, 40, 60};
+        double[] v = {0, 0, 0, Double.NaN, Double.NaN, 70, 70};
+        // Segments: 0-1, 1-2 good; 2-3, 3-4, 4-5 no data; 5-6 worst.
+        assertArrayEquals(new int[]{0, 2, 5, 6}, RouteGeometry.bandRuns(v, limits));
+        assertEquals(0, RouteGeometry.segmentBand(v, 0, limits));
+        assertEquals(4, RouteGeometry.segmentBand(v, 2, limits));
+        assertEquals(3, RouteGeometry.segmentBand(v, 5, limits));
+    }
+
+    @Test public void speedBandsAreTheSameThroughTheLimits() {
+        double[] limits = com.geely.drivemem.sensors.SpeedBuckets.limits();
+        for (double kmh : new double[]{0, 39.9, 40, 79.9, 80, 119.9, 120, 200}) {
+            assertEquals(RouteGeometry.band(kmh), RouteGeometry.band(kmh, limits));
+        }
+    }
 }

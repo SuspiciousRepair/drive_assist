@@ -114,6 +114,13 @@ eventos, o mapa marca cada pancada forte e o **(i)** explica as notas. Viagens
 gravadas antes de as notas existirem, e viagens com menos de 20 segundos em
 movimento, não têm nota.
 
+**Cores da rota.** A rota e o gráfico de altura são coloridos pela velocidade.
+Numa viagem com dados do piso, toque na legenda de cores abaixo do gráfico de
+altura para colorir pela **nota de piso**; toque de novo para a velocidade. Com
+a nota de piso, cada trecho tem a cor da sua própria nota, do verde (liso) ao
+vermelho (ruim, ou uma pancada forte); cinza é um trecho que o sensor de
+movimento não mediu. A escolha vale para as próximas viagens que você abrir.
+
 Toque no mapa ao lado das sessões para ver **todas as rotas em uma imagem**,
 do dia, semana, mês ou ano que você está vendo. As rotas
 são gravadas em **Config → Sistema** (ligado por padrão) e ficam no carro. Dá

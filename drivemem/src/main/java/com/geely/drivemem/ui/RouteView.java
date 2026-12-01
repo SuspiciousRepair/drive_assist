@@ -84,10 +84,14 @@ public class RouteView extends View {
     // The thick layer: the one trip, or the selected one. One path per
     // speed bucket, so a frame costs the same with one trip or a thousand.
     private final Path casingPath = new Path();
-    private final Path[] bucketPaths = newPaths();
+    private Path[] bucketPaths = newPaths(SpeedBuckets.COUNT);
     // The thin layer: every trip, in many-trips mode only.
-    private final Path[] allPaths = newPaths();
-    private final int[] colors;
+    private Path[] allPaths = newPaths(SpeedBuckets.COUNT);
+    private final int[] speedColors;
+    private final double[] speedLimits = SpeedBuckets.limits();
+    // Set by setColorBy: values, limits and colours other than speed.
+    private double[] colorVal, colorLimits;
+    private int[] colorColors;
     private final float thick, thin;
     private int markA = -1, markB = -1;   // start and end point of the thick trip
     private float barPx;
@@ -113,7 +117,7 @@ public class RouteView extends View {
         }
         thick = Style.dp(c, 6);
         thin = Style.dp(c, 3);
-        colors = SpeedBucketColors.get();
+        speedColors = SpeedBucketColors.get();
         // A dark edge under the colour, so the line reads on any theme.
         casing.setStrokeWidth(Style.dp(c, 10));
         casing.setColor(0x99000000);
@@ -271,11 +275,31 @@ public class RouteView extends View {
         tollYm = java.util.Arrays.copyOfRange(xy[1], n + m + k, n + m + k + tl);
     }
 
-    private static Path[] newPaths() {
-        Path[] p = new Path[SpeedBuckets.COUNT];
+    private static Path[] newPaths(int count) {
+        Path[] p = new Path[count];
         for (int i = 0; i < p.length; i++) p[i] = new Path();
         return p;
     }
+
+    /** Colours the line by other values than speed: one value per route
+     * point, rising limits (RouteGeometry.band) and one colour per band,
+     * plus one for "no data" (NaN). Null values: back to speed. Values of
+     * another length than the route are not used. */
+    public void setColorBy(double[] values, double[] limits, int[] bandColors) {
+        colorVal = values; colorLimits = limits; colorColors = bandColors;
+        int count = Math.max(SpeedBuckets.COUNT, bandColors == null ? 0 : bandColors.length);
+        if (count != bucketPaths.length) {
+            bucketPaths = newPaths(count);
+            allPaths = newPaths(count);
+        }
+        rebuild();
+        invalidate();
+    }
+
+    private boolean custom() { return colorVal != null && colorVal.length == speed.length; }
+    private double[] bandVal() { return custom() ? colorVal : speed; }
+    private double[] bandLimits() { return custom() ? colorLimits : speedLimits; }
+    private int[] bandColors() { return custom() ? colorColors : speedColors; }
 
     /** Shows a single labeled pin on the map (e.g. an incident location). Clears any routes. */
     public void setLocationPin(double lat, double lon, String label) {
@@ -371,10 +395,11 @@ public class RouteView extends View {
     /** Adds the points a..b (one trip) to one path per speed bucket, and
      * to casing when it is not null. */
     private void addTrip(int a, int b, Path[] byBucket, Path casingTo) {
-        int[] runs = RouteGeometry.bandRuns(speed, a, b);
+        double[] val = bandVal(), limits = bandLimits();
+        int[] runs = RouteGeometry.bandRuns(val, a, b, limits);
         for (int j = 0; j + 1 < runs.length; j++) {
             int[] keep = RouteGeometry.decimate(sx, sy, runs[j], runs[j + 1], DECIMATE_PX);
-            Path p = byBucket[RouteGeometry.segmentBand(speed, runs[j])];
+            Path p = byBucket[RouteGeometry.segmentBand(val, runs[j], limits)];
             p.moveTo(sx[keep[0]], sy[keep[0]]);
             if (j == 0 && casingTo != null) casingTo.moveTo(sx[keep[0]], sy[keep[0]]);
             for (int k = 1; k < keep.length; k++) {
@@ -522,9 +547,10 @@ public class RouteView extends View {
             }
         }
 
+        int[] colors = bandColors();
         if (many) {
             line.setStrokeWidth(thin);
-            for (int j = 0; j < allPaths.length; j++) {
+            for (int j = 0; j < allPaths.length && j < colors.length; j++) {
                 line.setColor(colors[j]);
                 if (markA >= 0) line.setAlpha(FAINT);
                 c.drawPath(allPaths[j], line);
@@ -533,7 +559,7 @@ public class RouteView extends View {
         if (markA >= 0) {
             c.drawPath(casingPath, casing);
             line.setStrokeWidth(thick);
-            for (int j = 0; j < bucketPaths.length; j++) {
+            for (int j = 0; j < bucketPaths.length && j < colors.length; j++) {
                 line.setColor(colors[j]);
                 c.drawPath(bucketPaths[j], line);
             }

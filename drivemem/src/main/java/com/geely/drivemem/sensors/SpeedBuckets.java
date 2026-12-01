@@ -12,6 +12,9 @@ public final class SpeedBuckets {
 
     public static final int COUNT = LIMITS.length + 1;
 
+    /** A copy of the limits, for code that bands other values the same way. */
+    public static double[] limits() { return LIMITS.clone(); }
+
     /** Text of each bucket, km/h, without the unit. */
     public static final String[] LABELS = {"0–40", "40–80", "80–120", "120+"};
 
