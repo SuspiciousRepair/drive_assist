@@ -7,11 +7,13 @@ package com.geely.drivemem.car;
  * - VHAL 557887630 (int) and 557884450 (float) carry the same value (read
  *   side by side on the car, 2026-12-01).
  * - Seen on a drive in traffic with adaptive cruise, 2026-12-01:
- *   0 = off; 2 = armed, car stopped; 3 = on, green icon, the car sets the
- *   speed; 6 = on, the car has stopped behind traffic (first 10 s);
+ *   0 = off; 1 and 2 = armed, not on (2 while stopped and for 2 s after
+ *   the brake pedal ended cruise at 28 km/h, then 1; what tells them apart
+ *   is not known); 3 = on, green icon, the car sets the speed; 6 = on, the car has stopped behind traffic (first 10 s);
  *   7 = on, still stopped after those 10 s; 5 = on, seen for 2 to 4 s as
  *   the car moves off and once at 19 km/h (meaning not known).
- * - 1 = armed (white icon) is from an older drive; 4 was never seen.
+ * - 4 was never seen. The brake pedal signal stays 0 while the car slows
+ *   itself with cruise control on.
  * So 1 and 2 are armed, and 3 to 7 mean cruise control is on.
  *
  * The poll runs only while the motion sensor stream runs (out of Park, CAN
