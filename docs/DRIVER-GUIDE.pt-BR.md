@@ -29,7 +29,8 @@ A tela inicial foi feita para uso rápido enquanto você dirige:
 - você também pode deslizar três dedos para ajustar o clima, sem procurar um
   botão. Veja [Gestos com os dedos](#gestos-com-os-dedos);
 - botões grandes fazem resfriar, aquecer, recirculação e abrir um vão nos vidros;
-- um botão do desembaçador traseiro pode ficar junto deles: ligue em Config → Elementos;
+- você escolhe o que fazem os botões abaixo de resfriar e aquecer, até três:
+  veja **Botões do cartão Clima** em [Gestos com os dedos](#gestos-com-os-dedos);
 - com o CarPlay ou o Android Auto conectado, um botão de celular aparece na
   barra esquerda. Toque nele para ir à tela do celular. Ele não aparece no
   Modo Valet;
@@ -364,16 +365,17 @@ Equipamento do carro** mostra os mesmos valores em qualquer carro.
 
 ## Gestos com os dedos
 
-Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um e dois dedos
-funcionam como sempre. Comece o gesto longe das bordas da tela.
+Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um dedo
+funciona como sempre. Comece o gesto longe das bordas da tela.
+
+Você escolhe o que cada gesto faz. No começo:
 
 | Gesto | O que faz |
 |---|---|
-| 3 dedos para cima / baixo | A temperatura do carro sobe / desce 1 °C |
+| 3 dedos para cima / baixo | Mais quente / mais frio: a temperatura do carro sobe / desce 1 °C |
 | 3 dedos para a direita / esquerda | O ventilador do carro sobe / desce um nível |
 | 4 dedos para o lado | Troca o Drive Assist e o CarPlay ou Android Auto |
-| Toque com 4 dedos | O que você escolher (nada no começo) |
-| Toque com 5 dedos | O que você escolher (nada no começo) |
+| Todos os outros gestos | Nada |
 
 Ajuste em **Config → Gestos**:
 
@@ -383,21 +385,34 @@ Ajuste em **Config → Gestos**:
   também move o mapa. Isso precisa de um leitor pequeno que o ModeHelper
   inicia como root (veja [Segurança do ADB e do root](ADB-ROOT-SAFETY.pt-BR.md)).
   Depois de ligar, pode levar um minuto para começar. Vem desligado.
-- **Deslizar ajusta** escolhe o que os 3 dedos mudam: **Clima do carro** (a
-  temperatura e o ventilador, como na tela de clima do próprio carro) ou
-  **Régua de conforto** (para cima é uma marca mais quente, para baixo uma
-  marca mais fria; direita e esquerda não fazem nada).
-- **Deslizar 4 dedos para o lado** liga ou desliga a troca com o CarPlay ou
-  o Android Auto (o que estiver conectado). No Drive Assist, o gesto abre a
-  tela do celular quando há um celular conectado. Na tela de outro app, ele
-  volta para o Drive Assist.
-- **Toque com 4 dedos** e **Toque com 5 dedos** fazem uma ação cada: o
-  desembaçador traseiro, a recirculação, abrir um vão nos vidros, desligar o
-  clima, Turbo, Regeneração, silenciar o AVAS, um clipe da dashcam, abrir o
-  CarPlay ou Android Auto, ou abrir o Drive Assist. O toque é rápido, com todos os dedos
-  juntos, sem mover. O Turbo só aparece com o Turbo ligado em Config. O clipe
-  da dashcam só aparece em carro com câmeras. Desligar o clima só desliga o
-  clima.
+- **Essas ações ajustam** escolhe o que Mais quente, Mais frio e as ações do
+  ventilador mudam: **Clima do carro** (a temperatura e o ventilador, como na
+  tela de clima do próprio carro) ou **Régua de conforto** (uma marca mais
+  quente ou mais fria; as ações do ventilador não fazem nada).
+- **3 dedos**, **4 dedos** e **5 dedos** têm cinco gestos cada: deslizar para
+  cima, para baixo, para a esquerda e para a direita, e um toque. O toque é
+  rápido, com todos os dedos juntos, sem mover.
+- **2 dedos** tem um toque, pinçar para dentro (os dedos se aproximam) e
+  pinçar para fora. Funcionam só nas telas do Drive Assist, porque outros
+  apps usam dois dedos. Enquanto um deles tiver uma ação, um toque com dois
+  dedos em uma tela do Drive Assist é um gesto e não chega aos botões
+  embaixo dele.
+- Cada gesto faz uma ação: Mais quente, Mais frio, Mais ventilador, Menos
+  ventilador, a recirculação, o desembaçador traseiro, abrir um vão nos
+  vidros, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
+  da dashcam, trocar com o CarPlay ou Android Auto, abrir o CarPlay ou
+  Android Auto, abrir o Drive Assist, ou nada. O Turbo só aparece com o
+  Turbo ligado em Config. O clipe da dashcam só aparece em carro com
+  câmeras. Desligar o clima só desliga o clima. A troca abre a tela do
+  celular a partir do Drive Assist quando há um celular conectado, e volta
+  para o Drive Assist a partir da tela de outro app.
+- **Botões do cartão Clima** escolhe os botões abaixo de resfriar e aquecer
+  no cartão Clima: **Botão 1** (a recirculação no começo), **Botão 2**
+  (abrir um vão nos vidros no começo) e **Botão 3** (nada no começo). Um
+  botão pode ser a recirculação, abrir um vão nos vidros, o desembaçador
+  traseiro, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
+  da dashcam, abrir o CarPlay ou Android Auto, ou nada. Um botão em "nada"
+  não aparece. No Modo Valet só aparecem os botões do clima.
 
 ## Mais coisas que dá para fazer
 

@@ -26,12 +26,20 @@ import java.util.List;
  * What each finished gesture does. One place for our screens
  * ({@link GestureWindow}) and for the root reader ({@link GestureLink}).
  *
- * - 3 fingers up / down: the car's temperature 1 C up / down, or, with
- *   Config's "Drive Assist ruler" choice, one ruler mark warmer / cooler.
+ * Every gesture runs the action the owner picked for it in Config, from one
+ * list ({@link #choices}). The same list (less what makes no sense on a
+ * button) fills the switch tiles of the Climate card ({@link #buttonSlots}).
+ * One setting per gesture: the key is the gesture's name.
+ *
+ * At first ({@link #defaultFor}):
+ * - 3 fingers up / down: warmer / cooler. That is the car's temperature 1 C
+ *   up / down, or, with Config's "Comfort ruler" choice, one ruler mark.
  * - 3 fingers right / left: the car's fan one level up / down (car mode only;
  *   the ruler has no second axis).
  * - 4 fingers sideways: Drive Assist and CarPlay (or Android Auto) swap places.
- * - 4 / 5 fingers tapped: the action picked in Config (none by default).
+ * - everything else: nothing.
+ *
+ * Two-finger gestures (tap, pinch) exist only on our own screens.
  *
  * Valet Mode turns them all off ({@link #active}).
  *
@@ -41,8 +49,13 @@ import java.util.List;
 public final class GestureActions {
     static final String TAG = CarAccess.TAG;
 
-    // The actions a 4- or 5-finger tap can run (Prefs value = the id).
+    // The actions a gesture or a Climate card button can run (Prefs value = the id).
     public static final String NONE = "none";
+    public static final String TEMP_UP = "temp_up";
+    public static final String TEMP_DOWN = "temp_down";
+    public static final String FAN_UP = "fan_up";
+    public static final String FAN_DOWN = "fan_down";
+    public static final String SWAP = "carplay_swap";
     public static final String REAR_DEFROST = "rear_defrost";
     public static final String RECIRC = "recirc";
     public static final String PURGE = "purge";
@@ -54,20 +67,102 @@ public final class GestureActions {
     public static final String CARPLAY = "carplay";
     public static final String HOME = "home";
 
-    private static final String[] ALL = {NONE, REAR_DEFROST, RECIRC, PURGE, CLIMATE_OFF,
-            TURBO, REGEN, AVAS, DASHCAM_CLIP, CARPLAY, HOME};
+    private static final String[] ALL = {NONE, TEMP_UP, TEMP_DOWN, FAN_UP, FAN_DOWN,
+            RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
+            TURBO, REGEN, AVAS, DASHCAM_CLIP, SWAP, CARPLAY, HOME};
+    /** What a Climate card button can be. Not the rest: the card has its own
+     * warmer / cooler tiles, and the card is already Drive Assist's screen. */
+    private static final String[] BUTTONS = {NONE, RECIRC, PURGE, REAR_DEFROST, CLIMATE_OFF,
+            TURBO, REGEN, AVAS, DASHCAM_CLIP, CARPLAY};
+    /** The Climate card has this many switch tiles. */
+    public static final int BUTTON_SLOTS = 3;
 
     /** One window purge for the process: it remembers which glass it opened. */
     private static final Purge purge = new Purge();
 
     private GestureActions() {}
 
-    /** The tap actions this car can run, in Config's order. What the car
+    /** The actions this car can run, in Config's order. What the car
      * cannot do is left out (Turbo off in Config, a trim without cameras). */
-    public static List<String> tapChoices(Context ctx) {
+    public static List<String> choices(Context ctx) {
         List<String> out = new ArrayList<>();
         for (String a : ALL) if (available(ctx, a)) out.add(a);
         return out;
+    }
+
+    /** The same, for a Climate card button. */
+    public static List<String> buttonChoices(Context ctx) {
+        List<String> out = new ArrayList<>();
+        for (String a : BUTTONS) if (available(ctx, a)) out.add(a);
+        return out;
+    }
+
+    /** The action a gesture has before the owner picks one: what it did
+     * before every gesture had a choice. carplaySwipe is the old switch of
+     * the 4-finger sideways swipe, for an owner who turned it off. */
+    static String defaultFor(int gesture, boolean carplaySwipe) {
+        switch (gesture) {
+            case FingerGestures.SWIPE3_UP: return TEMP_UP;
+            case FingerGestures.SWIPE3_DOWN: return TEMP_DOWN;
+            case FingerGestures.SWIPE3_RIGHT: return FAN_UP;
+            case FingerGestures.SWIPE3_LEFT: return FAN_DOWN;
+            case FingerGestures.SWIPE4_LEFT:
+            case FingerGestures.SWIPE4_RIGHT: return carplaySwipe ? SWAP : NONE;
+            default: return NONE;
+        }
+    }
+
+    /** The action the owner has on a gesture. */
+    public static String actionFor(Context ctx, int gesture) {
+        return Prefs.getGestureAction(ctx, FingerGestures.name(gesture),
+            defaultFor(gesture, Prefs.getGesturesCarplaySwipe(ctx)));
+    }
+
+    public static void setActionFor(Context ctx, int gesture, String action) {
+        Prefs.setGestureAction(ctx, FingerGestures.name(gesture), action);
+    }
+
+    /** True while a two-finger gesture has an action: only then our screens
+     * take two-finger touches for themselves. */
+    public static boolean wantsTwoFingers(Context ctx) {
+        return !NONE.equals(actionFor(ctx, FingerGestures.TAP2))
+            || !NONE.equals(actionFor(ctx, FingerGestures.PINCH_IN))
+            || !NONE.equals(actionFor(ctx, FingerGestures.PINCH_OUT));
+    }
+
+    /** The action of Climate card button `slot` (1..BUTTON_SLOTS): at first
+     * recirculation, the window purge, and the rear defroster when the old
+     * "rear defroster button" switch was on. */
+    public static String buttonAction(Context ctx, int slot) {
+        String def = slot == 1 ? RECIRC : slot == 2 ? PURGE
+            : Prefs.getRearDefrostTile(ctx) ? REAR_DEFROST : NONE;
+        return Prefs.getClimateButton(ctx, slot, def);
+    }
+
+    /** The tiles the Climate card shows, in order, for what the owner
+     * picked: no "nothing", no action twice, nothing this car cannot do, and
+     * in Valet Mode only the climate ones (Valet hides Turbo, Regen, AVAS,
+     * the dashcam and the phone). */
+    public static List<String> buttonSlots(Context ctx) {
+        String[] picked = new String[BUTTON_SLOTS];
+        for (int i = 0; i < BUTTON_SLOTS; i++) picked[i] = buttonAction(ctx, i + 1);
+        List<String> out = new ArrayList<>();
+        for (String a : slotsFor(picked, ValetSession.isActive(ctx))) if (available(ctx, a)) out.add(a);
+        return out;
+    }
+
+    static List<String> slotsFor(String[] picked, boolean valet) {
+        List<String> out = new ArrayList<>();
+        for (String a : picked) {
+            if (a == null || NONE.equals(a) || out.contains(a)) continue;
+            if (valet && !isClimate(a)) continue;
+            out.add(a);
+        }
+        return out;
+    }
+
+    private static boolean isClimate(String a) {
+        return RECIRC.equals(a) || PURGE.equals(a) || REAR_DEFROST.equals(a) || CLIMATE_OFF.equals(a);
     }
 
     static boolean available(Context ctx, String a) {
@@ -90,35 +185,9 @@ public final class GestureActions {
     /** Runs a finished gesture ({@link FingerGestures} result) as the owner set it. */
     public static void run(Context ctx, int gesture) {
         final Context app = ctx.getApplicationContext();
-        if (!active(app)) return;
-        boolean ruler = Prefs.GESTURES_CLIMATE_RULER.equals(Prefs.getGesturesClimate(app));
+        if (!active(app) || !FingerGestures.isGesture(gesture)) return;
         Log.i(TAG, "gesture: " + FingerGestures.name(gesture));
-        switch (gesture) {
-            case FingerGestures.SWIPE3_UP:
-                if (ruler) ComfortHub.get(app).tap(-1); else ComfortHub.get(app).nudge(+1f, 0);
-                break;
-            case FingerGestures.SWIPE3_DOWN:
-                if (ruler) ComfortHub.get(app).tap(+1); else ComfortHub.get(app).nudge(-1f, 0);
-                break;
-            case FingerGestures.SWIPE3_RIGHT:
-                if (!ruler) ComfortHub.get(app).nudge(0, +1);
-                break;
-            case FingerGestures.SWIPE3_LEFT:
-                if (!ruler) ComfortHub.get(app).nudge(0, -1);
-                break;
-            case FingerGestures.SWIPE4_LEFT:
-            case FingerGestures.SWIPE4_RIGHT:
-                if (Prefs.getGesturesCarplaySwipe(app)) swapCarplay(app);
-                break;
-            case FingerGestures.TAP4:
-                runTap(app, Prefs.getGestureTap(app, 4));
-                break;
-            case FingerGestures.TAP5:
-                runTap(app, Prefs.getGestureTap(app, 5));
-                break;
-            default:
-                break;
-        }
+        runAction(app, actionFor(app, gesture));
     }
 
     /** Drive Assist on screen: CarPlay or Android Auto comes up (when one is connected).
@@ -131,10 +200,28 @@ public final class GestureActions {
         }
     }
 
-    static void runTap(Context app, String a) {
+    /** Runs one action of the list. Also the Climate card's plain buttons. */
+    public static void runAction(Context ctx, String a) {
+        final Context app = ctx.getApplicationContext();
         if (a == null || NONE.equals(a) || !available(app, a)) return;
         final CarActor car = CarActor.get(app);
+        boolean ruler = Prefs.GESTURES_CLIMATE_RULER.equals(Prefs.getGesturesClimate(app));
         switch (a) {
+            case TEMP_UP:
+                if (ruler) ComfortHub.get(app).tap(-1); else ComfortHub.get(app).nudge(+1f, 0);
+                break;
+            case TEMP_DOWN:
+                if (ruler) ComfortHub.get(app).tap(+1); else ComfortHub.get(app).nudge(-1f, 0);
+                break;
+            case FAN_UP:
+                if (!ruler) ComfortHub.get(app).nudge(0, +1);
+                break;
+            case FAN_DOWN:
+                if (!ruler) ComfortHub.get(app).nudge(0, -1);
+                break;
+            case SWAP:
+                swapCarplay(app);
+                break;
             case REAR_DEFROST:
                 car.runOnCarThread(() -> {
                     Boolean on = car.rawAccess().readRearDefrost();

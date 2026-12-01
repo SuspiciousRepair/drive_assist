@@ -93,7 +93,11 @@ public class ComfortActivity extends Activity {
     private boolean recircOn = false;
     private android.widget.ImageView windDirIcon;
     private android.widget.ImageView rearDefrostIcon;
-    private android.widget.ImageView rearDefrostBtn;   // the optional third switch tile
+    private android.widget.ImageView rearDefrostBtn;   // a switch tile, when a button slot has it
+    /** The Climate card's switch tiles: what Config > Gestures picked for its
+     * buttons (GestureActions.buttonSlots), and that list as built. */
+    private LinearLayout switchRow;
+    private String switchSlotsAtBuild;
     private int currentWindDir = 0;
     private boolean rearDefrostOn = false;
     // Status sidebar (left edge): connection state only, no
@@ -644,9 +648,12 @@ public class ComfortActivity extends Activity {
         c.addView(askRow);
         Style.gap(c, this, 18);
 
-        // Switch row: recirculation and the window purge, now living with the
-        // climate conversation instead of a separate commands column.
-        LinearLayout switchRow = new LinearLayout(this);
+        // Switch row: at first recirculation and the window purge, living with
+        // the climate conversation instead of a separate commands column. The
+        // owner picks what each tile is (Config > Gestures): the three tiles
+        // with a state are built here in any case, and fillSwitchRow() puts
+        // the picked ones in the row.
+        switchRow = new LinearLayout(this);
         switchRow.setOrientation(LinearLayout.HORIZONTAL);
         recircBtn = iconSwitchTile(R.drawable.ic_hvac_cycle_on, 10);
         recircBtn.setOnClickListener(v -> {
@@ -661,7 +668,6 @@ public class ComfortActivity extends Activity {
                 });
             });
         });
-        switchRow.addView(recircBtn, tileLp(96, 0));
         purgeBtn = iconSwitchTile(R.drawable.ic_window_lower, 7);
         purgeBtn.setOnClickListener(v -> {
             purgeBtn.setEnabled(false);      // the glass takes seconds; one press is one move
@@ -688,10 +694,8 @@ public class ComfortActivity extends Activity {
                 });
             });
         });
-        switchRow.addView(purgeBtn, tileLp(96, 14));
-        // Third tile, only when Config > Elements asks for it: the rear
-        // defroster. Without it the footer icon below shows the state, but
-        // can only turn the defroster off.
+        // The rear defroster. Without its tile the footer icon below shows the
+        // state, but can only turn the defroster off.
         rearDefrostBtn = iconSwitchTile(R.drawable.ic_hvac_rear_defrost, 10);
         rearDefrostBtn.setOnClickListener(v -> {
             final boolean want = !rearDefrostOn;
@@ -705,7 +709,7 @@ public class ComfortActivity extends Activity {
                 });
             });
         });
-        switchRow.addView(rearDefrostBtn, tileLp(96, 14));
+        fillSwitchRow();
         c.addView(switchRow);
         Style.gap(c, this, 18);
 
@@ -2816,6 +2820,42 @@ public class ComfortActivity extends Activity {
         return v;
     }
 
+    /** Puts the picked tiles in the Climate card's switch row, in order. */
+    private void fillSwitchRow() {
+        java.util.List<String> slots = com.geely.drivemem.gesture.GestureActions.buttonSlots(this);
+        switchSlotsAtBuild = slots.toString();
+        switchRow.removeAllViews();
+        for (String action : slots) {
+            switchRow.addView(switchTile(action), tileLp(96, switchRow.getChildCount() == 0 ? 0 : 14));
+        }
+        switchRow.setVisibility(slots.isEmpty() ? View.GONE : View.VISIBLE);
+        setRearDefrost(rearDefrostOn);   // its footer icon shows only while its tile is not in the row
+    }
+
+    /** The tile of one action: the three with a state of their own, else a
+     * plain tile that runs the action (the same code as a finger gesture). */
+    private View switchTile(String action) {
+        switch (action) {
+            case com.geely.drivemem.gesture.GestureActions.RECIRC: return recircBtn;
+            case com.geely.drivemem.gesture.GestureActions.PURGE: return purgeBtn;
+            case com.geely.drivemem.gesture.GestureActions.REAR_DEFROST: return rearDefrostBtn;
+            default: break;
+        }
+        int icon;
+        switch (action) {
+            case com.geely.drivemem.gesture.GestureActions.TURBO: icon = R.drawable.ic_flash; break;
+            case com.geely.drivemem.gesture.GestureActions.REGEN: icon = R.drawable.ic_regen_mid; break;
+            case com.geely.drivemem.gesture.GestureActions.AVAS: icon = R.drawable.ic_volume_off; break;
+            case com.geely.drivemem.gesture.GestureActions.DASHCAM_CLIP: icon = R.drawable.ic_dashcam; break;
+            case com.geely.drivemem.gesture.GestureActions.CARPLAY: icon = R.drawable.ic_phone_projection; break;
+            default: icon = R.drawable.ic_close; break;   // climate off
+        }
+        android.widget.ImageView v = iconSwitchTile(icon, 24);
+        v.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        v.setOnClickListener(view -> com.geely.drivemem.gesture.GestureActions.runAction(this, action));
+        return v;
+    }
+
     // Vector icon ask tile: like iconSwitchTile but with a tap listener for
     // climate direction changes (cooler/warmer). Color is applied as a tint
     // filter (PorterDuff.Mode.SRC_IN).
@@ -3652,6 +3692,11 @@ public class ComfortActivity extends Activity {
         // build of this screen, same as a theme change
         if (Prefs.getTurboEnabled(this) != turboEnabledAtBuild) { recreate(); return; }
         if (!turboSlotsFromPrefs().equals(turboSlotsAtBuild)) { recreate(); return; }
+        // The Climate card's buttons changed in Config (or Valet Mode did): the row only.
+        if (switchRow != null
+                && !com.geely.drivemem.gesture.GestureActions.buttonSlots(this).toString().equals(switchSlotsAtBuild)) {
+            fillSwitchRow();
+        }
         if (Prefs.getDriveCardEnabled(this) != driveCardEnabledAtBuild) { recreate(); return; }
         setRearDefrost(rearDefrostOn);   // the tile's Config switch may have changed
         // Same mistake as the skyline comment above describes, made fresh:
@@ -3962,11 +4007,10 @@ public class ComfortActivity extends Activity {
     private void setRearDefrost(boolean on) {
         rearDefrostOn = on;
         if (rearDefrostIcon == null || rearDefrostBtn == null) return;
-        // One place shows it: the tile when Config > Elements turned it on,
-        // else the small footer icon, which is there only while it is on.
-        // Read here, not cached: onResume calls this after a Config change.
-        boolean tile = Prefs.getRearDefrostTile(this);
-        rearDefrostBtn.setVisibility(tile ? View.VISIBLE : View.GONE);
+        // One place shows it: the tile when a button slot has it (Config >
+        // Gestures), else the small footer icon, which is there only while it
+        // is on.
+        boolean tile = rearDefrostBtn.getParent() != null;
         rearDefrostIcon.setVisibility(!tile && on ? View.VISIBLE : View.GONE);
         int accent = Style.FOLLOW_AMBIENT ? lastAmbient : Style.ACCENT;
         if (accent == 0) accent = Style.ACCENT;

@@ -132,8 +132,9 @@ mark.
 * The first tap after a quiet minute reads the car first, so a car that woke
   with its own climate is not treated as "off".
 * Every 30 s the ruler reads the car and follows a hand change.
-* A three-finger swipe (`ComfortRuler.nudge`, with **Swipes set: Car
-  climate** in Config > Gestures) writes one step of the car's own setting,
+* A Warmer, Cooler or fan gesture (`ComfortRuler.nudge`, with **These
+  actions set: Car climate** in Config > Gestures; at first the
+  three-finger swipes) writes one step of the car's own setting,
   not a mark: up or down sets the temperature by 1 °C, in whole degrees from
   17 to 32 °C; right or left sets the fan one level. A quick second swipe
   starts from the value just asked for. The ruler reads the car back 1.5 s

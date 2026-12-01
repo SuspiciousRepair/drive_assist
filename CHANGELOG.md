@@ -3,6 +3,20 @@
 ## [Unreleased]
 
 ### Added
+- **Every finger gesture has an action you pick (Config → Gestures).**
+  Three, four and five fingers each have a swipe up, down, left and right,
+  and a tap. Two fingers have a tap, pinch in and pinch out, on Drive
+  Assist screens only (other apps use two fingers themselves). Each one
+  runs one action from the same list, which now also has Warmer, Cooler,
+  Fan up, Fan down and the swap with CarPlay or Android Auto. Nothing
+  changes until you pick: the 3-finger swipes and the 4-finger sideways
+  swipe do what they did, and the new gestures do nothing. Not car-tested.
+- **Climate card buttons you pick (Config → Gestures).** The buttons under
+  cooling and heating can each be recirculation, the window purge, the rear
+  defroster, climate off, Turbo, Regen, AVAS mute, a dashcam clip, or open
+  CarPlay or Android Auto. There are three; one set to nothing does not
+  show. This takes the place of "Rear defroster button on the Climate card"
+  in Config → Elements: if you had it on, it is Button 3. Not car-tested.
 - **Trip page: colour the route by road score.** Touch the colour key under
   the height chart to colour the route and the height chart by road score;
   touch it again for speed. Each stretch has the colour of its own road

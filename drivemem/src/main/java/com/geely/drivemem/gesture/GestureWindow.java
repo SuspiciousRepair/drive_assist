@@ -23,7 +23,8 @@ import android.view.accessibility.AccessibilityEvent;
  * (and before ComfortActivity's Extra dark). From the third finger on the
  * touch is ours: the Activity gets an ACTION_CANCEL, so a finger that landed
  * on a button or on the ruler bar does nothing there, and the rest of the
- * touch never reaches it. One and two fingers pass untouched.
+ * touch never reaches it. One finger passes untouched; two fingers too,
+ * unless the owner put an action on a two-finger gesture.
  *
  * On other apps' screens the root reader ({@link TouchDaemon}) does the same
  * job; {@link GestureLink} ignores it while one of our screens is up, so a
@@ -65,14 +66,18 @@ public final class GestureWindow implements Window.Callback {
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
         // Off (Config switch, or Valet Mode): every finger goes to the screen as usual.
-        if (action == MotionEvent.ACTION_DOWN) on = GestureActions.active(ctx);
+        if (action == MotionEvent.ACTION_DOWN) {
+            on = GestureActions.active(ctx);
+            if (on) gestures.setTwoFingers(GestureActions.wantsTwoFingers(ctx));
+        }
         if (!on) return inner.dispatchTouchEvent(e);
 
         int n = e.getPointerCount();
         float x = 0, y = 0;
         for (int i = 0; i < n; i++) { x += e.getX(i); y += e.getY(i); }
         int h = ctx.getResources().getDisplayMetrics().heightPixels;
-        int r = gestures.feed(action, n, x / n, y / n, h, e.getEventTime());
+        float spread = n == 2 ? (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)) : 0;
+        int r = gestures.feed(action, n, x / n, y / n, spread, h, e.getEventTime());
         if (r == FingerGestures.PASS) return inner.dispatchTouchEvent(e);
         if (r == FingerGestures.CLAIM) {
             MotionEvent c = MotionEvent.obtain(e);

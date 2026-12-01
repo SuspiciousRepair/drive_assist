@@ -64,7 +64,7 @@ public final class GestureLink {
                 for (String line; (line = r.readLine()) != null; ) {
                     if (!line.startsWith("g ")) continue;
                     final int g = FingerGestures.fromName(line.substring(2).trim());
-                    if (!FingerGestures.isGesture(g) || !wanted(app) || AppForeground.isForeground()) continue;
+                    if (!FingerGestures.isGesture(g) || FingerGestures.isTwoFinger(g) || !wanted(app) || AppForeground.isForeground()) continue;
                     main.post(() -> GestureActions.run(app, g));
                 }
                 Log.i(TAG, "gesture link: reader closed the socket");
