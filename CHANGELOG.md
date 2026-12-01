@@ -40,8 +40,7 @@
   defroster, climate off, Turbo, Regen, AVAS mute, a dashcam clip, or open
   CarPlay or Android Auto. There are three; one set to nothing does not
   show. This takes the place of "Rear defroster button on the Climate card"
-  in Config → Elements: if you had it on, it is Button 3. The floating
-  panel shows the same buttons, under its climate bar. Not car-tested.
+  in Config → Elements: if you had it on, it is Button 3. Not car-tested.
 - **Music card: Previous button, and Play/Pause shows one icon.** The
   three music cards now have Previous, Play/Pause, Next and Lyrics. The
   Play/Pause button shows Pause while a song plays and Play while it does
