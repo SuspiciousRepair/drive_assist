@@ -148,7 +148,7 @@ It needs the CAN speed (`CanEnergyReader`), so it is off while the CAN
 reader is not live: the car's own speed can be 30 s old, and the bump detection for the
 diary would take a door slam at a stop light for a bump.
 
-### Camera light (`CameraLight`), only with "Follow the light" picked and the dashcam running
+### Camera light (`CameraLight`), only with "Sun and cameras" picked and the dashcam running
 
 | Key | What it is | Update |
 |---|---|---|
