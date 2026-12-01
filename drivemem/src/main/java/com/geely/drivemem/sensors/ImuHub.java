@@ -453,9 +453,9 @@ public final class ImuHub {
         return shouldTriggerJolt(s, speedKmh, JOLT_MEDIUM);
     }
 
-    /** The end of an event cue: says when cruise control held the speed. Pure. */
+    /** The end of an event cue: says when cruise control was on. Pure. */
     public static String cruiseCue(Integer cruise) {
-        return cruise != null && cruise == com.geely.drivemem.car.CruiseHub.ACTIVE ? " CRUISE ON" : "";
+        return com.geely.drivemem.car.CruiseHub.isOn(cruise) ? " CRUISE ON" : "";
     }
 
     /** The jolt detector that knows the brake pedal: a second that only the

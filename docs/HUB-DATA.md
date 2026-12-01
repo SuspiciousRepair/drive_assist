@@ -150,7 +150,7 @@ diary would take a door slam at a stop light for a bump.
 
 | Key | What it is | Update |
 |---|---|---|
-| `car.cruise` | cruise control state, the car's own number: 0 off, 1 armed, 7 active (VHAL `557887630`, else `557884450`; `CruiseHub`). The car does not give the set speed. `ImuHub` adds the poll when the motion stream starts and takes it off when it stops, so it exists only then. Written in `imu-summary.tsv` (column `cruise`) and at the end of an event cue | every 2 s |
+| `car.cruise` | cruise control state, the car's own number: 0 off, 1 and 2 armed, 3 to 7 on (3 the car sets the speed, 6 and 7 stopped behind traffic, 5 not known; `docs/field-catalog.md`) (VHAL `557887630`, else `557884450`; `CruiseHub`). The car does not give the set speed. `ImuHub` adds the poll when the motion stream starts and takes it off when it stops, so it exists only then. Written in `imu-summary.tsv` (column `cruise`) and at the end of an event cue | every 2 s |
 
 ### Camera light (`CameraLight`), only with "Sun and cameras" picked and the dashcam running
 

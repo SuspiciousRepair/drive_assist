@@ -4,9 +4,15 @@ package com.geely.drivemem.car;
  *
  * The car gives the state only, not the set speed (docs/field-catalog.md,
  * "Cruise Control & ADAS"; docs/field-history.md has how it was found):
- * - VHAL 557887630 (int) and 557884450 (float) carry the same value:
- *   0 = off, 1 = armed (white icon), 7 = active (green icon, the car holds
- *   the speed).
+ * - VHAL 557887630 (int) and 557884450 (float) carry the same value (read
+ *   side by side on the car, 2026-12-01).
+ * - Seen on a drive in traffic with adaptive cruise, 2026-12-01:
+ *   0 = off; 2 = armed, car stopped; 3 = on, green icon, the car sets the
+ *   speed; 6 = on, the car has stopped behind traffic (first 10 s);
+ *   7 = on, still stopped after those 10 s; 5 = on, seen for 2 to 4 s as
+ *   the car moves off and once at 19 km/h (meaning not known).
+ * - 1 = armed (white icon) is from an older drive; 4 was never seen.
+ * So 1 and 2 are armed, and 3 to 7 mean cruise control is on.
  *
  * The poll runs only while the motion sensor stream runs (out of Park, CAN
  * live): {@link com.geely.drivemem.sensors.ImuHub} registers it and takes it
@@ -22,11 +28,17 @@ public final class CruiseHub {
     static final int POLL_MS = 2_000;
 
     public static final int OFF = 0;
-    public static final int ARMED = 1;
-    public static final int ACTIVE = 7;
+    /** The lowest and highest number that mean cruise control is on. */
+    public static final int ON_MIN = 3;
+    public static final int ON_MAX = 7;
 
-    /** Hub key: the car's own cruise state number (Integer): 0 off, 1 armed,
-     * 7 active. Another number is passed on as the car gave it. */
+    /** Pure: true when cruise control is on (not only armed). */
+    public static boolean isOn(Integer state) {
+        return state != null && state >= ON_MIN && state <= ON_MAX;
+    }
+
+    /** Hub key: the car's own cruise state number (Integer), passed on as
+     * the car gave it: 0 off, 1 and 2 armed, 3 to 7 on (see the class note). */
     public static final String STATE = "car.cruise";
 
     public static void register(CarActor a) {

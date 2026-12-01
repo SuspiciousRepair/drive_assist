@@ -144,8 +144,8 @@ To distinguish DC fast charging from AC charging reliably across power tapering 
 
 | Property ID | Type | Area | Access | Values / Semantics | Status |
 |---|---|---|---|---|---|
-| `557884450` | `float` | 0 | R | Cruise control state: `0.0` = OFF, `1.0` = ARMED, `7.0` = ACTIVE | 🟢 |
-| `557887630` | `int` | 0 | R | Cruise control state (integer alias, tracks identical enum values) | 🟢 |
+| `557884450` | `float` | 0 | R | Cruise control state: `0` = off; `1`, `2` = armed (`2` with the car stopped); `3` = on, the car sets the speed; `6` = on, stopped behind traffic (first 10 s); `7` = on, still stopped; `5` = on, short, meaning not known; `4` not seen. The hub's `car.cruise` | 🟢 |
+| `557887630` | `int` | 0 | R | Cruise control state (integer form, same value: read side by side on 2026-12-01) | 🟢 |
 | `289408009` | `int` | 0 | R | Standard ACC status (`0x11400409`). Constant `4` (unwired) | 🔴 |
 | `557875204` | `float` | 0 | R | Radar target distance: drops to `-1.0` when no lead vehicle detected | 🟡 |
 | `557884437` | `int` | 0 | RW | Lane Departure Warning: `1` = ON, `2` = OFF (requires modal confirmation on disable) | ✅ |

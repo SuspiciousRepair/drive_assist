@@ -286,10 +286,12 @@ public class ImuFilterTest {
         assertTrue(ImuHub.shouldTriggerJolt(uncal, 50f, ImuHub.JOLT_MEDIUM, 1));
     }
 
-    @Test public void cueSaysCruiseOnlyWhenActive() {
-        assertEquals(" CRUISE ON", ImuHub.cruiseCue(com.geely.drivemem.car.CruiseHub.ACTIVE));
-        assertEquals("", ImuHub.cruiseCue(com.geely.drivemem.car.CruiseHub.ARMED));
-        assertEquals("", ImuHub.cruiseCue(com.geely.drivemem.car.CruiseHub.OFF));
+    @Test public void cueSaysCruiseOnlyWhenOn() {
+        for (int on = 3; on <= 7; on++) assertEquals(" CRUISE ON", ImuHub.cruiseCue(on));
+        assertEquals("", ImuHub.cruiseCue(0));   // off
+        assertEquals("", ImuHub.cruiseCue(1));   // armed
+        assertEquals("", ImuHub.cruiseCue(2));   // armed, car stopped
+        assertEquals("", ImuHub.cruiseCue(8));
         assertEquals("", ImuHub.cruiseCue(null));
     }
 }

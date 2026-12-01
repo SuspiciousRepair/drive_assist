@@ -29,8 +29,8 @@
 - **Cruise control state is recorded while you drive.** Off, armed or
   active goes into the motion log (`imu-summary.tsv`, new last column), and
   an impact, bump or emergency brake line in a dashcam clip ends with
-  `CRUISE ON` when cruise control held the speed. The car does not give the
-  set speed. Needs the motion sensor and the CAN reader.
+  `CRUISE ON` when cruise control was on. The car does not give the set
+  speed. Needs the motion sensor and the CAN reader.
 - **Every finger gesture has an action you pick (Config → Gestures).**
   Three, four and five fingers each have three settings: swipe up / down,
   swipe left / right, and a tap. A swipe sets the temperature, the comfort

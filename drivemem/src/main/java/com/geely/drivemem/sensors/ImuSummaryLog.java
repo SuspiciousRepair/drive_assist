@@ -68,7 +68,7 @@ final class ImuSummaryLog {
                 "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t",
                 s.rmsZ, s.peakZ, s.meanX, s.peakX, s.meanY, s.peakY, s.jerkRms,
                 s.rawX, s.rawY, s.rawZ));
-            // The car's cruise state number: 0 off, 1 armed, 7 active.
+            // The car's cruise state number (CruiseHub): 0 off, 1-2 armed, 3-7 on.
             if (cruise != null) sb.append(cruise);
             sb.append('\n');
             String line = sb.toString();
