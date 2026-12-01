@@ -106,4 +106,11 @@ public class CarCapsTest {
         assertEquals("0623EAE0 01904600 64CC0010 041D3000 0B82032D\n"
             + "88200700 000F700A 10006100 0000A000 058DFD00", CarCaps.grouped(row));
     }
+
+    @Test public void onlyAKnownYesHasTheCameras() throws Exception {
+        assertTrue(CarCaps.hasCameras(CarCaps.read(file("cameras=yes\nconfig=0623\navm=2\n"))));
+        assertFalse(CarCaps.hasCameras(CarCaps.read(file("cameras=no\nconfig=0622\navm=3\n"))));
+        assertFalse(CarCaps.hasCameras(CarCaps.read(file("cameras=unknown\n"))));
+        assertFalse(CarCaps.hasCameras(null));
+    }
 }

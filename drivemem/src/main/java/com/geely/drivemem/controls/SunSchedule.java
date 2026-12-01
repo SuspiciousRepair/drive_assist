@@ -11,13 +11,17 @@ import com.geely.drivemem.util.Prefs;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** "Follow the car" / "Follow the sun" (Config > Appearance > Day and night).
+/** "Follow the car" / "Follow the sun" / "Follow the light" (Config >
+ * Appearance > Day and night).
  *
  * The car has its own day/night choice: Light, Dark, or a schedule with two
  * clock times (06:30 and 18:00 as shipped). This switch does not touch that
  * choice. It only decides which two times the schedule uses:
  *  - follow the car: the car's own times;
- *  - follow the sun: sunrise and sunset where the car is.
+ *  - follow the sun: sunrise and sunset where the car is;
+ *  - follow the light: the sun's times, and dark too while the 360 cameras
+ *    see little light around the car (a garage, a tunnel, a storm, a late
+ *    dawn). The cameras never make a night light. See {@link #withCamera}.
  * A car set to fixed Light or Dark ignores the times either way.
  *
  * Nothing is timed here. The car does the switching itself, from the two
@@ -36,8 +40,34 @@ public final class SunSchedule {
     static final String KEY_LIGHT = "control_board_manu_holo_start_time";
     static final String KEY_DARK = "control_board_manu_dark_start_time";
 
+    /** The three choices of the screen. */
+    public static final int CAR = 0, SUN = 1, LIGHT = 2;
+
+    /** The choice in use. A saved "light" on a car that does not say it
+     * has the 360 cameras (a backup from another car) counts as "sun". */
+    public static int choice(Context ctx) {
+        return !Prefs.getSunSchedule(ctx) ? CAR : cameraOn(ctx) ? LIGHT : SUN;
+    }
+
+    /** Whether the car can follow the light at all: it must say it has the
+     * 360 cameras (util/CarCaps). The tile is shown only then. */
+    public static boolean canFollowLight(Context ctx) {
+        try { return com.geely.drivemem.util.CarCaps.hasCameras(com.geely.drivemem.util.CarCaps.read(ctx)); }
+        catch (Throwable t) { return false; }
+    }
+
+    /** Whether the cameras' light is used: picked, and the car has them. */
+    public static boolean cameraOn(Context ctx) {
+        return Prefs.getSunCamera(ctx) && canFollowLight(ctx);
+    }
+
     /** Saves the choice and applies it at once. */
-    public static void set(Context ctx, boolean sun) {
+    public static void set(Context ctx, int choice) {
+        Prefs.setSunCamera(ctx, choice == LIGHT);
+        set(ctx, choice != CAR);
+    }
+
+    private static void set(Context ctx, boolean sun) {
         // Going to the sun: the settings still hold the car's own times.
         // Remember them, to show on the "Follow the car" tile.
         if (sun && !Prefs.getSunSchedule(ctx)) {
@@ -96,8 +126,26 @@ public final class SunSchedule {
             // No place yet, or no sunrise or sunset here now (polar): the
             // times stay as they are.
             String[] t = sunTimes(ctx);
-            if (t != null) HelperSync.nightSchedule(ctx, t[0], t[1]);
+            boolean camera = cameraOn(ctx);
+            com.geely.drivemem.car.CameraLight.expire(ctx);
+            if (t != null) {
+                t = withCamera(t, camera && com.geely.drivemem.car.CameraLight.dark());
+                HelperSync.nightSchedule(ctx, t[0], t[1], camera);
+            }
         } catch (Throwable t) { Log.w(CarAccess.TAG, "sun schedule: " + t); }
+    }
+
+    /** The times to send: the sun's, or, while the cameras say it is dark,
+     * a pair that makes the car dark now. The car is light only between its
+     * light time and its dark time, so a dark time one minute after the
+     * light time leaves no light part of the day. It is the same pair at any
+     * hour, so nothing has to be timed, and at night it changes nothing.
+     * When the cameras see light again, the sun's pair goes back. Pure. */
+    static String[] withCamera(String[] sun, boolean cameraDark) {
+        if (!cameraDark) return sun;
+        int h = Integer.parseInt(sun[0].substring(0, 2)), m = Integer.parseInt(sun[0].substring(3));
+        int next = (h * 60 + m + 1) % (24 * 60);
+        return new String[]{sun[0], String.format(Locale.US, "%02d:%02d", next / 60, next % 60)};
     }
 
     /** {lat, lon}: the hub's fix, else the last place the sun was worked out

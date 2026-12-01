@@ -266,7 +266,6 @@
     <string name="cfg_bar_home_header">หน้าจอหลัก</string>
     <string name="cfg_drive_card">แสดงการ์ดการขับขี่ปัจจุบัน</string>
     <string name="cfg_rear_defrost_tile">ปุ่มไล่ฝ้ากระจกหลังบนการ์ดแอร์</string>
-    <string name="cfg_appearance_header">ลักษณะที่ปรากฏ</string>
     <string name="cfg_dark_mode_header">โหมดมืด</string>
     <string name="cfg_extra_dark_try">ลองดู</string>
     <string name="cfg_extra_dark_global">ทุกหน้าจอ</string>
@@ -275,11 +274,13 @@
     <string name="cfg_extra_dark_note">ตอนกลางคืน เมื่อขับไปหนึ่งนาทีโดยไม่แตะหน้าจอ หน้าจอจะหรี่ลงจนแสงต่ำสุด</string>
     <string name="cfg_appearance_light">สว่าง</string>
     <string name="cfg_appearance_dark">มืด</string>
-    <string name="cfg_appearance_auto">อัตโนมัติ</string>
-    <string name="cfg_appearance_note">อัตโนมัติจะทำตามการตั้งค่ากลางวัน/กลางคืนของยูนิตนี้เอง Neon และ Noturno จะใช้โทนสีคงที่เพียงหนึ่งเดียวของตัวเองเสมอ ไม่ว่าการตั้งค่านี้จะเป็นอย่างไร</string>
+    <string name="cfg_appearance_auto">เหมือนรถ</string>
     <string name="cfg_day_night_header">กลางวันและกลางคืน</string>
-    <string name="cfg_follow_car">ตามรถ</string>
-    <string name="cfg_follow_sun">ตามดวงอาทิตย์</string>
+    <string name="cfg_day_night_car">รถมืดลง</string>
+    <string name="cfg_day_night_app">Drive Assist เป็น</string>
+    <string name="cfg_follow_car">เวลาของรถ</string>
+    <string name="cfg_follow_sun">ดวงอาทิตย์</string>
+    <string name="cfg_follow_light">ดวงอาทิตย์และกล้อง</string>
     <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">ฝั่งคนขับ</string>
     <string name="cfg_drive_side_left">ซ้าย</string>
