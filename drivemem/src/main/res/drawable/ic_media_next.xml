@@ -1,0 +1,10 @@
+<!-- The next song: two triangles pointing right, then a bar. Drawn for this app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,6L10,12L3,18Z M10.5,6L17.5,12L10.5,18Z M18,6H20V18H18Z"/>
+</vector>

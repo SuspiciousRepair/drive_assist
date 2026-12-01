@@ -285,18 +285,18 @@ página do celular no Wi-Fi de casa. Não testado no carro.
 
 Ligue **Config → Integrações → Música → Música do celular** e a tela inicial
 mostra o que o celular toca pelo carro (Bluetooth, Apple CarPlay ou Android
-Auto), de qualquer app, com Tocar e Avançar. Não é preciso entrar em nenhuma
+Auto), de qualquer app, com Anterior, Tocar/Pausar e Avançar. Não é preciso entrar em nenhuma
 conta. O Drive Assist lê isso dos próprios apps de música do carro; nenhuma
 permissão é pedida, e nada sai do carro. O pequeno equalizador (três controles deslizantes) no canto de cima,
 à direita, do cartão abre os ajustes de som do próprio carro, com o equalizador.
 **Cartão grande**, na mesma página, mostra a capa do álbum inteira e botões
-grandes de Tocar e Avançar.
+grandes de Anterior, Tocar/Pausar e Avançar.
 
 Ligue **Busca de letras**, na mesma página, para ver a letra da música. O botão
 **Letra** do cartão aumenta o cartão para duas colunas e a altura toda da tela.
 No alto ficam a capa, a música, o artista e o álbum. Embaixo vem a letra da música, no tempo dela: a
 linha cantada agora em letra grande, a linha anterior e as duas próximas. A
-barra embaixo tem Tocar, Avançar e **✕**, que fecha a letra. O cartão lembra a
+barra embaixo tem Anterior, Tocar/Pausar, Avançar e **✕**, que fecha a letra. O cartão lembra a
 sua última escolha, aberta ou fechada, de uma música para a outra e depois que
 o carro dorme. O cartão volta ao tamanho normal quando o painel do Home Assistant
 aparece, ou quando os outros cartões precisam de mais de uma coluna. Toque em

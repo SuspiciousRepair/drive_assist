@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- **Music card: Previous button, and Play/Pause shows one icon.** The
+  three music cards now have Previous, Play/Pause, Next and Lyrics. The
+  Play/Pause button shows Pause while a song plays and Play while it does
+  not. Not car-tested.
+- **Lyrics: the lines glide.** When the song goes to the next line, each
+  line slides up to its new place and grows or fades on the way.
 - **Trip page: colour the route by road score.** Touch the colour key under
   the height chart to colour the route and the height chart by road score;
   touch it again for speed. Each stretch has the colour of its own road

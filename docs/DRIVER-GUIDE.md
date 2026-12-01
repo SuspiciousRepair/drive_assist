@@ -269,17 +269,17 @@ phone page on home Wi-Fi. Not car-tested.
 
 Turn on **Config → Integrations → Music → Phone music** and the home screen
 shows what your phone plays through the car (Bluetooth, Apple CarPlay or
-Android Auto), from any app, with Play and Skip. There is no sign-in. Drive
+Android Auto), from any app, with Previous, Play/Pause and Skip. There is no sign-in. Drive
 Assist reads this from the car's own music apps; no permission is asked, and
 nothing leaves the car. The small equalizer (three sliders) in the card's top-right corner opens the
 car's own sound settings, with the equalizer. **Large card** on the same page
-gives the card full album art and big Play and Skip buttons.
+gives the card full album art and big Previous, Play/Pause and Skip buttons.
 
 Turn on **Lyrics search** on the same page to see the words of the song. The
 **Lyrics** button on the card grows it to two columns and the full height of
 the screen. At the top are the art, the song, the artist and the album. Under them are the words of the song,
 in time with it: the line sung now in large type, the line before it, and the
-next two. The bar at the bottom has Play, Skip and **✕**, which closes the
+next two. The bar at the bottom has Previous, Play/Pause, Skip and **✕**, which closes the
 lyrics. The card remembers your last choice, open or closed, from song to song
 and after the car sleeps. The card goes back to its normal size when the
 Home Assistant panel comes up, or when the other cards need more than one
