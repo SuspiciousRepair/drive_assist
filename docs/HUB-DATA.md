@@ -148,6 +148,17 @@ It needs the CAN speed (`CanEnergyReader`), so it is off while the CAN
 reader is not live: the car's own speed can be 30 s old, and the bump detection for the
 diary would take a door slam at a stop light for a bump.
 
+### Camera light (`CameraLight`), only with "Follow the light" picked and the dashcam running
+
+| Key | What it is | Update |
+|---|---|---|
+| `light.camera` | light around the car, 0 (black) to 255 (white), in steps of 4: the mean grey of the four-camera picture (ModeHelper `LightMeter`). About 100 outdoors before sunset, 53 at sunset, 30 to 50 at night, 64 in a lit garage by day | every 5 s, on change |
+| `light.dark` | 1 when it is dark around the car, else 0 (`LightGate`: under 68 for 60 s makes it dark, over 82 for 60 s makes it light) | on change |
+
+ModeHelper owns the cameras and sends the level; with the dashcam off, the
+car off, or no 360 cameras there is no level, and both keys say "not
+available" (set on the next watchdog tick, up to 10 minutes later).
+
 ### Sessions (built on the hub thread from `telemetry.tick`)
 
 | Key | What | Update |

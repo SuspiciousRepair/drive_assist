@@ -131,12 +131,20 @@ public final class TelemetryLookSection extends LinearLayout {
         // Whose times the car's own day/night schedule uses: its own, or
         // sunrise and sunset where the car is (controls/SunSchedule). Each
         // tile shows its two times, so the choice needs no text under it.
+        // The third, on a car with 360 cameras: the sun's times, and dark
+        // too where the cameras see little light.
         LinearLayout whenRow = new LinearLayout(activity);
         whenRow.setOrientation(LinearLayout.HORIZONTAL);
-        whenRow.addView(scheduleTile(activity, false, activity.getString(R.string.cfg_follow_car),
+        whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.CAR, activity.getString(R.string.cfg_follow_car),
             com.geely.drivemem.controls.SunSchedule.carTimes(activity)));
-        whenRow.addView(scheduleTile(activity, true, activity.getString(R.string.cfg_follow_sun),
-            com.geely.drivemem.controls.SunSchedule.sunTimes(activity)));
+        String[] sunTimes = com.geely.drivemem.controls.SunSchedule.sunTimes(activity);
+        whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.SUN, activity.getString(R.string.cfg_follow_sun), sunTimes));
+        boolean cameras = !com.geely.drivemem.util.CarCaps.blocksDashcam(
+            com.geely.drivemem.util.CarCaps.read(activity));
+        if (cameras || com.geely.drivemem.controls.SunSchedule.choice(activity) == com.geely.drivemem.controls.SunSchedule.LIGHT) {
+            whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.LIGHT,
+                activity.getString(R.string.cfg_follow_light), sunTimes));
+        }
         appCard.addView(whenRow);
 
         // Drive Assist's own look.
@@ -323,10 +331,10 @@ public final class TelemetryLookSection extends LinearLayout {
         return b;
     }
 
-    /** One of the two day/night schedule tiles: its name, and under it the
-     * two times it stands for, when they are known. */
-    private View scheduleTile(Activity activity, boolean sun, String label, String[] times) {
-        boolean sel = sun == com.geely.drivemem.util.Prefs.getSunSchedule(activity);
+    /** One of the day/night schedule tiles (a SunSchedule choice): its name,
+     * and under it the two times it stands for, when they are known. */
+    private View scheduleTile(Activity activity, int choice, String label, String[] times) {
+        boolean sel = choice == com.geely.drivemem.controls.SunSchedule.choice(activity);
         int fill = sel ? Style.CARD_ON : Style.CARD;
         LinearLayout col = new LinearLayout(activity);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -348,8 +356,8 @@ public final class TelemetryLookSection extends LinearLayout {
             col.addView(when);
         }
         col.setOnClickListener(v -> {
-            if (sun == com.geely.drivemem.util.Prefs.getSunSchedule(activity)) return;
-            com.geely.drivemem.controls.SunSchedule.set(activity, sun);
+            if (choice == com.geely.drivemem.controls.SunSchedule.choice(activity)) return;
+            com.geely.drivemem.controls.SunSchedule.set(activity, choice);
             // A moment for modehelper to write the car's settings: the
             // "Follow the car" tile reads its times from them.
             col.postDelayed(() -> {

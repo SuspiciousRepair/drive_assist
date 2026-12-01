@@ -122,8 +122,9 @@ public final class HelperSync {
      * own day/night schedule, "HH:mm". modehelper writes them (a plain app
      * cannot) and keeps the times the car had. Safe on every watchdog tick:
      * a time the car already has is not written again. */
-    public static void nightSchedule(Context ctx, String light, String dark) {
-        send(ctx, base().putExtra("night_light", light).putExtra("night_dark", dark));
+    public static void nightSchedule(Context ctx, String light, String dark, boolean camera) {
+        send(ctx, base().putExtra("night_light", light).putExtra("night_dark", dark)
+            .putExtra("night_camera", camera));
     }
 
     /** The switch is off: modehelper puts the car's own times back, if it

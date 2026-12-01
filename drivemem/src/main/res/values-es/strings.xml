@@ -188,6 +188,7 @@
     <string name="cfg_day_night_header">Día y noche</string>
     <string name="cfg_follow_car">Seguir el auto</string>
     <string name="cfg_follow_sun">Seguir el sol</string>
+    <string name="cfg_follow_light">Seguir la luz</string>
     <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">Lado del conductor</string>
     <string name="cfg_drive_side_left">Izquierdo</string>

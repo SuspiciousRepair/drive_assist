@@ -303,7 +303,9 @@ also has a sunrise/sunset schedule (`control_board_rise_time`,
 `control_board_sunset_time`, fed by `557885035`), but it is never used: its
 "manual" check always answers yes, and both keys are empty on the car. A
 plain app cannot write these keys; ModeHelper does, for **Follow the sun**
-(`NightSchedule`).
+(`NightSchedule`). **Follow the light** uses the same two keys: while the
+360 cameras see little light, the dark start is set one minute after the
+light start, which leaves no light part of the day (`SunSchedule.withCamera`).
 
 ---
 

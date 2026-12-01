@@ -292,6 +292,7 @@
     <string name="cfg_day_night_header">Day and night</string>
     <string name="cfg_follow_car">Follow the car</string>
     <string name="cfg_follow_sun">Follow the sun</string>
+    <string name="cfg_follow_light">Follow the light</string>
     <string name="cfg_day_night_times">%1$s → %2$s</string>
     <string name="cfg_drive_side_header">Driver side</string>
     <string name="cfg_drive_side_left">Left</string>

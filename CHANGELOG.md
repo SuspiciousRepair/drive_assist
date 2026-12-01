@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+- **Day and night: follow the light (Config → Appearance).** A third tile,
+  on cars with 360 cameras. It is **Follow the sun**, and the car also goes
+  to its dark look where the cameras see little light: a garage, a tunnel,
+  a storm, a dawn that is still dark. The dark look comes after a minute of
+  little light and goes after a minute of light, so a bridge changes
+  nothing. The cameras never make a night light. Every screen follows,
+  because the car itself does the change; CarPlay follows too when the
+  CarPlay night fix is on. It needs the dashcam on (Events or Continuous):
+  the light is read from the recorder's picture, one frame every 5 seconds.
+  With the dashcam off it works as **Follow the sun**. Each change writes a
+  line in `car-events.log`. The two light limits come from one evening of
+  parked clips; noon and driving are not measured yet. Not car-tested.
+
 ## [v0.13.1] — 2026-11-30
 
 ### Added

@@ -34,8 +34,14 @@ final class KeyframeMotion implements AutoCloseable {
         void onEventFinished();
     }
 
+    /** Takes the light level of each analysed key frame (LightMeter). */
+    interface LightSink { void onLight(int level); }
+
     private final MediaCodec decoder;
     private final Listener listener;
+    /** False: only the light is read, no motion is looked for. */
+    private final boolean motionOn;
+    private final LightSink light;
     private final MotionGate gate = new MotionGate(WIDTH, HEIGHT);
     private final MotionEventPolicy events = new MotionEventPolicy();
     private final byte[] gray = new byte[WIDTH * HEIGHT];
@@ -55,7 +61,16 @@ final class KeyframeMotion implements AutoCloseable {
 
     /** `format` is the encoder's output format (it carries csd-0/csd-1). */
     KeyframeMotion(MediaFormat format, int width, int height, Listener listener) throws Exception {
+        this(format, width, height, listener, null);
+    }
+
+    /** With a `light` sink, each analysed key frame also gives its light
+     * level. With no `listener`, that is all it does. */
+    KeyframeMotion(MediaFormat format, int width, int height, Listener listener, LightSink light)
+            throws Exception {
         this.listener = listener;
+        this.motionOn = listener != null;
+        this.light = light;
         MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
         f.setByteBuffer("csd-0", format.getByteBuffer("csd-0").duplicate());
         f.setByteBuffer("csd-1", format.getByteBuffer("csd-1").duplicate());
@@ -138,6 +153,11 @@ final class KeyframeMotion implements AutoCloseable {
         // on, and a late "event started" would leave it recording an event
         // nobody is watching.
         if (closed) return;
+        if (light != null) {
+            try { light.onLight(LightMeter.level(gray)); }
+            catch (Throwable t) { Log.w(TAG, "light: " + t); }
+        }
+        if (!motionOn) return;
         long now = android.os.SystemClock.elapsedRealtime();
         MotionGate.Result r = gate.accept(gray);
         // Proof the decode path works, then a sparse heartbeat: without it a

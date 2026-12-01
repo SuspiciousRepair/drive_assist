@@ -417,7 +417,11 @@ Ajuste em **Config → Gestos**:
   os dois horários seguem o nascer e o pôr do sol de onde o carro está; cada
   botão mostra os seus dois horários. A escolha do próprio carro continua
   valendo: um carro ajustado para sempre Claro ou sempre Escuro fica assim.
-  Escolha **Seguir o carro** e os horários do carro voltam.
+  Escolha **Seguir o carro** e os horários do carro voltam. Em um carro com
+  câmeras 360 há um terceiro botão, **Seguir a luz**: os horários do sol, e
+  também o visual escuro onde as câmeras veem pouca luz por um minuto (uma
+  garagem, um túnel, uma tempestade). Precisa da dashcam ligada; com ela
+  desligada, funciona como **Seguir o sol**.
 - **Modo mais escuro**: à noite, após um minuto dirigindo sem tocar na tela, a
   tela vai para a luz mínima e uma camada escura cobre o Painel. Um toque ou uma
   troca de marcha traz a luz de volta. Funciona só no próprio horário (21:00 às
