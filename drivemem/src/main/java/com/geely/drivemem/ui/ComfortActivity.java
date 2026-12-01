@@ -218,6 +218,7 @@ public class ComfortActivity extends Activity {
     // eye needs a beat.
     private static final long LYRICS_LEAD_MS = 400;
     private static final long LYRICS_TICK_MS = 250;
+    private static final long LYRICS_SLIDE_MS = 350;   // a line moving to the next slot
 
     // Charge card: active session progress or retained completed charge with cost input.
     private LinearLayout chargeCard;
@@ -1731,15 +1732,13 @@ public class ComfortActivity extends Activity {
         slots.setPadding(padH, 0, padH, 0);
         for (int i = 0; i < lyricSlots.length; i++) {
             TextView t = new TextView(this);
-            boolean now = i == LYRIC_NOW_SLOT;
-            t.setTextSize(now ? 44 : 32);
+            t.setTextSize(lyricSlotSp(i));
             t.setTextColor(Style.TEXT);
             t.setTypeface(null, android.graphics.Typeface.BOLD);
             t.setLines(2);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            // Sung: faint. Now: full. Coming: half.
-            t.setAlpha(i < LYRIC_NOW_SLOT ? 0.35f : now ? 1f : 0.6f);
+            t.setAlpha(lyricSlotAlpha(i));
             t.setPadding(0, Style.dp(this, 8), 0, Style.dp(this, 8));
             lyricSlots[i] = t;
             slots.addView(t);
@@ -2012,12 +2011,51 @@ public class ComfortActivity extends Activity {
     // The line sung now (-1: none yet) in the second slot, the one before it
     // above, the next two below. Before the first line the now-slot holds a
     // note, so the first two lines show as coming.
-    private void showLyricLines(Lrc lines, int now) {
+    // `step` is how far the song moved since the last draw. One line up or
+    // down: each line glides from the slot it was in to its new one, growing
+    // or fading on the way. Anything else (a new song, a seek): no motion.
+    private void showLyricLines(Lrc lines, int now, int step) {
         for (int s = 0; s < lyricSlots.length; s++) {
             int i = now - LYRIC_NOW_SLOT + s;
             String text = (s == LYRIC_NOW_SLOT && now < 0) ? "\u266A" : lines == null ? "" : lines.display(i);
             lyricSlots[s].setText(text);
         }
+        boolean slide = (step == 1 || step == -1) && lyricSlots[0].getHeight() > 0;
+        for (int s = 0; s < lyricSlots.length; s++) {
+            TextView t = lyricSlots[s];
+            t.animate().cancel();
+            int from = s + step;   // the slot this line was in
+            boolean inside = slide && from >= 0 && from < lyricSlots.length;
+            float dy = 0, scale = 1, alpha = lyricSlotAlpha(s);
+            if (inside) {
+                TextView f = lyricSlots[from];
+                dy = (f.getTop() + f.getHeight() / 2f) - (t.getTop() + t.getHeight() / 2f);
+                scale = lyricSlotSp(from) / lyricSlotSp(s);
+                alpha = lyricSlotAlpha(from);
+            } else if (slide) {   // a new line: it comes in from outside the slots
+                dy = step * t.getHeight();
+                alpha = 0;
+            }
+            t.setPivotX(0);
+            t.setPivotY(t.getHeight() / 2f);
+            t.setTranslationY(dy);
+            t.setScaleX(scale);
+            t.setScaleY(scale);
+            t.setAlpha(alpha);
+            if (slide)
+                t.animate().translationY(0).scaleX(1).scaleY(1).alpha(lyricSlotAlpha(s))
+                    .setDuration(LYRICS_SLIDE_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    // Sung: faint. Now: full. Coming: half.
+    private static float lyricSlotAlpha(int slot) {
+        return slot < LYRIC_NOW_SLOT ? 0.35f : slot == LYRIC_NOW_SLOT ? 1f : 0.6f;
+    }
+
+    private static float lyricSlotSp(int slot) {
+        return slot == LYRIC_NOW_SLOT ? 44 : 32;
     }
 
     private boolean lyricsWanted() {
@@ -2078,7 +2116,7 @@ public class ComfortActivity extends Activity {
                 lyricsResetIcon.setVisibility(lyricsSyncing && !syncNow.isEmpty() ? View.VISIBLE : View.GONE);
             if (lines == null && lyricsTickLines != null) {   // a new track, lines on the way
                 lyricsTickLines = null;
-                showLyricLines(null, 0);   // blank slots
+                showLyricLines(null, 0, 0);   // blank slots
             }
             if (lines != null) {
                 if (lines != lyricsTickLines) plainIndex = 0;   // a new song starts at its first line
@@ -2092,9 +2130,10 @@ public class ComfortActivity extends Activity {
                     i = plainIndex;   // plain lyrics: where the driver's taps left them
                 }
                 if (lines != lyricsTickLines || i != lyricIndex) {
+                    int step = lines == lyricsTickLines && lyricIndex != Integer.MIN_VALUE ? i - lyricIndex : 0;
                     lyricsTickLines = lines;
                     lyricIndex = i;
-                    if (lyricsSyncing) showSyncList(lines, i); else showLyricLines(lines, i);
+                    if (lyricsSyncing) showSyncList(lines, i); else showLyricLines(lines, i, step);
                 }
             }
             ui.postDelayed(this, LYRICS_TICK_MS);
