@@ -269,8 +269,7 @@ public class TripRouteActivity extends Activity {
         legendBox.addView(roadColors()
             ? legend(this, RoadBands.LABELS, RoadBands.colors(), " " + getString(R.string.route_stat_road_score))
             : legend(this));
-        // A row a finger can hit, only when a touch does something.
-        legendBox.setMinimumHeight(canPick ? Style.dp(this, 56) : 0);
+        // Same size as before: only the colours change.
         legendBox.setClickable(canPick);
     }
 
