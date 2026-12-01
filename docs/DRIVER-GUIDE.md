@@ -372,7 +372,8 @@ Set them in **Config → Gestures**:
   with all fingers at once, without moving.
 - A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
   swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
-  a swipe), the swap with CarPlay or Android Auto (the same both ways),
+  a swipe), **Volume**, **Next / previous song** (right or up is the next
+  song), the swap with CarPlay or Android Auto (the same both ways),
   **Home Assistant 1** to **4**, or nothing.
 - **Home Assistant 1** to **4** do nothing in the car. The car tells Home
   Assistant, and an automation there does the work (lights, a door). A tap,
@@ -385,8 +386,11 @@ Set them in **Config → Gestures**:
   fingers on a Drive Assist screen is a gesture and does not reach the
   buttons under it.
 - A tap or a pinch runs one action: recirculation, the rear defroster, the window purge, climate off, Turbo,
-  Regen, AVAS mute, a dashcam clip, swap with CarPlay or Android Auto, open
-  CarPlay or Android Auto, open Drive Assist, or nothing. Turbo shows only
+  Regen, AVAS mute, a dashcam clip, play / pause, swap with CarPlay or
+  Android Auto, open CarPlay or Android Auto, open Drive Assist, Back, the
+  garage gate, Home Assistant 1 to 4, or nothing. Back goes one screen back
+  on Drive Assist screens, and does nothing on the main page. The garage
+  gate works only while the gate button shows on the main page. Turbo shows only
   when Turbo is on in Config. Dashcam clip shows only on a car with cameras.
   Climate off only turns the climate off. The swap opens the phone screen
   from Drive Assist when a phone is connected, and brings Drive Assist back

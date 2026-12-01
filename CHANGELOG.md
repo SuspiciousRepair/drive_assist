@@ -6,8 +6,9 @@
 - **Every finger gesture has an action you pick (Config → Gestures).**
   Three, four and five fingers each have three settings: swipe up / down,
   swipe left / right, and a tap. A swipe sets the temperature, the comfort
-  ruler or the fan (up or right is more), or swaps with CarPlay or Android
-  Auto. Two fingers have a tap, pinch in and pinch out, on Drive Assist
+  ruler, the fan or the volume (up or right is more), goes to the next or
+  previous song, or swaps with CarPlay or Android Auto. New one-shot
+  actions: play / pause, Back and the garage gate. Two fingers have a tap, pinch in and pinch out, on Drive Assist
   screens only (other apps use two fingers themselves). A tap or a pinch
   runs one action from a list. Nothing changes until you pick: the 3-finger swipes and the 4-finger sideways
   swipe do what they did, and the new gestures do nothing. Not car-tested.

@@ -391,8 +391,10 @@ Ajuste em **Config → Gestos**:
   rápido, com todos os dedos juntos, sem mover.
 - Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
   carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
-  fria), **Ventilador** (um nível por vez), trocar com o CarPlay ou Android
-  Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou nada.
+  fria), **Ventilador** (um nível por vez), **Volume**, **Música seguinte /
+  anterior** (para a direita ou para cima é a seguinte), trocar com o CarPlay
+  ou Android Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou
+  nada.
 - **Home Assistant 1** a **4** não fazem nada no carro. O carro avisa o Home
   Assistant, e uma automação lá faz o trabalho (luzes, uma porta). Um toque,
   uma pinça e um botão do cartão Clima também podem usar. Só aparecem com o
@@ -405,8 +407,11 @@ Ajuste em **Config → Gestos**:
   embaixo dele.
 - Um toque ou uma pinça faz uma ação: a recirculação, o desembaçador traseiro, abrir um vão nos
   vidros, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
-  da dashcam, trocar com o CarPlay ou Android Auto, abrir o CarPlay ou
-  Android Auto, abrir o Drive Assist, ou nada. O Turbo só aparece com o
+  da dashcam, tocar / pausar, trocar com o CarPlay ou Android Auto, abrir o
+  CarPlay ou Android Auto, abrir o Drive Assist, Voltar, o portão da garagem,
+  Home Assistant 1 a 4, ou nada. Voltar volta uma tela nas telas do Drive
+  Assist, e não faz nada na página principal. O portão da garagem só funciona
+  enquanto o botão do portão aparece na página principal. O Turbo só aparece com o
   Turbo ligado em Config. O clipe da dashcam só aparece em carro com
   câmeras. Desligar o clima só desliga o clima. A troca abre a tela do
   celular a partir do Drive Assist quando há um celular conectado, e volta

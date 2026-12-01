@@ -26,6 +26,13 @@ public final class AppForeground {
 
     public static boolean isForeground() { return startedCount > 0; }
 
+    /** Our screen the driver sees now, or null (another app, or none). */
+    private static volatile java.lang.ref.WeakReference<Activity> resumed;
+    public static Activity resumedActivity() {
+        java.lang.ref.WeakReference<Activity> r = resumed;
+        return r == null ? null : r.get();
+    }
+
     public static synchronized void ensureTracking(Context ctx) {
         if (subscribed) return;
         subscribed = true;
@@ -41,8 +48,8 @@ public final class AppForeground {
                 if (startedCount == 0) fanOut(false);
             }
             @Override public void onActivityCreated(Activity a, Bundle b) {}
-            @Override public void onActivityResumed(Activity a) {}
-            @Override public void onActivityPaused(Activity a) {}
+            @Override public void onActivityResumed(Activity a) { resumed = new java.lang.ref.WeakReference<>(a); }
+            @Override public void onActivityPaused(Activity a) { if (resumedActivity() == a) resumed = null; }
             @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
             @Override public void onActivityDestroyed(Activity a) {}
         });

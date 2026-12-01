@@ -384,6 +384,7 @@ public final class CarMediaSessions {
                 if (playing || !startBluetooth(c.getPackageName())) press(c, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
             }
             @Override public void next() { press(c, KeyEvent.KEYCODE_MEDIA_NEXT); }
+            @Override public void previous() { press(c, KeyEvent.KEYCODE_MEDIA_PREVIOUS); }
         });
     }
 

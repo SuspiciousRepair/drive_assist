@@ -1,7 +1,9 @@
 package com.geely.drivemem.gesture;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.util.Log;
 
 import com.geely.drivemem.car.CarAccess;
@@ -13,7 +15,9 @@ import com.geely.drivemem.controls.TurboMode;
 import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.sensors.DashEvents;
 import com.geely.drivemem.state.CarplayState;
+import com.geely.drivemem.state.GateState;
 import com.geely.drivemem.state.HaAction;
+import com.geely.drivemem.state.MusicState;
 import com.geely.drivemem.state.ValetSession;
 import com.geely.drivemem.ui.ComfortActivity;
 import com.geely.drivemem.util.AppForeground;
@@ -58,6 +62,9 @@ public final class GestureActions {
     public static final String TEMP = "temp";
     public static final String RULER = "ruler";
     public static final String FAN = "fan";
+    public static final String VOLUME = "volume";
+    /** Right or up is the next song, left or down the previous one. */
+    public static final String TRACK = "track";
     public static final String SWAP = "carplay_swap";
     public static final String REAR_DEFROST = "rear_defrost";
     public static final String RECIRC = "recirc";
@@ -69,14 +76,20 @@ public final class GestureActions {
     public static final String DASHCAM_CLIP = "dashcam_clip";
     public static final String CARPLAY = "carplay";
     public static final String HOME = "home";
+    public static final String PLAY_PAUSE = "play_pause";
+    /** The garage gate, only while Home Assistant offers it (GateState). */
+    public static final String GATE = "gate";
+    /** One screen back, on Drive Assist screens. Never out of the main page. */
+    public static final String BACK = "back";
     /** "ha1".."ha4": the car only tells Home Assistant (state/HaAction). */
     public static final String HA = "ha";
 
     /** What a swipe axis can be. SWAP does the same both ways. */
-    private static final String[] AXES = {NONE, TEMP, RULER, FAN, SWAP, "ha1", "ha2", "ha3", "ha4"};
+    private static final String[] AXES = {NONE, TEMP, RULER, FAN, VOLUME, TRACK, SWAP, "ha1", "ha2", "ha3", "ha4"};
     /** What a tap or a pinch can run. */
     private static final String[] ALL = {NONE, RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
-            TURBO, REGEN, AVAS, DASHCAM_CLIP, SWAP, CARPLAY, HOME, "ha1", "ha2", "ha3", "ha4"};
+            TURBO, REGEN, AVAS, DASHCAM_CLIP, PLAY_PAUSE,
+            SWAP, CARPLAY, HOME, BACK, GATE, "ha1", "ha2", "ha3", "ha4"};
     /** What a Climate card button can be. Not the rest: the card is already
      * Drive Assist's screen. */
     private static final String[] BUTTONS = {NONE, RECIRC, PURGE, REAR_DEFROST, CLIMATE_OFF,
@@ -213,7 +226,7 @@ public final class GestureActions {
     static boolean available(Context ctx, String a) {
         if (TURBO.equals(a)) return Prefs.getTurboEnabled(ctx);
         // Nothing to tell without the MQTT link.
-        if (haSlot(a) > 0) return Prefs.getTeleEnabled(ctx);
+        if (haSlot(a) > 0 || GATE.equals(a)) return Prefs.getTeleEnabled(ctx);
         if (DASHCAM_CLIP.equals(a)) return !CarCaps.blocksDashcam(CarCaps.read(ctx));
         return true;
     }
@@ -250,6 +263,18 @@ public final class GestureActions {
             // The ruler counts the other way: a lower mark is warmer.
             case RULER: ComfortHub.get(app).tap(-step); break;
             case FAN: ComfortHub.get(app).nudge(0, step); break;
+            case VOLUME:
+                try {
+                    AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                        step > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                } catch (Throwable t) {
+                    Log.w(TAG, "gesture: volume: " + t);
+                }
+                break;
+            case TRACK:
+                if (step > 0) MusicState.next(); else MusicState.previous();
+                break;
             case SWAP: swapCarplay(app); break;
             default: break;
         }
@@ -319,6 +344,19 @@ public final class GestureActions {
             case HOME:
                 openHome(app);
                 break;
+            case PLAY_PAUSE:
+                MusicState.playPause();
+                break;
+            case GATE:
+                // Only while Home Assistant offers the gate, as the gate card does.
+                if (GateState.available() && GateState.connected()) GateState.press();
+                break;
+            case BACK: {
+                final Activity top = AppForeground.resumedActivity();
+                // Back on the main page would close Drive Assist.
+                if (top != null && !(top instanceof ComfortActivity)) top.runOnUiThread(top::onBackPressed);
+                break;
+            }
             default:
                 break;
         }

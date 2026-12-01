@@ -11,7 +11,7 @@ public final class MusicState {
     public interface Listener { void onMusic(boolean playing, String title, String artist, String artUrl); }
 
     /** Play/Skip for the car's media session, given by CarMediaSessions. */
-    public interface Controls { void playPause(); void next(); }
+    public interface Controls { void playPause(); void next(); default void previous() {} }
 
     /** The session's view of the track. */
     public static final class Track {
@@ -81,6 +81,12 @@ public final class MusicState {
     public static void next() {
         Controls c = controls;
         if (c != null) c.next();
+    }
+
+    /** Previous track, on the session shown. Nothing when there is none. */
+    public static void previous() {
+        Controls c = controls;
+        if (c != null) c.previous();
     }
 
     /** Play/pause, on the session shown. Nothing when there is none. */

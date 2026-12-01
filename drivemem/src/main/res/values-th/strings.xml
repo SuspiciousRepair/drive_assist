@@ -1227,5 +1227,10 @@
     <string name="phone_android_auto">Android Auto</string>
     <string name="phone_either">CarPlay หรือ Android Auto</string>
     <string name="gesture_act_ha">Home Assistant %1$d</string>
+    <string name="gesture_act_volume">ระดับเสียง</string>
+    <string name="gesture_act_track">เพลงถัดไป / ก่อนหน้า</string>
+    <string name="gesture_act_play_pause">เล่น / หยุดชั่วคราว</string>
+    <string name="gesture_act_gate">ประตูโรงรถ</string>
+    <string name="gesture_act_back">ย้อนกลับ</string>
     <string name="gesture_act_home">เปิด Drive Assist</string>
 </resources>
