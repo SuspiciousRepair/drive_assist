@@ -1,0 +1,73 @@
+package com.geely.drivemem.car;
+
+/** Publishes the cruise control state into the hub (CLAUDE.md rule 7).
+ *
+ * The car gives the state only, not the set speed (docs/field-catalog.md,
+ * "Cruise Control & ADAS"; docs/field-history.md has how it was found):
+ * - VHAL 557887630 (int) and 557884450 (float) carry the same value:
+ *   0 = off, 1 = armed (white icon), 7 = active (green icon, the car holds
+ *   the speed).
+ *
+ * The poll runs only while the motion sensor stream runs (out of Park, CAN
+ * live): {@link com.geely.drivemem.sensors.ImuHub} registers it and takes it
+ * off, so a parked car reads nothing. */
+public final class CruiseHub {
+    private CruiseHub() {}
+
+    /** Cruise control state, integer form. */
+    static final int PROP_STATE_INT = 557887630;
+    /** Cruise control state, float form (same values). */
+    static final int PROP_STATE_FLOAT = 557884450;
+
+    static final int POLL_MS = 2_000;
+
+    public static final int OFF = 0;
+    public static final int ARMED = 1;
+    public static final int ACTIVE = 7;
+
+    /** Hub key: the car's own cruise state number (Integer): 0 off, 1 armed,
+     * 7 active. Another number is passed on as the car gave it. */
+    public static final String STATE = "car.cruise";
+
+    public static void register(CarActor a) {
+        if (a == null) return;
+        a.registerPoll(STATE, POLL_MS, CruiseHub::read);
+    }
+
+    /** Removes the poll and marks the key not available, so nothing keeps
+     * reading the state of the last drive. */
+    public static void unregister(CarActor a) {
+        if (a == null) return;
+        a.unregisterPoll(STATE);
+        a.injectReading(STATE, CarActor.Reading.NOT_AVAILABLE);
+    }
+
+    private static CarActor.Reading read(CarAccess c) {
+        String raw = c.readAny(PROP_STATE_INT, 0, 'i');
+        if (raw == null) raw = c.readAny(PROP_STATE_FLOAT, 0, 'f');
+        if (raw == null) return CarActor.Reading.error("no reading");
+        Integer v = decode(raw);
+        return v != null ? CarActor.Reading.ok(v) : CarActor.Reading.error("bad value: " + raw);
+    }
+
+    /** Pure decoder: "7" or "7.0" -> 7; null for text that is no state number. */
+    public static Integer decode(String raw) {
+        if (raw == null) return null;
+        try {
+            double d = Double.parseDouble(raw.trim());
+            if (Double.isNaN(d) || d < 0 || d > 255) return null;
+            return (int) Math.round(d);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** The latest state from the hub, or null when there is none. */
+    public static Integer latest() {
+        CarActor a = CarActor.get();
+        if (a == null) return null;
+        CarActor.Reading r = a.get(STATE);
+        if (r == null || r.status != CarActor.Reading.Status.OK || !(r.value instanceof Number)) return null;
+        return ((Number) r.value).intValue();
+    }
+}

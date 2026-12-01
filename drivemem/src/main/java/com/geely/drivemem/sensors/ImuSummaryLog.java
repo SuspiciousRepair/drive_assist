@@ -26,7 +26,7 @@ final class ImuSummaryLog {
     private static final String HEADER =
         "wall\tts_ms\tn\tcal_z\tcal_xy\tspeed_kmh\tdrive_kw\tbrake\tlat\tlon"
       + "\trms_z\tpeak_z\tmean_x\tpeak_x\tmean_y\tpeak_y\tjerk_rms"
-      + "\traw_x\traw_y\traw_z";
+      + "\traw_x\traw_y\traw_z\tcruise";
 
     private final SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
     private final Date scratchDate = new Date();
@@ -39,7 +39,7 @@ final class ImuSummaryLog {
 
     synchronized void write(Context ctx, long nowMs, ImuFilter.Summary s,
                             Float speedKmh, Float driveKw, Integer brake,
-                            LocationHub.Fix fix) {
+                            Integer cruise, LocationHub.Fix fix) {
         if (ctx == null || s == null) return;
         try {
             if (file == null) {
@@ -65,9 +65,12 @@ final class ImuSummaryLog {
                 sb.append('\t');
             }
             sb.append(String.format(Locale.US,
-                "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\n",
+                "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t",
                 s.rmsZ, s.peakZ, s.meanX, s.peakX, s.meanY, s.peakY, s.jerkRms,
                 s.rawX, s.rawY, s.rawZ));
+            // The car's cruise state number: 0 off, 1 armed, 7 active.
+            if (cruise != null) sb.append(cruise);
+            sb.append('\n');
             String line = sb.toString();
             writer.write(line);
             bytes += line.length();
@@ -98,6 +101,9 @@ final class ImuSummaryLog {
     }
 
     private void openWriter() throws java.io.IOException {
+        // A file with another set of columns goes to .prev, so one file
+        // never mixes two layouts.
+        if (file.exists() && file.length() > 0 && !HEADER.equals(firstLine(file))) rotate();
         boolean fresh = !file.exists() || file.length() == 0;
         writer = new BufferedWriter(new FileWriter(file, true), 4096);
         bytes = fresh ? 0 : file.length();
@@ -105,6 +111,14 @@ final class ImuSummaryLog {
             writer.write(HEADER);
             writer.newLine();
             bytes += HEADER.length() + 1;
+        }
+    }
+
+    private static String firstLine(File f) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
+            return r.readLine();
+        } catch (Throwable t) {
+            return null;
         }
     }
 

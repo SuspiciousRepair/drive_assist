@@ -317,7 +317,9 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
   writes a clip (before and after) only when an event triggers — hard impact
   (tagged with Front, Rear, Left, Right, or Underbody direction), emergency
   braking, parked motion, or a manual recording. An impact counts above
-  10 km/h. Emergency braking needs 15 km/h and the brake pedal. Parked motion
+  10 km/h. Emergency braking needs 15 km/h and the brake pedal. Hard braking
+  with the pedal is not an impact: an impact is a push stronger than the
+  tyres can give, a push to the side or up, or one short spike. Parked motion
   needs Park monitoring. With Park monitoring off, Events pauses 30 s after
   you shift to P.
 - **Continuous**: records 5-minute rolling clips all the time. An event only
