@@ -2826,7 +2826,7 @@ public class ComfortActivity extends Activity {
         switchSlotsAtBuild = slots.toString();
         switchRow.removeAllViews();
         for (String action : slots) {
-            switchRow.addView(switchTile(action), tileLp(96, switchRow.getChildCount() == 0 ? 0 : 14));
+            switchRow.addView(actionTile(action), tileLp(96, switchRow.getChildCount() == 0 ? 0 : 14));
         }
         switchRow.setVisibility(slots.isEmpty() ? View.GONE : View.VISIBLE);
         setRearDefrost(rearDefrostOn);   // its footer icon shows only while its tile is not in the row
@@ -2834,7 +2834,7 @@ public class ComfortActivity extends Activity {
 
     /** The tile of one action: the three with a state of their own, else a
      * plain tile that runs the action (the same code as a finger gesture). */
-    private View switchTile(String action) {
+    private View actionTile(String action) {
         switch (action) {
             case com.geely.drivemem.gesture.GestureActions.RECIRC: return recircBtn;
             case com.geely.drivemem.gesture.GestureActions.PURGE: return purgeBtn;
