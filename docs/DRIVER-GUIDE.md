@@ -400,8 +400,9 @@ Set them in **Config → Gestures**:
   window purge at first) and **Button 3** (nothing at first). A button can
   be recirculation, the window purge, the rear defroster, climate off,
   Turbo, Regen, AVAS mute, a dashcam clip, open CarPlay or Android Auto, or
-  nothing. A button set to nothing does not show. In Valet Mode only the
-  climate buttons show.
+  Home Assistant 1 to 4, or nothing. A button set to nothing does not show.
+  In Valet Mode only the climate buttons show. The floating panel shows the
+  same buttons, under its climate bar.
 
 ## More you can do
 

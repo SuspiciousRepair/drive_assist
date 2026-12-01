@@ -32,6 +32,7 @@ import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.geely.drivemem.gesture.GestureActions;
 
 /** Small floating button, reachable over any app, that expands into live
  * Climate and Turbo controls — same state as the home screen's own cards
@@ -322,6 +323,12 @@ public final class OverlayService extends Service {
 
         Style.gap(panel, this, 20);
 
+        // The Climate card's buttons go here (filled below, once we know
+        // which quick buttons the panel already shows).
+        LinearLayout climateButtons = new LinearLayout(this);
+        climateButtons.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(climateButtons);
+
         // Quick buttons: the same ones, in the same order, as the home
         // screen's Turbo card, picked in Config > Drive > "Buttons on the
         // Turbo card" (issue #15). Turbo (tap to boost, the bar shows the
@@ -342,6 +349,23 @@ public final class OverlayService extends Service {
         dashRecIcon = null; dashRecLabel = null;
         boolean showDashRec = quick && !com.geely.drivemem.util.CarCaps.blocksDashcam(com.geely.drivemem.util.CarCaps.read(this))
             && Prefs.getDashcamManualBtn(this);
+        // The buttons the owner picked for the Climate card (Config >
+        // Gestures), in the same order. Not one the quick row already has.
+        LinearLayout pickedRow = new LinearLayout(this);
+        pickedRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (String action : GestureActions.buttonSlots(this)) {
+            if (GestureActions.TURBO.equals(action) && slots.indexOf('T') >= 0) continue;
+            if (GestureActions.REGEN.equals(action) && slots.indexOf('R') >= 0) continue;
+            if (GestureActions.AVAS.equals(action) && slots.indexOf('A') >= 0) continue;
+            if (GestureActions.DASHCAM_CLIP.equals(action) && showDashRec) continue;
+            LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (pickedRow.getChildCount() > 0) colLp.leftMargin = Style.dp(this, SLOT_GAP_DP);
+            pickedRow.addView(actionColumn(action), colLp);
+        }
+        if (pickedRow.getChildCount() > 0) {
+            climateButtons.addView(pickedRow);
+            Style.gap(climateButtons, this, 20);
+        }
         int count = 0;
         for (int i = 0; i < slots.length(); i++) {
             char slot = slots.charAt(i);
@@ -423,6 +447,19 @@ public final class OverlayService extends Service {
         barTrackLp.gravity = Gravity.BOTTOM;
         turboTile.addView(barTrack, barTrackLp);
         col.addView(turboTile);
+        return col;
+    }
+
+    /** One button of the Climate card: a tap runs the action, the same code
+     * as the card's own tile and a finger gesture. */
+    private View actionColumn(String action) {
+        LinearLayout col = slotColumn(
+            com.geely.drivemem.ui.TelemetryGesturesSection.actionName(this, action),
+            v -> GestureActions.runAction(this, action));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(GestureActions.icon(action));
+        icon.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        col.addView(iconTile(icon));
         return col;
     }
 

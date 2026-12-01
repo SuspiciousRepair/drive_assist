@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.util.Log;
 
+import com.geely.drivemem.R;
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.controls.HelperSync;
@@ -221,6 +222,22 @@ public final class GestureActions {
 
     private static boolean isClimate(String a) {
         return RECIRC.equals(a) || PURGE.equals(a) || REAR_DEFROST.equals(a) || CLIMATE_OFF.equals(a);
+    }
+
+    /** The icon of an action on a button (the Climate card, the floating panel). */
+    public static int icon(String a) {
+        if (haSlot(a) > 0) return R.drawable.ic_home_assistant;
+        switch (a) {
+            case RECIRC: return R.drawable.ic_hvac_cycle_on;
+            case PURGE: return R.drawable.ic_window_lower;
+            case REAR_DEFROST: return R.drawable.ic_hvac_rear_defrost;
+            case TURBO: return R.drawable.ic_flash;
+            case REGEN: return R.drawable.ic_regen_mid;
+            case AVAS: return R.drawable.ic_volume_off;
+            case DASHCAM_CLIP: return R.drawable.ic_dashcam;
+            case CARPLAY: return R.drawable.ic_phone_projection;
+            default: return R.drawable.ic_close;   // climate off
+        }
     }
 
     static boolean available(Context ctx, String a) {

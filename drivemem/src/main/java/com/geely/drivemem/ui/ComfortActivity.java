@@ -2902,19 +2902,7 @@ public class ComfortActivity extends Activity {
             case com.geely.drivemem.gesture.GestureActions.REAR_DEFROST: return rearDefrostBtn;
             default: break;
         }
-        int icon;
-        switch (action) {
-            case com.geely.drivemem.gesture.GestureActions.TURBO: icon = R.drawable.ic_flash; break;
-            case com.geely.drivemem.gesture.GestureActions.REGEN: icon = R.drawable.ic_regen_mid; break;
-            case com.geely.drivemem.gesture.GestureActions.AVAS: icon = R.drawable.ic_volume_off; break;
-            case com.geely.drivemem.gesture.GestureActions.DASHCAM_CLIP: icon = R.drawable.ic_dashcam; break;
-            case com.geely.drivemem.gesture.GestureActions.CARPLAY: icon = R.drawable.ic_phone_projection; break;
-            default:
-                icon = com.geely.drivemem.gesture.GestureActions.haSlot(action) > 0
-                    ? R.drawable.ic_home_assistant : R.drawable.ic_close;   // else climate off
-                break;
-        }
-        android.widget.ImageView v = iconSwitchTile(icon, 24);
+        android.widget.ImageView v = iconSwitchTile(com.geely.drivemem.gesture.GestureActions.icon(action), 24);
         v.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
         v.setOnClickListener(view -> com.geely.drivemem.gesture.GestureActions.runAction(this, action));
         return v;
