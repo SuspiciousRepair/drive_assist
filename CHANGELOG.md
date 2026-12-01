@@ -10,6 +10,14 @@
   motion-sensor data. The touch works only on a trip that has road data.
   Not car-tested.
 
+### Fixed
+- **Music card: lyrics for YouTube Music over Bluetooth.** The player adds
+  a note after the artist ("Video available"), and the lyrics search found
+  nothing with it. The note is now cut off.
+- **Music card: no old CarPlay video after the phone leaves.** CarPlay
+  kept its last title after it disconnected, and the card showed it for ten
+  minutes. A stopped CarPlay or Android Auto title now goes with the phone.
+
 ## [v0.13.1] — 2026-11-30
 
 ### Added
