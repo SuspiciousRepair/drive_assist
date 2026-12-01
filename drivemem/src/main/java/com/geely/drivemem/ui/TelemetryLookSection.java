@@ -139,9 +139,7 @@ public final class TelemetryLookSection extends LinearLayout {
             com.geely.drivemem.controls.SunSchedule.carTimes(activity)));
         String[] sunTimes = com.geely.drivemem.controls.SunSchedule.sunTimes(activity);
         whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.SUN, activity.getString(R.string.cfg_follow_sun), sunTimes));
-        boolean cameras = !com.geely.drivemem.util.CarCaps.blocksDashcam(
-            com.geely.drivemem.util.CarCaps.read(activity));
-        if (cameras || com.geely.drivemem.controls.SunSchedule.choice(activity) == com.geely.drivemem.controls.SunSchedule.LIGHT) {
+        if (com.geely.drivemem.controls.SunSchedule.canFollowLight(activity)) {
             whenRow.addView(scheduleTile(activity, com.geely.drivemem.controls.SunSchedule.LIGHT,
                 activity.getString(R.string.cfg_follow_light), sunTimes));
         }

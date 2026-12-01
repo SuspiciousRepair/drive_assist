@@ -110,13 +110,32 @@ final class KeyframeMotion implements AutoCloseable {
                 if (closed) return;
             }
             try {
+                long t0 = android.os.SystemClock.elapsedRealtime();
+                long c0 = android.os.SystemClock.currentThreadTimeMillis();
                 decodeOne();
+                cost(android.os.SystemClock.elapsedRealtime() - t0,
+                     android.os.SystemClock.currentThreadTimeMillis() - c0);
             } catch (Throwable t) {
                 if (!closed) Log.w(TAG, "motion: decode: " + t);
             } finally {
                 synchronized (lock) { hasPending = false; }
             }
         }
+    }
+
+    // What one key frame costs, in the log every COST_EVERY frames: the
+    // wall time of the decode (most of it is the hardware decoder at work)
+    // and the CPU time of this thread (the copy, the shrink, the sums).
+    private static final int COST_EVERY = 60;
+    private long costFrames, costWallMs, costCpuMs;
+
+    private void cost(long wallMs, long cpuMs) {
+        costWallMs += wallMs;
+        costCpuMs += cpuMs;
+        if (++costFrames < COST_EVERY) return;
+        Log.i(TAG, (motionOn ? "motion" : "light") + ": " + costFrames + " key frames, mean "
+            + costWallMs / costFrames + " ms each, " + costCpuMs / costFrames + " ms of CPU on this thread");
+        costFrames = costWallMs = costCpuMs = 0;
     }
 
     private void decodeOne() {

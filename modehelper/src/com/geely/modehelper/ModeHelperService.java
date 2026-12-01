@@ -324,7 +324,9 @@ public class ModeHelperService extends Service {
                         // to Drive Assist while it is picked. Every message
                         // about the schedule says whether it is.
                         if (it.hasExtra(NightSchedule.EXTRA_LIGHT) || it.hasExtra(NightSchedule.EXTRA_CAR)) {
-                            lightWanted = it.getBooleanExtra(EXTRA_NIGHT_CAMERA, false);
+                            // Only on a car that says it has the cameras.
+                            lightWanted = it.getBooleanExtra(EXTRA_NIGHT_CAMERA, false)
+                                && cameras() == CarCaps.Cameras.YES;
                             syncLightWatch();
                         }
                         if (it.hasExtra("dashcam_limit_gb")) {

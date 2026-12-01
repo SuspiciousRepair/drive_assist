@@ -43,9 +43,22 @@ public final class SunSchedule {
     /** The three choices of the screen. */
     public static final int CAR = 0, SUN = 1, LIGHT = 2;
 
-    /** The saved choice. */
+    /** The choice in use. A saved "light" on a car that does not say it
+     * has the 360 cameras (a backup from another car) counts as "sun". */
     public static int choice(Context ctx) {
-        return !Prefs.getSunSchedule(ctx) ? CAR : Prefs.getSunCamera(ctx) ? LIGHT : SUN;
+        return !Prefs.getSunSchedule(ctx) ? CAR : cameraOn(ctx) ? LIGHT : SUN;
+    }
+
+    /** Whether the car can follow the light at all: it must say it has the
+     * 360 cameras (util/CarCaps). The tile is shown only then. */
+    public static boolean canFollowLight(Context ctx) {
+        try { return com.geely.drivemem.util.CarCaps.hasCameras(com.geely.drivemem.util.CarCaps.read(ctx)); }
+        catch (Throwable t) { return false; }
+    }
+
+    /** Whether the cameras' light is used: picked, and the car has them. */
+    public static boolean cameraOn(Context ctx) {
+        return Prefs.getSunCamera(ctx) && canFollowLight(ctx);
     }
 
     /** Saves the choice and applies it at once. */
@@ -113,7 +126,7 @@ public final class SunSchedule {
             // No place yet, or no sunrise or sunset here now (polar): the
             // times stay as they are.
             String[] t = sunTimes(ctx);
-            boolean camera = Prefs.getSunCamera(ctx);
+            boolean camera = cameraOn(ctx);
             com.geely.drivemem.car.CameraLight.expire(ctx);
             if (t != null) {
                 t = withCamera(t, camera && com.geely.drivemem.car.CameraLight.dark());

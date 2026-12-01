@@ -54,7 +54,8 @@ public final class CameraLight {
                         if (pi != null) from = pi.getCreatorPackage();
                     } catch (Throwable ignored) {}
                     Integer level = clean(from, it.getIntExtra(EXTRA_LEVEL, -1));
-                    if (level != null) onLevel(app, level);
+                    // Not picked (any more): a late level is not taken.
+                    if (level != null && com.geely.drivemem.util.Prefs.getSunCamera(app)) onLevel(app, level);
                 }
             }, new IntentFilter(ACTION));
         } catch (Throwable t) {

@@ -4,7 +4,7 @@
 
 ### Added
 - **Day and night: follow the light (Config → Appearance).** A third tile,
-  on cars with 360 cameras. It is **Follow the sun**, and the car also goes
+  only on cars that report the 360 cameras. It is **Follow the sun**, and the car also goes
   to its dark look where the cameras see little light: a garage, a tunnel,
   a storm, a dawn that is still dark. The dark look comes after a minute of
   little light and goes after a minute of light, so a bridge changes
