@@ -613,6 +613,8 @@
     <string name="route_stat_scores">Puntuación</string>
     <string name="route_stat_driver_score">conducción</string>
     <string name="route_stat_road_score">calzada</string>
+    <string name="route_color_speed">Velocidad</string>
+    <string name="route_color_road">Calzada</string>
     <string name="route_stat_scores_info">Conducción: suavidad, frenadas, aceleraciones, curvas y frenado regenerativo medidos por el acelerómetro y CAN.\n\nCalzada: irregularidad del pavimento y baches fuertes en el eje vertical, independiente del estilo de conducción.</string>
     <string name="route_score_smooth">Sin eventos bruscos</string>
     <string name="route_score_bumps">%d baches</string>

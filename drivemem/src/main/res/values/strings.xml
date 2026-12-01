@@ -640,6 +640,8 @@
     <string name="route_stat_scores">Scores</string>
     <string name="route_stat_driver_score">driver</string>
     <string name="route_stat_road_score">road</string>
+    <string name="route_color_speed">Speed</string>
+    <string name="route_color_road">Road</string>
     <string name="route_stat_scores_info">Driver: smoothness, braking, acceleration, cornering, and regenerative braking from the head-unit accelerometer and CAN.\n\nRoad: surface roughness and hard bumps measured on the vertical axis only, independent of driving style.</string>
     <string name="route_score_smooth">No harsh events</string>
     <string name="route_score_bumps">%d bumps</string>

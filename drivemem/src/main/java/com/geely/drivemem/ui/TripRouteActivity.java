@@ -101,6 +101,10 @@ public class TripRouteActivity extends Activity {
     private LinearLayout stats;
     private TextView tollsToggle;
     private boolean showTollsOnMap = true;
+    /** Route and height chart coloured by road score, not by speed. Kept
+     * for the next trip opened, until the app stops. */
+    private static boolean colorByRoad;
+    private LinearLayout legendBox;
     private int tollPinCount = 0;
     /** The route point last picked on the height chart or a toll row: where
      * "+ Add toll" pins a missed toll. */
@@ -198,7 +202,11 @@ public class TripRouteActivity extends Activity {
         profile = new ElevationView(this);
         profile.setOnPick(this::onPick);
         left.addView(profile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Style.dp(this, 230)));
-        left.addView(legend());
+        legendBox = new LinearLayout(this);
+        legendBox.setOrientation(LinearLayout.HORIZONTAL);
+        legendBox.setGravity(Gravity.CENTER);
+        left.addView(legendBox);
+        fillLegend();
 
         // The numbers (right in LHD, left in RHD), scrollable so Sankey + Scores never clip.
         android.widget.ScrollView statsScroll = new android.widget.ScrollView(this);
@@ -223,18 +231,19 @@ public class TripRouteActivity extends Activity {
 
     // Speed colour key, one chip per speed bucket: the stats page's buckets
     // and colours, same scale for every trip.
-    private LinearLayout legend() { return legend(this); }
-
     static LinearLayout legend(android.content.Context ctx) {
+        return legend(ctx, SpeedBuckets.LABELS, SpeedBucketColors.get(), " km/h");
+    }
+
+    /** One chip per band; unit goes after the last label. */
+    private static LinearLayout legend(android.content.Context ctx, String[] labels, int[] colors, String unit) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
         row.setPadding(0, Style.dp(ctx, 10), 0, 0);
-        String[] labels = SpeedBuckets.LABELS;
-        int[] colors = SpeedBucketColors.get();
         for (int i = 0; i < labels.length; i++) {
             TextView sw = new TextView(ctx);
-            sw.setText("━━ " + labels[i] + (i == labels.length - 1 ? " km/h" : ""));
+            sw.setText("━━ " + labels[i] + (i == labels.length - 1 ? unit : ""));
             sw.setTextColor(colors[i]);
             sw.setTextSize(19);
             sw.setPadding(Style.dp(ctx, 16), 0, Style.dp(ctx, 16), 0);
@@ -243,10 +252,67 @@ public class TripRouteActivity extends Activity {
         return row;
     }
 
+    private boolean roadColors() {
+        return colorByRoad && loaded != null && loaded.road != null;
+    }
+
+    /** The colour key under the height chart. A trip with road data also
+     * gets the two buttons that pick what the colours show. */
+    private void fillLegend() {
+        legendBox.removeAllViews();
+        boolean road = roadColors();
+        if (loaded != null && loaded.road != null) {
+            legendBox.addView(colorButton(R.string.route_color_speed, !road, false));
+            legendBox.addView(colorButton(R.string.route_color_road, road, true));
+        }
+        legendBox.addView(road
+            ? legend(this, RoadBands.LABELS, RoadBands.colors(), "")
+            : legend(this));
+    }
+
+    private TextView colorButton(int textRes, boolean on, boolean byRoad) {
+        TextView b = new TextView(this);
+        b.setText(textRes);
+        b.setTextSize(HEAD_BUTTON_SP);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(Style.dp(this, HEAD_BUTTON_H));
+        int p = Style.dp(this, HEAD_BUTTON_PAD);
+        b.setPadding(p, 0, p, 0);
+        b.setBackground(Style.card(on ? Style.ACCENT : Style.CARD_HI, this, 14));
+        b.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        b.setTextColor(on ? Style.onFill(Style.ACCENT) : Style.TEXT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Style.dp(this, 10);
+        lp.rightMargin = Style.dp(this, 10);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> {
+            if (colorByRoad == byRoad) return;
+            colorByRoad = byRoad;
+            applyColoring();
+        });
+        return b;
+    }
+
+    /** Gives the route and the height chart the picked colours. */
+    private void applyColoring() {
+        if (roadColors()) {
+            route.setColorBy(loaded.road, RoadBands.LIMITS, RoadBands.colors());
+            profile.setColorBy(loaded.road, RoadBands.LIMITS, RoadBands.colors());
+        } else {
+            route.setColorBy(null, null, null);
+            profile.setColorBy(null, null, null);
+        }
+        fillLegend();
+    }
+
     /** What load() found; null fields when there are no points. */
     static final class Loaded {
         double[] lat = new double[0], lon = new double[0], speed = new double[0], alt = new double[0];
         long[] ts = new long[0];
+        /** "100 - road score" of each point (RoadBands.values), or null
+         * when the trip has no road roughness. */
+        double[] road;
         Double tempMin, tempMax;
         /** Charges right before or after this trip (ChargeSpots.forTrip). */
         java.util.List<ChargeSpots.Spot> spots = new java.util.ArrayList<>();
@@ -297,20 +363,24 @@ public class TripRouteActivity extends Activity {
             // A part of a split trip shows only its own stretch of points.
             String window = part ? " AND ts_ms BETWEEN " + startMs + " AND " + endMs : "";
             Cursor c = CarDb.get(this).db().rawQuery(
-                "SELECT lat, lon, COALESCE(speed_kmh, 0), alt_m, ts_ms, accuracy_m, trip_id FROM trip_point "
+                "SELECT lat, lon, COALESCE(speed_kmh, 0), alt_m, ts_ms, accuracy_m, trip_id, "
+              + "road_rms_z, road_peak_z FROM trip_point "
               + "WHERE trip_id IN (" + inIds + ")" + window + " ORDER BY ts_ms", null);
             try {
                 int n = c.getCount();
                 d.lat = new double[n]; d.lon = new double[n]; d.speed = new double[n];
                 d.alt = new double[n]; d.ts = new long[n]; d.pointTrip = new long[n];
-                double[] acc = new double[n];
+                double[] acc = new double[n], rms = new double[n], peak = new double[n];
                 for (int i = 0; c.moveToNext(); i++) {
+                    rms[i] = c.isNull(7) ? Double.NaN : c.getDouble(7);
+                    peak[i] = c.isNull(8) ? Double.NaN : c.getDouble(8);
                     d.lat[i] = c.getDouble(0); d.lon[i] = c.getDouble(1); d.speed[i] = c.getDouble(2);
                     d.alt[i] = c.isNull(3) ? Double.NaN : c.getDouble(3);
                     d.ts[i] = c.getLong(4);
                     acc[i] = c.isNull(5) ? Double.NaN : c.getDouble(5);
                     d.pointTrip[i] = c.getLong(6);
                 }
+                d.road = RoadBands.values(rms, peak, d.speed);
                 // Heights not trusted yet (trip start, a vague fix) and
                 // heights the car could not have driven to (a GPS jump) are
                 // left out of the chart and the height range.
@@ -504,6 +574,7 @@ public class TripRouteActivity extends Activity {
                 profile.setVisibility(View.GONE);
             }
         }
+        applyColoring();
         showStats(d);
         refreshHead();
     }

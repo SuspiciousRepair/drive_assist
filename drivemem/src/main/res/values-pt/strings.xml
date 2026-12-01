@@ -625,6 +625,8 @@
     <string name="route_stat_scores">Notas</string>
     <string name="route_stat_driver_score">condução</string>
     <string name="route_stat_road_score">piso</string>
+    <string name="route_color_speed">Velocidade</string>
+    <string name="route_color_road">Piso</string>
     <string name="route_stat_scores_info">Condução: suavidade, frenagens, arrancadas, curvas e uso de regeneração medidos pelo acelerômetro da central e CAN.\n\nPiso: irregularidade da via e buracos fortes no eixo vertical, independente do estilo de condução.</string>
     <string name="route_score_smooth">Sem eventos bruscos</string>
     <string name="route_score_bumps">%d buracos</string>
