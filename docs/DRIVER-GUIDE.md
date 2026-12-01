@@ -349,12 +349,13 @@ same values on every car.
 Three, four or five fingers on the screen do things without a button. One
 finger works as always. Start a gesture away from the screen edges.
 
-You pick what each gesture does. At first:
+You pick what each gesture does. A swipe has two ways: up or right is more,
+down or left is less. At first:
 
 | Gesture | What it does |
 |---|---|
-| 3 fingers up / down | Warmer / cooler: the car's temperature 1 °C up / down |
-| 3 fingers right / left | The car's fan one level up / down |
+| 3 fingers up / down | Temperature: the car's temperature 1 °C up / down |
+| 3 fingers right / left | Fan: the car's fan one level up / down |
 | 4 fingers sideways | Drive Assist and CarPlay or Android Auto swap places |
 | All other gestures | Nothing |
 
@@ -366,20 +367,19 @@ Set them in **Config → Gestures**:
   moves the map. This needs a small reader that ModeHelper starts as root
   (see [ADB and root safety](ADB-ROOT-SAFETY.md)). After you turn it on, it
   can take a minute to start. It is off at first.
-- **These actions set** picks what Warmer, Cooler and the fan actions
-  change: **Car climate** (the temperature and the fan, as on the car's own
-  climate screen) or **Comfort ruler** (one mark warmer or cooler; the fan
-  actions do nothing).
-- **3 fingers**, **4 fingers** and **5 fingers** each have five gestures:
-  swipe up, down, left and right, and a tap. A tap is quick, with all
-  fingers at once, without moving.
+- **3 fingers**, **4 fingers** and **5 fingers** each have three settings:
+  **Swipe up / down**, **Swipe left / right** and **Tap**. A tap is quick,
+  with all fingers at once, without moving.
+- A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
+  swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
+  a swipe), the swap with CarPlay or Android Auto (the same both ways), or
+  nothing.
 - **2 fingers** has a tap, pinch in (the fingers come together) and pinch
   out. They work only on Drive Assist screens, because other apps use two
   fingers themselves. While one of them has an action, a touch with two
   fingers on a Drive Assist screen is a gesture and does not reach the
   buttons under it.
-- Each gesture runs one action: Warmer, Cooler, Fan up, Fan down,
-  recirculation, the rear defroster, the window purge, climate off, Turbo,
+- A tap or a pinch runs one action: recirculation, the rear defroster, the window purge, climate off, Turbo,
   Regen, AVAS mute, a dashcam clip, swap with CarPlay or Android Auto, open
   CarPlay or Android Auto, open Drive Assist, or nothing. Turbo shows only
   when Turbo is on in Config. Dashcam clip shows only on a car with cameras.

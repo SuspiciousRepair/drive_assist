@@ -17,19 +17,15 @@ import java.util.List;
  *
  * - on / off;
  * - also on other apps' screens (the root touch reader, started by modehelper);
- * - what the warmer / cooler / fan actions set: the car's own temperature and
- *   fan, or the ruler;
- * - the action of every gesture: 3, 4 and 5 fingers swiped four ways or
- *   tapped, and (our own screens only) 2 fingers tapped or pinched;
+ * - 3, 4 and 5 fingers: what the swipes up / down set, what the swipes left /
+ *   right set, and the action of a tap;
+ * - 2 fingers (our own screens only): the action of a tap and of each pinch;
  * - the action of each switch tile of the Climate card.
  *
  * A change that decides whether the root reader runs goes to modehelper at
  * once (HelperSync.push), not at the next watchdog tick. */
 public final class TelemetryGesturesSection extends LinearLayout {
 
-    /** Swipe rows, in the order of FingerGestures.swipe's dir. */
-    private static final int[] SWIPE_LABELS = {R.string.cfg_gestures_swipe_up, R.string.cfg_gestures_swipe_down,
-        R.string.cfg_gestures_swipe_left, R.string.cfg_gestures_swipe_right};
     private static final int[] FINGER_CARDS = {R.string.cfg_gestures_card3, R.string.cfg_gestures_card4,
         R.string.cfg_gestures_card5};
     private static final int[] BUTTON_LABELS = {R.string.cfg_gestures_button1, R.string.cfg_gestures_button2,
@@ -63,40 +59,21 @@ public final class TelemetryGesturesSection extends LinearLayout {
         final String phone = com.geely.drivemem.state.CarplayState.phoneName(activity);
         main.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_any_screen_hint, phone)));
 
-        // Warmer, cooler and the fan: the car's own climate, or the ruler.
-        final String[] modes = {Prefs.GESTURES_CLIMATE_CAR, Prefs.GESTURES_CLIMATE_RULER};
-        final String[] modeNames = {activity.getString(R.string.cfg_gestures_climate_car),
-                                    activity.getString(R.string.cfg_gestures_climate_ruler)};
-        LinearLayout climate = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_swipe3_card));
-        ConfigCards.add(col, climate);
-        TextView modeVal = ConfigCards.valueBox(activity, "", false);
-        Runnable showMode = () -> ConfigCards.styleValue(modeVal,
-            modeNames[indexOf(modes, Prefs.getGesturesClimate(activity))], false);
-        showMode.run();
-        Runnable flip = () -> {
-            int i = indexOf(modes, Prefs.getGesturesClimate(activity));
-            Prefs.setGesturesClimate(activity, modes[(i + 1) % modes.length]);
-            showMode.run();
-        };
-        climate.addView(ConfigCards.stepRow(activity, activity.getString(R.string.cfg_gestures_climate),
-            modeVal, flip, flip));
-        climate.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_climate_hint)));
-
-        // 3, 4 and 5 fingers: four swipes and a tap each.
+        // 3, 4 and 5 fingers: two swipe axes and a tap each.
         final List<String> choices = GestureActions.choices(activity);
+        final List<String> axes = GestureActions.axisChoices();
         for (int fingers = 3; fingers <= 5; fingers++) {
             LinearLayout card = ConfigCards.card(activity, activity.getString(FINGER_CARDS[fingers - 3]));
-            ConfigCards.add(fingers == 3 ? col : col2, card);
-            for (int dir = 0; dir < 4; dir++) {
-                card.addView(gestureRow(activity, FingerGestures.swipe(fingers, dir), SWIPE_LABELS[dir], choices));
-            }
+            ConfigCards.add(fingers == 4 ? col2 : col, card);
+            card.addView(axisRow(activity, fingers, false, R.string.cfg_gestures_swipe_v, axes));
+            card.addView(axisRow(activity, fingers, true, R.string.cfg_gestures_swipe_h, axes));
             card.addView(gestureRow(activity, FingerGestures.tap(fingers), R.string.cfg_gestures_tap, choices));
             if (fingers == 3) card.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_tap_hint)));
         }
 
         // 2 fingers: our own screens only.
         LinearLayout two = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_card2));
-        ConfigCards.add(col, two);
+        ConfigCards.add(col2, two);
         two.addView(gestureRow(activity, FingerGestures.TAP2, R.string.cfg_gestures_tap, choices));
         two.addView(gestureRow(activity, FingerGestures.PINCH_IN, R.string.cfg_gestures_pinch_in, choices));
         two.addView(gestureRow(activity, FingerGestures.PINCH_OUT, R.string.cfg_gestures_pinch_out, choices));
@@ -113,6 +90,13 @@ public final class TelemetryGesturesSection extends LinearLayout {
                 @Override public void set(String a) { Prefs.setClimateButton(activity, slot, a); }
             }));
         }
+    }
+
+    private static LinearLayout axisRow(Activity a, int fingers, boolean horizontal, int label, List<String> axes) {
+        return row(a, label, axes, new Slot() {
+            @Override public String get() { return GestureActions.axisFor(a, fingers, horizontal); }
+            @Override public void set(String axis) { GestureActions.setAxisFor(a, fingers, horizontal, axis); }
+        });
     }
 
     private static LinearLayout gestureRow(Activity a, int gesture, int label, List<String> choices) {
@@ -145,10 +129,9 @@ public final class TelemetryGesturesSection extends LinearLayout {
 
     static String actionName(Activity a, String id) {
         switch (id) {
-            case GestureActions.TEMP_UP: return a.getString(R.string.gesture_act_temp_up);
-            case GestureActions.TEMP_DOWN: return a.getString(R.string.gesture_act_temp_down);
-            case GestureActions.FAN_UP: return a.getString(R.string.gesture_act_fan_up);
-            case GestureActions.FAN_DOWN: return a.getString(R.string.gesture_act_fan_down);
+            case GestureActions.TEMP: return a.getString(R.string.gesture_act_temp);
+            case GestureActions.RULER: return a.getString(R.string.cfg_gestures_climate_ruler);
+            case GestureActions.FAN: return a.getString(R.string.gesture_act_fan);
             case GestureActions.SWAP: return a.getString(R.string.gesture_act_swap,
                 com.geely.drivemem.state.CarplayState.phoneName(a));
             case GestureActions.REAR_DEFROST: return a.getString(R.string.gesture_act_rear_defrost);
@@ -164,10 +147,5 @@ public final class TelemetryGesturesSection extends LinearLayout {
             case GestureActions.HOME: return a.getString(R.string.gesture_act_home);
             default: return a.getString(R.string.gesture_act_none);
         }
-    }
-
-    private static int indexOf(String[] a, String v) {
-        for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
-        return 0;
     }
 }

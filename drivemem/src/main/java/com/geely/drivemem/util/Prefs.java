@@ -244,7 +244,6 @@ public final class Prefs {
     /** What the warmer / cooler / fan actions set: the car's own temperature and fan, or the ruler. */
     public static final String GESTURES_CLIMATE_CAR = "car", GESTURES_CLIMATE_RULER = "ruler";
     public static String getGesturesClimate(Context ctx) { return file(ctx).getString("gestures_climate", GESTURES_CLIMATE_CAR); }
-    public static void setGesturesClimate(Context ctx, String v) { file(ctx).edit().putString("gestures_climate", v).apply(); }
     /** The old switch of the 4-finger sideways swipe: now only what that swipe
      * does until the owner picks an action (GestureActions.defaultFor). */
     public static boolean getGesturesCarplaySwipe(Context ctx) { return file(ctx).getBoolean("gestures_carplay_swipe", true); }

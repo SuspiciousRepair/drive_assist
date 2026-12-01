@@ -4,12 +4,12 @@
 
 ### Added
 - **Every finger gesture has an action you pick (Config → Gestures).**
-  Three, four and five fingers each have a swipe up, down, left and right,
-  and a tap. Two fingers have a tap, pinch in and pinch out, on Drive
-  Assist screens only (other apps use two fingers themselves). Each one
-  runs one action from the same list, which now also has Warmer, Cooler,
-  Fan up, Fan down and the swap with CarPlay or Android Auto. Nothing
-  changes until you pick: the 3-finger swipes and the 4-finger sideways
+  Three, four and five fingers each have three settings: swipe up / down,
+  swipe left / right, and a tap. A swipe sets the temperature, the comfort
+  ruler or the fan (up or right is more), or swaps with CarPlay or Android
+  Auto. Two fingers have a tap, pinch in and pinch out, on Drive Assist
+  screens only (other apps use two fingers themselves). A tap or a pinch
+  runs one action from a list. Nothing changes until you pick: the 3-finger swipes and the 4-finger sideways
   swipe do what they did, and the new gestures do nothing. Not car-tested.
 - **Climate card buttons you pick (Config → Gestures).** The buttons under
   cooling and heating can each be recirculation, the window purge, the rear

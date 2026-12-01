@@ -5,34 +5,56 @@ import org.junit.Test;
 import java.util.Arrays;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /** What a gesture does before the owner picks, and which tiles the Climate
  * card shows for the picked buttons. */
 public class GestureActionsTest {
 
     // Nothing changes for an owner who never opens Config > Gestures.
-    @Test public void theDefaultsAreWhatTheGesturesDidBefore() {
-        assertEquals(GestureActions.TEMP_UP, GestureActions.defaultFor(FingerGestures.SWIPE3_UP, true));
-        assertEquals(GestureActions.TEMP_DOWN, GestureActions.defaultFor(FingerGestures.SWIPE3_DOWN, true));
-        assertEquals(GestureActions.FAN_UP, GestureActions.defaultFor(FingerGestures.SWIPE3_RIGHT, true));
-        assertEquals(GestureActions.FAN_DOWN, GestureActions.defaultFor(FingerGestures.SWIPE3_LEFT, true));
-        assertEquals(GestureActions.SWAP, GestureActions.defaultFor(FingerGestures.SWIPE4_LEFT, true));
-        assertEquals(GestureActions.SWAP, GestureActions.defaultFor(FingerGestures.SWIPE4_RIGHT, true));
+    @Test public void theDefaultsAreWhatTheSwipesDidBefore() {
+        assertEquals(GestureActions.TEMP, GestureActions.defaultAxis(3, false, false, true));
+        assertEquals(GestureActions.FAN, GestureActions.defaultAxis(3, true, false, true));
+        assertEquals(GestureActions.SWAP, GestureActions.defaultAxis(4, true, false, true));
+    }
+
+    // The old "Comfort ruler" choice: the ruler up / down, no fan.
+    @Test public void theOldRulerChoiceStays() {
+        assertEquals(GestureActions.RULER, GestureActions.defaultAxis(3, false, true, true));
+        assertEquals(GestureActions.NONE, GestureActions.defaultAxis(3, true, true, true));
     }
 
     @Test public void theOldCarplaySwitchOffStaysOff() {
-        assertEquals(GestureActions.NONE, GestureActions.defaultFor(FingerGestures.SWIPE4_LEFT, false));
-        assertEquals(GestureActions.NONE, GestureActions.defaultFor(FingerGestures.SWIPE4_RIGHT, false));
+        assertEquals(GestureActions.NONE, GestureActions.defaultAxis(4, true, false, false));
     }
 
-    @Test public void everyNewGestureStartsWithNothing() {
-        int[] old = {FingerGestures.SWIPE3_UP, FingerGestures.SWIPE3_DOWN, FingerGestures.SWIPE3_LEFT,
-            FingerGestures.SWIPE3_RIGHT, FingerGestures.SWIPE4_LEFT, FingerGestures.SWIPE4_RIGHT};
-        for (int g = FingerGestures.FIRST; g <= FingerGestures.LAST; g++) {
-            boolean wasThere = false;
-            for (int o : old) wasThere |= o == g;
-            if (!wasThere) assertEquals(FingerGestures.name(g), GestureActions.NONE, GestureActions.defaultFor(g, true));
+    @Test public void everyNewAxisStartsWithNothing() {
+        assertEquals(GestureActions.NONE, GestureActions.defaultAxis(4, false, false, true));
+        assertEquals(GestureActions.NONE, GestureActions.defaultAxis(5, false, false, true));
+        assertEquals(GestureActions.NONE, GestureActions.defaultAxis(5, true, false, true));
+    }
+
+    // Up and right are "more", down and left are "less", for every finger count.
+    @Test public void aSwipeKnowsItsAxisAndItsWay() {
+        for (int f = 3; f <= 5; f++) {
+            int up = FingerGestures.swipe(f, 0), down = FingerGestures.swipe(f, 1);
+            int left = FingerGestures.swipe(f, 2), right = FingerGestures.swipe(f, 3);
+            for (int g : new int[]{up, down, left, right}) {
+                assertTrue(GestureActions.isSwipe(g));
+                assertEquals(f, GestureActions.fingersOf(g));
+            }
+            assertFalse(GestureActions.horizontal(up));
+            assertFalse(GestureActions.horizontal(down));
+            assertTrue(GestureActions.horizontal(left));
+            assertTrue(GestureActions.horizontal(right));
+            assertEquals(+1, GestureActions.stepOf(up));
+            assertEquals(-1, GestureActions.stepOf(down));
+            assertEquals(-1, GestureActions.stepOf(left));
+            assertEquals(+1, GestureActions.stepOf(right));
         }
+        assertFalse(GestureActions.isSwipe(FingerGestures.TAP3));
+        assertFalse(GestureActions.isSwipe(FingerGestures.PINCH_IN));
     }
 
     @Test public void theTilesLeaveOutNothingAndDoubles() {

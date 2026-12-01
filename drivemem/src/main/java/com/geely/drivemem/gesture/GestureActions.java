@@ -26,16 +26,18 @@ import java.util.List;
  * What each finished gesture does. One place for our screens
  * ({@link GestureWindow}) and for the root reader ({@link GestureLink}).
  *
- * Every gesture runs the action the owner picked for it in Config, from one
- * list ({@link #choices}). The same list (less what makes no sense on a
- * button) fills the switch tiles of the Climate card ({@link #buttonSlots}).
- * One setting per gesture: the key is the gesture's name.
+ * A swipe has one setting per finger count and axis (up / down, left /
+ * right), from a short list of things with two ways ({@link #axisChoices}):
+ * up or right is "more", down or left is "less". A tap or a pinch runs one
+ * action of the list {@link #choices}. The same list (less what makes no
+ * sense on a button) fills the switch tiles of the Climate card
+ * ({@link #buttonSlots}).
  *
- * At first ({@link #defaultFor}):
- * - 3 fingers up / down: warmer / cooler. That is the car's temperature 1 C
- *   up / down, or, with Config's "Comfort ruler" choice, one ruler mark.
- * - 3 fingers right / left: the car's fan one level up / down (car mode only;
- *   the ruler has no second axis).
+ * At first ({@link #defaultAxis}):
+ * - 3 fingers up / down: the car's temperature 1 C up / down (or one ruler
+ *   mark, for an owner who had the old "Comfort ruler" choice).
+ * - 3 fingers right / left: the car's fan one level up / down (nothing with
+ *   the old ruler choice).
  * - 4 fingers sideways: Drive Assist and CarPlay (or Android Auto) swap places.
  * - everything else: nothing.
  *
@@ -51,10 +53,10 @@ public final class GestureActions {
 
     // The actions a gesture or a Climate card button can run (Prefs value = the id).
     public static final String NONE = "none";
-    public static final String TEMP_UP = "temp_up";
-    public static final String TEMP_DOWN = "temp_down";
-    public static final String FAN_UP = "fan_up";
-    public static final String FAN_DOWN = "fan_down";
+    // Swipe axes only: one way is more, the other is less.
+    public static final String TEMP = "temp";
+    public static final String RULER = "ruler";
+    public static final String FAN = "fan";
     public static final String SWAP = "carplay_swap";
     public static final String REAR_DEFROST = "rear_defrost";
     public static final String RECIRC = "recirc";
@@ -67,11 +69,13 @@ public final class GestureActions {
     public static final String CARPLAY = "carplay";
     public static final String HOME = "home";
 
-    private static final String[] ALL = {NONE, TEMP_UP, TEMP_DOWN, FAN_UP, FAN_DOWN,
-            RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
+    /** What a swipe axis can be. SWAP does the same both ways. */
+    private static final String[] AXES = {NONE, TEMP, RULER, FAN, SWAP};
+    /** What a tap or a pinch can run. */
+    private static final String[] ALL = {NONE, RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
             TURBO, REGEN, AVAS, DASHCAM_CLIP, SWAP, CARPLAY, HOME};
-    /** What a Climate card button can be. Not the rest: the card has its own
-     * warmer / cooler tiles, and the card is already Drive Assist's screen. */
+    /** What a Climate card button can be. Not the rest: the card is already
+     * Drive Assist's screen. */
     private static final String[] BUTTONS = {NONE, RECIRC, PURGE, REAR_DEFROST, CLIMATE_OFF,
             TURBO, REGEN, AVAS, DASHCAM_CLIP, CARPLAY};
     /** The Climate card has this many switch tiles. */
@@ -90,6 +94,11 @@ public final class GestureActions {
         return out;
     }
 
+    /** What a swipe axis can be, in Config's order. */
+    public static List<String> axisChoices() {
+        return java.util.Arrays.asList(AXES);
+    }
+
     /** The same, for a Climate card button. */
     public static List<String> buttonChoices(Context ctx) {
         List<String> out = new ArrayList<>();
@@ -97,25 +106,49 @@ public final class GestureActions {
         return out;
     }
 
-    /** The action a gesture has before the owner picks one: what it did
-     * before every gesture had a choice. carplaySwipe is the old switch of
-     * the 4-finger sideways swipe, for an owner who turned it off. */
-    static String defaultFor(int gesture, boolean carplaySwipe) {
-        switch (gesture) {
-            case FingerGestures.SWIPE3_UP: return TEMP_UP;
-            case FingerGestures.SWIPE3_DOWN: return TEMP_DOWN;
-            case FingerGestures.SWIPE3_RIGHT: return FAN_UP;
-            case FingerGestures.SWIPE3_LEFT: return FAN_DOWN;
-            case FingerGestures.SWIPE4_LEFT:
-            case FingerGestures.SWIPE4_RIGHT: return carplaySwipe ? SWAP : NONE;
-            default: return NONE;
-        }
+    static boolean isSwipe(int gesture) {
+        return gesture >= FingerGestures.SWIPE3_UP && gesture <= FingerGestures.SWIPE5_RIGHT;
     }
 
-    /** The action the owner has on a gesture. */
+    static int fingersOf(int swipe) { return 3 + (swipe - FingerGestures.SWIPE3_UP) / 4; }
+
+    /** True for a swipe left or right. */
+    static boolean horizontal(int swipe) { return (swipe - FingerGestures.SWIPE3_UP) % 4 >= 2; }
+
+    /** +1 for a swipe up or right (more), -1 for down or left (less). */
+    static int stepOf(int swipe) {
+        int dir = (swipe - FingerGestures.SWIPE3_UP) % 4;
+        return dir == 0 || dir == 3 ? +1 : -1;
+    }
+
+    /** What a swipe axis does before the owner picks: what it did before
+     * the axes had a choice. ruler and carplaySwipe are the old settings
+     * ("These swipes set: Comfort ruler", the 4-finger swipe's switch). */
+    static String defaultAxis(int fingers, boolean horizontal, boolean ruler, boolean carplaySwipe) {
+        if (fingers == 3) return horizontal ? (ruler ? NONE : FAN) : (ruler ? RULER : TEMP);
+        if (fingers == 4 && horizontal) return carplaySwipe ? SWAP : NONE;
+        return NONE;
+    }
+
+    private static String axisKey(int fingers, boolean horizontal) {
+        return "swipe" + fingers + (horizontal ? "_h" : "_v");
+    }
+
+    /** What the owner has on the swipes of `fingers` fingers along one axis. */
+    public static String axisFor(Context ctx, int fingers, boolean horizontal) {
+        return Prefs.getGestureAction(ctx, axisKey(fingers, horizontal),
+            defaultAxis(fingers, horizontal,
+                Prefs.GESTURES_CLIMATE_RULER.equals(Prefs.getGesturesClimate(ctx)),
+                Prefs.getGesturesCarplaySwipe(ctx)));
+    }
+
+    public static void setAxisFor(Context ctx, int fingers, boolean horizontal, String axis) {
+        Prefs.setGestureAction(ctx, axisKey(fingers, horizontal), axis);
+    }
+
+    /** The action the owner has on a tap or a pinch. Nothing at first. */
     public static String actionFor(Context ctx, int gesture) {
-        return Prefs.getGestureAction(ctx, FingerGestures.name(gesture),
-            defaultFor(gesture, Prefs.getGesturesCarplaySwipe(ctx)));
+        return Prefs.getGestureAction(ctx, FingerGestures.name(gesture), NONE);
     }
 
     public static void setActionFor(Context ctx, int gesture, String action) {
@@ -187,7 +220,24 @@ public final class GestureActions {
         final Context app = ctx.getApplicationContext();
         if (!active(app) || !FingerGestures.isGesture(gesture)) return;
         Log.i(TAG, "gesture: " + FingerGestures.name(gesture));
-        runAction(app, actionFor(app, gesture));
+        if (isSwipe(gesture)) {
+            runAxis(app, axisFor(app, fingersOf(gesture), horizontal(gesture)), stepOf(gesture));
+        } else {
+            runAction(app, actionFor(app, gesture));
+        }
+    }
+
+    /** One step of a swipe axis: step +1 is more (up, right), -1 is less. */
+    static void runAxis(Context app, String axis, int step) {
+        if (axis == null) return;
+        switch (axis) {
+            case TEMP: ComfortHub.get(app).nudge(step, 0); break;
+            // The ruler counts the other way: a lower mark is warmer.
+            case RULER: ComfortHub.get(app).tap(-step); break;
+            case FAN: ComfortHub.get(app).nudge(0, step); break;
+            case SWAP: swapCarplay(app); break;
+            default: break;
+        }
     }
 
     /** Drive Assist on screen: CarPlay or Android Auto comes up (when one is connected).
@@ -205,20 +255,7 @@ public final class GestureActions {
         final Context app = ctx.getApplicationContext();
         if (a == null || NONE.equals(a) || !available(app, a)) return;
         final CarActor car = CarActor.get(app);
-        boolean ruler = Prefs.GESTURES_CLIMATE_RULER.equals(Prefs.getGesturesClimate(app));
         switch (a) {
-            case TEMP_UP:
-                if (ruler) ComfortHub.get(app).tap(-1); else ComfortHub.get(app).nudge(+1f, 0);
-                break;
-            case TEMP_DOWN:
-                if (ruler) ComfortHub.get(app).tap(+1); else ComfortHub.get(app).nudge(-1f, 0);
-                break;
-            case FAN_UP:
-                if (!ruler) ComfortHub.get(app).nudge(0, +1);
-                break;
-            case FAN_DOWN:
-                if (!ruler) ComfortHub.get(app).nudge(0, -1);
-                break;
             case SWAP:
                 swapCarplay(app);
                 break;

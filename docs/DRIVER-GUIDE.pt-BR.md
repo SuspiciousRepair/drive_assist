@@ -368,12 +368,13 @@ Equipamento do carro** mostra os mesmos valores em qualquer carro.
 Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um dedo
 funciona como sempre. Comece o gesto longe das bordas da tela.
 
-Você escolhe o que cada gesto faz. No começo:
+Você escolhe o que cada gesto faz. Deslizar tem dois sentidos: para cima ou
+para a direita é mais, para baixo ou para a esquerda é menos. No começo:
 
 | Gesto | O que faz |
 |---|---|
-| 3 dedos para cima / baixo | Mais quente / mais frio: a temperatura do carro sobe / desce 1 °C |
-| 3 dedos para a direita / esquerda | O ventilador do carro sobe / desce um nível |
+| 3 dedos para cima / baixo | Temperatura: a temperatura do carro sobe / desce 1 °C |
+| 3 dedos para a direita / esquerda | Ventilador: o ventilador do carro sobe / desce um nível |
 | 4 dedos para o lado | Troca o Drive Assist e o CarPlay ou Android Auto |
 | Todos os outros gestos | Nada |
 
@@ -385,20 +386,19 @@ Ajuste em **Config → Gestos**:
   também move o mapa. Isso precisa de um leitor pequeno que o ModeHelper
   inicia como root (veja [Segurança do ADB e do root](ADB-ROOT-SAFETY.pt-BR.md)).
   Depois de ligar, pode levar um minuto para começar. Vem desligado.
-- **Essas ações ajustam** escolhe o que Mais quente, Mais frio e as ações do
-  ventilador mudam: **Clima do carro** (a temperatura e o ventilador, como na
-  tela de clima do próprio carro) ou **Régua de conforto** (uma marca mais
-  quente ou mais fria; as ações do ventilador não fazem nada).
-- **3 dedos**, **4 dedos** e **5 dedos** têm cinco gestos cada: deslizar para
-  cima, para baixo, para a esquerda e para a direita, e um toque. O toque é
+- **3 dedos**, **4 dedos** e **5 dedos** têm três ajustes cada: **Deslizar
+  para cima / baixo**, **Deslizar para os lados** e **Toque**. O toque é
   rápido, com todos os dedos juntos, sem mover.
+- Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
+  carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
+  fria), **Ventilador** (um nível por vez), trocar com o CarPlay ou Android
+  Auto (igual nos dois sentidos), ou nada.
 - **2 dedos** tem um toque, pinçar para dentro (os dedos se aproximam) e
   pinçar para fora. Funcionam só nas telas do Drive Assist, porque outros
   apps usam dois dedos. Enquanto um deles tiver uma ação, um toque com dois
   dedos em uma tela do Drive Assist é um gesto e não chega aos botões
   embaixo dele.
-- Cada gesto faz uma ação: Mais quente, Mais frio, Mais ventilador, Menos
-  ventilador, a recirculação, o desembaçador traseiro, abrir um vão nos
+- Um toque ou uma pinça faz uma ação: a recirculação, o desembaçador traseiro, abrir um vão nos
   vidros, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
   da dashcam, trocar com o CarPlay ou Android Auto, abrir o CarPlay ou
   Android Auto, abrir o Drive Assist, ou nada. O Turbo só aparece com o
