@@ -285,7 +285,42 @@ The car's **Comfort** screen features a dynamic garage gate button. The button o
             payload: offline
 ```
 
-### 2. Context Panel: Pushing Dynamic HTML to the Car
+### 2. Gestures and buttons that start an automation
+In **Config → Gestures**, a finger gesture or a Climate card button can be set
+to **Home Assistant 1**, **2**, **3** or **4**. The car then does nothing by
+itself. It publishes one message (QoS 1, not retained) on:
+
+`drivemem/<vin_suffix>/ha_action`
+
+| Payload | When |
+| :--- | :--- |
+| `1` … `4` | A tap, a pinch or a Climate card button |
+| `1_up` … `4_up` | A swipe up or right |
+| `1_down` … `4_down` | A swipe down or left |
+
+Auto-discovery also makes them **device triggers** of the Drive Assist
+device. In an automation, pick **Device → Drive Assist** as the trigger: each
+action has a press, a "swipe up or right" and a "swipe down or left".
+
+The same with a plain MQTT trigger:
+
+```yaml
+- id: car_gesture_lights
+  alias: "Car — Home Assistant 1 turns on the garage lights"
+  triggers:
+    - trigger: mqtt
+      topic: drivemem/123456/ha_action
+      payload: "1"
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.garage
+```
+
+The message goes out only while the car is connected to the broker. Valet
+Mode turns it off.
+
+### 3. Context Panel: Pushing Dynamic HTML to the Car
 Drive Assist reserves a dedicated card on the main screen subscribing to `drivemem/<vin>/panel`. Home Assistant can push live HTML, parking info, ferry lines, or alerts:
 
 ```yaml

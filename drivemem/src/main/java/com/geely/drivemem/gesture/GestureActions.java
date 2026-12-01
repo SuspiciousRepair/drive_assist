@@ -13,6 +13,7 @@ import com.geely.drivemem.controls.TurboMode;
 import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.sensors.DashEvents;
 import com.geely.drivemem.state.CarplayState;
+import com.geely.drivemem.state.HaAction;
 import com.geely.drivemem.state.ValetSession;
 import com.geely.drivemem.ui.ComfortActivity;
 import com.geely.drivemem.util.AppForeground;
@@ -68,16 +69,18 @@ public final class GestureActions {
     public static final String DASHCAM_CLIP = "dashcam_clip";
     public static final String CARPLAY = "carplay";
     public static final String HOME = "home";
+    /** "ha1".."ha4": the car only tells Home Assistant (state/HaAction). */
+    public static final String HA = "ha";
 
     /** What a swipe axis can be. SWAP does the same both ways. */
-    private static final String[] AXES = {NONE, TEMP, RULER, FAN, SWAP};
+    private static final String[] AXES = {NONE, TEMP, RULER, FAN, SWAP, "ha1", "ha2", "ha3", "ha4"};
     /** What a tap or a pinch can run. */
     private static final String[] ALL = {NONE, RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
-            TURBO, REGEN, AVAS, DASHCAM_CLIP, SWAP, CARPLAY, HOME};
+            TURBO, REGEN, AVAS, DASHCAM_CLIP, SWAP, CARPLAY, HOME, "ha1", "ha2", "ha3", "ha4"};
     /** What a Climate card button can be. Not the rest: the card is already
      * Drive Assist's screen. */
     private static final String[] BUTTONS = {NONE, RECIRC, PURGE, REAR_DEFROST, CLIMATE_OFF,
-            TURBO, REGEN, AVAS, DASHCAM_CLIP, CARPLAY};
+            TURBO, REGEN, AVAS, DASHCAM_CLIP, CARPLAY, "ha1", "ha2", "ha3", "ha4"};
     /** The Climate card has this many switch tiles. */
     public static final int BUTTON_SLOTS = 3;
 
@@ -95,8 +98,17 @@ public final class GestureActions {
     }
 
     /** What a swipe axis can be, in Config's order. */
-    public static List<String> axisChoices() {
-        return java.util.Arrays.asList(AXES);
+    public static List<String> axisChoices(Context ctx) {
+        List<String> out = new ArrayList<>();
+        for (String a : AXES) if (available(ctx, a)) out.add(a);
+        return out;
+    }
+
+    /** 1..4 for "ha1".."ha4", else 0. */
+    public static int haSlot(String a) {
+        if (a == null || a.length() != 3 || !a.startsWith(HA)) return 0;
+        int n = a.charAt(2) - '0';
+        return n >= 1 && n <= HaAction.SLOTS ? n : 0;
     }
 
     /** The same, for a Climate card button. */
@@ -200,6 +212,8 @@ public final class GestureActions {
 
     static boolean available(Context ctx, String a) {
         if (TURBO.equals(a)) return Prefs.getTurboEnabled(ctx);
+        // Nothing to tell without the MQTT link.
+        if (haSlot(a) > 0) return Prefs.getTeleEnabled(ctx);
         if (DASHCAM_CLIP.equals(a)) return !CarCaps.blocksDashcam(CarCaps.read(ctx));
         return true;
     }
@@ -229,7 +243,8 @@ public final class GestureActions {
 
     /** One step of a swipe axis: step +1 is more (up, right), -1 is less. */
     static void runAxis(Context app, String axis, int step) {
-        if (axis == null) return;
+        if (axis == null || !available(app, axis)) return;
+        if (haSlot(axis) > 0) { HaAction.fire(haSlot(axis), step); return; }
         switch (axis) {
             case TEMP: ComfortHub.get(app).nudge(step, 0); break;
             // The ruler counts the other way: a lower mark is warmer.
@@ -254,6 +269,7 @@ public final class GestureActions {
     public static void runAction(Context ctx, String a) {
         final Context app = ctx.getApplicationContext();
         if (a == null || NONE.equals(a) || !available(app, a)) return;
+        if (haSlot(a) > 0) { HaAction.fire(haSlot(a), 0); return; }
         final CarActor car = CarActor.get(app);
         switch (a) {
             case SWAP:

@@ -57,6 +57,28 @@ public class GestureActionsTest {
         assertFalse(GestureActions.isSwipe(FingerGestures.PINCH_IN));
     }
 
+    @Test public void aHomeAssistantActionHasANumber() {
+        assertEquals(1, GestureActions.haSlot("ha1"));
+        assertEquals(4, GestureActions.haSlot("ha4"));
+        assertEquals(0, GestureActions.haSlot("ha5"));
+        assertEquals(0, GestureActions.haSlot("ha0"));
+        assertEquals(0, GestureActions.haSlot(GestureActions.HOME));
+        assertEquals(0, GestureActions.haSlot(null));
+    }
+
+    // A press says the number; a swipe also says its way.
+    @Test public void theMessageSaysTheNumberAndTheWay() {
+        assertEquals("2", com.geely.drivemem.state.HaAction.payload(2, 0));
+        assertEquals("2_up", com.geely.drivemem.state.HaAction.payload(2, +1));
+        assertEquals("2_down", com.geely.drivemem.state.HaAction.payload(2, -1));
+    }
+
+    // A valet does not get the house.
+    @Test public void valetHidesTheHomeAssistantTiles() {
+        assertEquals(Arrays.asList(GestureActions.RECIRC),
+            GestureActions.slotsFor(new String[]{"ha1", GestureActions.RECIRC, "ha2"}, true));
+    }
+
     @Test public void theTilesLeaveOutNothingAndDoubles() {
         assertEquals(Arrays.asList(GestureActions.RECIRC, GestureActions.PURGE),
             GestureActions.slotsFor(new String[]{GestureActions.RECIRC, GestureActions.PURGE, GestureActions.NONE}, false));

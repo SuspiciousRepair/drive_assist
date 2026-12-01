@@ -59,25 +59,27 @@ public final class TelemetryGesturesSection extends LinearLayout {
         final String phone = com.geely.drivemem.state.CarplayState.phoneName(activity);
         main.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_any_screen_hint, phone)));
 
-        // 3, 4 and 5 fingers: two swipe axes and a tap each.
+        // The cards go in finger order: 2 and 3 on the left, 4 and 5 on the right.
         final List<String> choices = GestureActions.choices(activity);
-        final List<String> axes = GestureActions.axisChoices();
+        final List<String> axes = GestureActions.axisChoices(activity);
+
+        // 2 fingers: our own screens only.
+        LinearLayout two = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_card2));
+        ConfigCards.add(col, two);
+        two.addView(gestureRow(activity, FingerGestures.TAP2, R.string.cfg_gestures_tap, choices));
+        two.addView(gestureRow(activity, FingerGestures.PINCH_IN, R.string.cfg_gestures_pinch_in, choices));
+        two.addView(gestureRow(activity, FingerGestures.PINCH_OUT, R.string.cfg_gestures_pinch_out, choices));
+        two.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_card2_hint)));
+
+        // 3, 4 and 5 fingers: two swipe axes and a tap each.
         for (int fingers = 3; fingers <= 5; fingers++) {
             LinearLayout card = ConfigCards.card(activity, activity.getString(FINGER_CARDS[fingers - 3]));
-            ConfigCards.add(fingers == 4 ? col2 : col, card);
+            ConfigCards.add(fingers == 3 ? col : col2, card);
             card.addView(axisRow(activity, fingers, false, R.string.cfg_gestures_swipe_v, axes));
             card.addView(axisRow(activity, fingers, true, R.string.cfg_gestures_swipe_h, axes));
             card.addView(gestureRow(activity, FingerGestures.tap(fingers), R.string.cfg_gestures_tap, choices));
             if (fingers == 3) card.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_tap_hint)));
         }
-
-        // 2 fingers: our own screens only.
-        LinearLayout two = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_card2));
-        ConfigCards.add(col2, two);
-        two.addView(gestureRow(activity, FingerGestures.TAP2, R.string.cfg_gestures_tap, choices));
-        two.addView(gestureRow(activity, FingerGestures.PINCH_IN, R.string.cfg_gestures_pinch_in, choices));
-        two.addView(gestureRow(activity, FingerGestures.PINCH_OUT, R.string.cfg_gestures_pinch_out, choices));
-        two.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_card2_hint)));
 
         // The Climate card's switch tiles.
         final List<String> buttonChoices = GestureActions.buttonChoices(activity);
@@ -128,6 +130,7 @@ public final class TelemetryGesturesSection extends LinearLayout {
     }
 
     static String actionName(Activity a, String id) {
+        if (GestureActions.haSlot(id) > 0) return a.getString(R.string.gesture_act_ha, GestureActions.haSlot(id));
         switch (id) {
             case GestureActions.TEMP: return a.getString(R.string.gesture_act_temp);
             case GestureActions.RULER: return a.getString(R.string.cfg_gestures_climate_ruler);

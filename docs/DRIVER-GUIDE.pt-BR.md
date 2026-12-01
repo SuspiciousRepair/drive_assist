@@ -392,7 +392,12 @@ Ajuste em **Config → Gestos**:
 - Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
   carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
   fria), **Ventilador** (um nível por vez), trocar com o CarPlay ou Android
-  Auto (igual nos dois sentidos), ou nada.
+  Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou nada.
+- **Home Assistant 1** a **4** não fazem nada no carro. O carro avisa o Home
+  Assistant, e uma automação lá faz o trabalho (luzes, uma porta). Um toque,
+  uma pinça e um botão do cartão Clima também podem usar. Só aparecem com o
+  MQTT ligado. Veja o [guia de MQTT](MQTT-GUIDE.md), "Gestures and buttons
+  that start an automation".
 - **2 dedos** tem um toque, pinçar para dentro (os dedos se aproximam) e
   pinçar para fora. Funcionam só nas telas do Drive Assist, porque outros
   apps usam dois dedos. Enquanto um deles tiver uma ação, um toque com dois

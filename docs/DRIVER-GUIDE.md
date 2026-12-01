@@ -372,8 +372,13 @@ Set them in **Config → Gestures**:
   with all fingers at once, without moving.
 - A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
   swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
-  a swipe), the swap with CarPlay or Android Auto (the same both ways), or
-  nothing.
+  a swipe), the swap with CarPlay or Android Auto (the same both ways),
+  **Home Assistant 1** to **4**, or nothing.
+- **Home Assistant 1** to **4** do nothing in the car. The car tells Home
+  Assistant, and an automation there does the work (lights, a door). A tap,
+  a pinch and a Climate card button can use them too. They show only with
+  MQTT on. See [MQTT guide](MQTT-GUIDE.md), "Gestures and buttons that
+  start an automation".
 - **2 fingers** has a tap, pinch in (the fingers come together) and pinch
   out. They work only on Drive Assist screens, because other apps use two
   fingers themselves. While one of them has an action, a touch with two

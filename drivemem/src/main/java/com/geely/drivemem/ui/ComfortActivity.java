@@ -2848,7 +2848,10 @@ public class ComfortActivity extends Activity {
             case com.geely.drivemem.gesture.GestureActions.AVAS: icon = R.drawable.ic_volume_off; break;
             case com.geely.drivemem.gesture.GestureActions.DASHCAM_CLIP: icon = R.drawable.ic_dashcam; break;
             case com.geely.drivemem.gesture.GestureActions.CARPLAY: icon = R.drawable.ic_phone_projection; break;
-            default: icon = R.drawable.ic_close; break;   // climate off
+            default:
+                icon = com.geely.drivemem.gesture.GestureActions.haSlot(action) > 0
+                    ? R.drawable.ic_home_assistant : R.drawable.ic_close;   // else climate off
+                break;
         }
         android.widget.ImageView v = iconSwitchTile(icon, 24);
         v.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);

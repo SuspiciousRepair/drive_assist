@@ -1226,5 +1226,6 @@
     <string name="phone_carplay">CarPlay</string>
     <string name="phone_android_auto">Android Auto</string>
     <string name="phone_either">CarPlay หรือ Android Auto</string>
+    <string name="gesture_act_ha">Home Assistant %1$d</string>
     <string name="gesture_act_home">เปิด Drive Assist</string>
 </resources>

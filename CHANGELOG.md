@@ -11,6 +11,12 @@
   screens only (other apps use two fingers themselves). A tap or a pinch
   runs one action from a list. Nothing changes until you pick: the 3-finger swipes and the 4-finger sideways
   swipe do what they did, and the new gestures do nothing. Not car-tested.
+- **Gestures and buttons for Home Assistant.** A gesture or a Climate card
+  button can be set to Home Assistant 1, 2, 3 or 4. The car then sends one
+  MQTT message, and an automation in Home Assistant does the work (lights,
+  a door). A swipe also says its way, for "more" and "less". They show as
+  triggers of the Drive Assist device, and only with MQTT on. See
+  docs/MQTT-GUIDE.md. Not car-tested.
 - **Climate card buttons you pick (Config → Gestures).** The buttons under
   cooling and heating can each be recirculation, the window purge, the rear
   defroster, climate off, Turbo, Regen, AVAS mute, a dashcam clip, or open
