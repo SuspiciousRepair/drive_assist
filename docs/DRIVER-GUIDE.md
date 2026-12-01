@@ -28,7 +28,8 @@ The home screen is made for quick use while you drive:
 - You can also swipe with three fingers to set the climate, without looking
   for a button. See [Finger gestures](#finger-gestures).
 - Large buttons do cooling, heating, recirculation and a window clear.
-- A rear defroster button can join them: turn it on in Config → Elements.
+- You pick what the buttons under cooling and heating do, up to three of
+  them: see **Climate card buttons** in [Finger gestures](#finger-gestures).
 - While CarPlay or Android Auto is connected, a phone button shows on the left
   bar. Touch it to go to the phone screen. It does not show in Valet Mode.
 - While the car charges, a charging card takes the place of the Parked card. It
@@ -346,15 +347,17 @@ same values on every car.
 ## Finger gestures
 
 Three, four or five fingers on the screen do things without a button. One
-and two fingers work as always. Start a gesture away from the screen edges.
+finger works as always. Start a gesture away from the screen edges.
+
+You pick what each gesture does. A swipe has two ways: up or right is more,
+down or left is less. At first:
 
 | Gesture | What it does |
 |---|---|
-| 3 fingers up / down | The car's temperature 1 °C up / down |
-| 3 fingers right / left | The car's fan one level up / down |
+| 3 fingers up / down | Temperature: the car's temperature 1 °C up / down |
+| 3 fingers right / left | Fan: the car's fan one level up / down |
 | 4 fingers sideways | Drive Assist and CarPlay or Android Auto swap places |
-| 4-finger tap | What you pick (nothing at first) |
-| 5-finger tap | What you pick (nothing at first) |
+| All other gestures | Nothing |
 
 Set them in **Config → Gestures**:
 
@@ -364,20 +367,42 @@ Set them in **Config → Gestures**:
   moves the map. This needs a small reader that ModeHelper starts as root
   (see [ADB and root safety](ADB-ROOT-SAFETY.md)). After you turn it on, it
   can take a minute to start. It is off at first.
-- **Swipes set** picks what 3-finger swipes change: **Car climate** (the
-  temperature and the fan, as on the car's own climate screen) or **Comfort
-  ruler** (up is one mark warmer, down is one mark cooler; right and left do
-  nothing).
-- **4-finger sideways swipe** turns the swap with CarPlay or Android Auto
-  (whichever is connected) on or off. On Drive Assist, the swipe opens the
-  phone screen when a phone is connected. On another app's screen, it brings
-  Drive Assist back.
-- **4-finger tap** and **5-finger tap** each run one action: the rear
-  defroster, recirculation, the window purge, climate off, Turbo, Regen,
-  AVAS mute, a dashcam clip, open CarPlay or Android Auto, or open Drive Assist. A tap is
-  quick, with all fingers at once, without moving. Turbo shows only when
-  Turbo is on in Config. Dashcam clip shows only on a car with cameras.
-  Climate off only turns the climate off.
+- **3 fingers**, **4 fingers** and **5 fingers** each have three settings:
+  **Swipe up / down**, **Swipe left / right** and **Tap**. A tap is quick,
+  with all fingers at once, without moving.
+- A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
+  swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
+  a swipe), **Volume**, **Next / previous song** (right or up is the next
+  song), the swap with CarPlay or Android Auto (the same both ways),
+  **Home Assistant 1** to **4**, or nothing.
+- **Home Assistant 1** to **4** do nothing in the car. The car tells Home
+  Assistant, and an automation there does the work (lights, a door). A tap,
+  a pinch and a Climate card button can use them too. They show only with
+  MQTT on. See [MQTT guide](MQTT-GUIDE.md), "Gestures and buttons that
+  start an automation".
+- **2 fingers** has a tap, pinch in (the fingers come together) and pinch
+  out. They work only on Drive Assist screens, because other apps use two
+  fingers themselves. While one of them has an action, a touch with two
+  fingers on a Drive Assist screen is a gesture and does not reach the
+  buttons under it.
+- A tap or a pinch runs one action: recirculation, the rear defroster, the window purge, climate off, Turbo,
+  Regen, AVAS mute, a dashcam clip, play / pause, swap with CarPlay or
+  Android Auto, open CarPlay or Android Auto, open Drive Assist, Back, the
+  garage gate, Home Assistant 1 to 4, or nothing. Back goes one screen back
+  on Drive Assist screens, and does nothing on the main page. The garage
+  gate works only while the gate button shows on the main page. Turbo shows only
+  when Turbo is on in Config. Dashcam clip shows only on a car with cameras.
+  Climate off only turns the climate off. The swap opens the phone screen
+  from Drive Assist when a phone is connected, and brings Drive Assist back
+  from another app's screen.
+- **Climate card buttons** picks the buttons under cooling and heating on
+  the Climate card: **Button 1** (recirculation at first), **Button 2** (the
+  window purge at first) and **Button 3** (nothing at first). A button can
+  be recirculation, the window purge, the rear defroster, climate off,
+  Turbo, Regen, AVAS mute, a dashcam clip, open CarPlay or Android Auto, or
+  Home Assistant 1 to 4, or nothing. A button set to nothing does not show.
+  In Valet Mode only the climate buttons show. The floating panel shows the
+  same buttons, under its climate bar.
 
 ## More you can do
 
