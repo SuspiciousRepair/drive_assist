@@ -43,8 +43,8 @@ Directed differential state sweeps comparing stationary baseline vs. active high
 | `2` | armed, not on: with the car stopped before cruise was turned on, and again for 2 s after the brake pedal ended cruise at 28 km/h |
 | `1` | armed, not on: followed that `2` at 19 km/h for 4 s, then `2` again at a stop. What tells `1` and `2` apart is not known |
 | `3` | on, green icon, the car set the speed (seen from 6 to 33 km/h) |
-| `6` | on, the car stopped behind traffic; it stayed for 10 s each time |
-| `7` | on, still stopped after those 10 s |
+| `6` | on, the car stopped behind traffic; it stayed for 10 s each time. In this time the car moves off by itself |
+| `7` | on, still stopped after those 10 s. The car no longer moves off by itself; it sounds when the traffic moves and waits for the driver |
 | `5` | on, for 2 to 4 s as the car moved off after `7`, and once at 19 km/h. Meaning not known |
 
 Both properties gave the same number when read side by side. `4` was never seen. The brake pedal signal (`can.brake`) stayed 0 while the car slowed itself to a stop with cruise on.
