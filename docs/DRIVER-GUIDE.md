@@ -332,7 +332,7 @@ recording in Park (up to 30 minutes), and holds every segment in **Held** so
 the rolling quota cannot overwrite it; tap again to stop. It also stops when
 the car goes off. The button does not show in Valet Mode. A small camera status
 icon in the top status area of the left sidebar shows when the dashcam is armed
-or actively recording (red); tap it to jump straight to **Config → Dashcam**.
+(pale) or writing a clip (red); tap it to jump straight to **Config → Dashcam**.
 **Park monitoring** records motion while parked, **only while the car is awake**
 (cameras power off when the car sleeps).
 

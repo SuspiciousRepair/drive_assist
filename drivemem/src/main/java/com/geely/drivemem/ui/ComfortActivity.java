@@ -1045,6 +1045,16 @@ public class ComfortActivity extends Activity {
         dashRecIcon.setBackground(bg);
     }
 
+    /** Pure: the status camera's colour. Red while a clip is written. A
+     * washed-out accent while the cameras are on and nothing is written
+     * (armed): the full accent read as "recording" too. Dim when the
+     * cameras are paused in Park. */
+    static int dashStatusTint(boolean writing, boolean paused, int accent, int dim) {
+        if (writing) return 0xFFE53935;
+        if (paused) return dim;
+        return (accent & 0x00FFFFFF) | 0x73000000;   // 45 % of the accent
+    }
+
     private boolean refreshDashStatusIcon() {
         if (dashStatusIcon == null) return false;
         if (!Boolean.TRUE.equals(cachedHas360)) {
@@ -1063,8 +1073,7 @@ public class ComfortActivity extends Activity {
         dashStatusIcon.setVisibility(View.VISIBLE);
         boolean writing = manual || (st != null && st.isWriting());
         boolean paused = !writing && st != null && st.isPausedPark();
-        int tint = writing ? 0xFFE53935 : (paused ? Style.TEXT_DIM : Style.ACCENT);
-        dashStatusIcon.setColorFilter(tint);
+        dashStatusIcon.setColorFilter(dashStatusTint(writing, paused, Style.ACCENT, Style.TEXT_DIM));
         return true;
     }
 

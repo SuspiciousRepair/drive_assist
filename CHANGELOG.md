@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Changed
+- **Camera icon on the left bar: pale when armed, red when recording.**
+  The icon was solid in both states and only the colour changed. Now it is
+  a washed-out colour while the cameras are on and nothing is written, and
+  solid red while a clip is written.
 - **Sun and cameras: a dark place no longer changes the car's times.** In
   a garage or a tunnel the app now sets the car to its Dark look, and back
   to its schedule when the cameras see light again. Before, it moved the
