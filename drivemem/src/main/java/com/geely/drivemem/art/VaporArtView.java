@@ -604,8 +604,32 @@ public class VaporArtView extends ArtView {
         return 0f;
     }
 
+    // 30 FRAMES A SECOND, NOT 60. The scene is full-bleed, so each frame
+    // repaints the whole panel; half the frames is about half the work. The
+    // fixed time step (ArtView.steps) keeps the speed of everything the same.
+    //
+    // The panel refreshes every ~16.7 ms. A frame asked for FRAME_GAP_MS after
+    // the last draw is too late for the next refresh and in time for the one
+    // after it, which is every second refresh. Requests that come in between
+    // (the IMU, the speed poll, the brake) wait for that same frame.
+    private static final long FRAME_GAP_MS = 20;
+    private long lastDrawT;
+    private boolean frameQueued;
+    // Clears the flag BEFORE the invalidate: a hidden view is never drawn, and
+    // a flag that only onDraw cleared would stay set and freeze the scene.
+    private final Runnable frameTick = () -> { frameQueued = false; invalidate(); };
+
+    @Override protected void requestFrame() {
+        if (frameQueued) return;
+        long wait = FRAME_GAP_MS - (SystemClock.uptimeMillis() - lastDrawT);
+        if (wait <= 0) { postInvalidateOnAnimation(); return; }
+        frameQueued = true;
+        postOnAnimationDelayed(frameTick, wait);
+    }
+
     @Override protected void onDraw(Canvas cv) {
         if (w == 0 || h == 0) return;
+        lastDrawT = SystemClock.uptimeMillis();
         advance(steps());
 
         p.setStyle(Paint.Style.FILL);
@@ -652,7 +676,7 @@ public class VaporArtView extends ArtView {
                 || Math.abs(rollDeg) > 0.03f || Math.abs(sway) > 0.0003f;
         if (gridV > 0.01f || speedKmh > 0.5f || Math.abs(accel) > 0.04f
                 || settling || (!introDone && stillFor < ENTRY_GRACE) || lampMoving || bodyMoving)
-            postInvalidateOnAnimation();
+            requestFrame();
         else if (sunUp < 1f)
             postInvalidateDelayed(SUNRISE_TICK_MS);   // the dawn, on its own slow clock
     }

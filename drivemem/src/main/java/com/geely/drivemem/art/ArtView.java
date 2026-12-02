@@ -83,11 +83,15 @@ public abstract class ArtView extends View {
 
     private void kick() {
         boolean moving = speedKmh > 0.5f || Math.abs(accel) > 0.04f;
-        if (moving || wasMoving) postInvalidateOnAnimation();
+        if (moving || wasMoving) requestFrame();
         wasMoving = moving;
     }
 
     private boolean wasMoving = false;
+
+    // Every "draw me again" of the animation goes through here, so an art can
+    // limit its own frame rate in one place. Default: the next display frame.
+    protected void requestFrame() { postInvalidateOnAnimation(); }
 
     // The drive motor's real power in kW (+ pushing, - regenerating), from
     // CAN on every change; null = not known (the CAN reader is off or not
@@ -127,7 +131,7 @@ public abstract class ArtView extends View {
     public void setBraking(boolean on) {
         if (on == braking) return;
         braking = on;
-        postInvalidateOnAnimation();
+        requestFrame();
     }
 
     // Calibrated car-frame acceleration in g (+fwd, +right, +up), from the
