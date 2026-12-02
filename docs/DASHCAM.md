@@ -196,7 +196,7 @@ WEBVTT
 | **Power** | CAN or the OBD2 dongle, through Drive Assist | battery power in whole kW (the hub's `energy.power_kw`): `+12 kW` drawing, `-18 kW` regenerating. Only out of Park (`DashPower` to `PowerSignal`) |
 | **Brake pedal** | CAN, through Drive Assist | `BRAKE` while the pedal switch is pressed (the hub's `can.brake`, `ESC_BrakePedalSwitchStatus`). Only while the CAN reader is live |
 | **Speed limit** | VHAL | camera sign, then navigation limit, then navigation speed; only plausible values (5-200) |
-| **Event cue** | Drive Assist / the recorder | for about 2.5 s after an event, the line ends with the event: `IMPACT FRONT 1.2g` (`FRONT`, `REAR`, `LEFT`, `RIGHT`), `BUMP 0.9g`, `EMERGENCY BRAKE 0.6g`, `EMERGENCY BRAKE (ESC)`, or `MANUAL` when a manual recording starts |
+| **Event cue** | Drive Assist / the recorder | for about 2.5 s after an event, the line ends with the event: `IMPACT FRONT 1.2g` (`FRONT`, `REAR`, `LEFT`, `RIGHT`), `BUMP 0.9g`, `EMERGENCY BRAKE 0.6g`, `EMERGENCY BRAKE (ESC)`, or `MANUAL` when a manual recording starts. An impact, bump or emergency brake cue ends with `CRUISE ON` when cruise control was on (the hub's `car.cruise`, 3 to 7) |
 
 The arrow is the change of the speed, not a pedal. So `↓` also shows a
 lift-off that slows the car by regeneration. There is no accelerator signal.

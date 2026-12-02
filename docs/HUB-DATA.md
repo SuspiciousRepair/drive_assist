@@ -52,6 +52,7 @@ Property IDs and scales of the car's own (VHAL) properties are in
 | `car.tire_warn` | 1 when any wheel warns, else 0 (derived) | when a wheel changes |
 | `car.aux_12v_v` | auxiliary 12V battery rail voltage, V (`BODY_BATTERY_U_BATT_INFO`, `557875206`, `raw × 0.1 V`, 0.1 V steps). Works without OBD2 or CAN (`Aux12vHub`) | every 10 s |
 | `car.aux_12v_low` | factory low-12V battery flag (`VPOWERINFO_BATTERY_LOW`, `557883432`), 1 when active else 0 (`Aux12vHub`; `PEPS_WARNING_BATTERY_SAVING` `557887632` excluded because it fires during normal 13.9 V operation) | every 15 s |
+| `car.screen_temp_raw` | the head unit screen's own temperature, the car's raw number (`MCU_DISPLAY_TEMP_VAL`, `557885075`; `ScreenTempHub`). The unit is not known yet: 0.01 °C is a guess (2249 to 2051 seen on one evening drive). It follows the cabin temperature. Not shown and not sent anywhere | every 60 s |
 
 ### `telemetry.tick`: the 30-second snapshot
 
@@ -148,6 +149,10 @@ It needs the CAN speed (`CanEnergyReader`), so it is off while the CAN
 reader is not live: the car's own speed can be 30 s old, and the bump detection for the
 diary would take a door slam at a stop light for a bump.
 
+| Key | What it is | Update |
+|---|---|---|
+| `car.cruise` | cruise control state, the car's own number: 0 off, 1 and 2 armed, 3 to 7 on (3 the car sets the speed, 6 and 7 stopped behind traffic, 5 not known; `docs/field-catalog.md`) (VHAL `557887630`, else `557884450`; `CruiseHub`). The car does not give the set speed. `ImuHub` adds the poll when the motion stream starts and takes it off when it stops, so it exists only then. Written in `imu-summary.tsv` (column `cruise`) and at the end of an event cue | every 2 s |
+
 ### Camera light (`CameraLight`), only with "Sun and cameras" picked and the dashcam running
 
 | Key | What it is | Update |
@@ -229,5 +234,6 @@ except the SoC-based driving energy, which is marked "estimated".
 | `files/abrp-attempt.log` | every ABRP send and its payload | while ABRP is on (5 MB, then restarts) |
 | `files/can-events.log` | Car data (CAN): the app's link to the CAN reader, modehelper's reports (started and why, failed), and each trip with no split and why (for example "app restarted 18 min into the trip") | on each change; the same line at most once per 10 min (1 MB, then restarts) |
 | `files/car-events.log` | when the car was locked and unlocked (`LockEventLog`), from `car.door_lock`; ModeHelper's cluster lines (`HelperEvents`): the car's own day/night message, and the head unit's mode sent to the cluster after a car start | lock lines: one line per change of the whole car. Cluster lines: two at every start, at 15 s and 90 s, even when nothing changed, and one each time the car sends its day/night message (1 MB, then restarts) |
+| `files/screen-temp.tsv` | `car.screen_temp_raw` with the outside temperature beside it (`ScreenTempHub`), to learn its unit and range | one line per change, at most one a minute (1 MB, then the file moves to `screen-temp.prev.tsv`) |
 
 `files/` is `Android/data/com.geely.drivemem/files/` on the car's storage.

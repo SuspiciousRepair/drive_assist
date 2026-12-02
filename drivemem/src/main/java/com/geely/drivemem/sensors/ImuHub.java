@@ -56,6 +56,12 @@ public final class ImuHub {
     public static final float EMERG_BRAKE_PEAK_X_G = -0.55f;
     public static final float EMERG_BRAKE_MEAN_X_G = -0.45f;
     private static final long EMERG_BRAKE_COOLDOWN_MS = 10_000L;
+    /** The most the tyres can slow the car on a dry road, with a margin. A
+     * backward push above this did not come from the brakes. */
+    public static final float PEDAL_BRAKE_MAX_G = 1.1f;
+    /** A brake holds: the mean of the second is at least this part of its
+     * peak. A hit is one short spike, so its mean stays far below its peak. */
+    public static final float PEDAL_BRAKE_MIN_MEAN_RATIO = 0.5f;
     private static long lastEmergBrakeMs;
 
     /** Jolt sensitivity presets stored in Prefs ("off", "low", "medium", "high"). */
@@ -247,6 +253,7 @@ public final class ImuHub {
                 Listener l = liveListener;
                 if (l != null) l.onImu(0f, 0f, 0f);
                 publish(0f, 0f, 0f);
+                com.geely.drivemem.car.CruiseHub.unregister(CarActor.get());
                 Log.i(TAG, "imu: paused (parked or no CAN)");
             }
             return;
@@ -265,8 +272,13 @@ public final class ImuHub {
         registered = ok;
         registeredBatchUs = ok ? wantBatchUs : -1;
         handler.removeCallbacks(STALL_CHECK);
-        if (ok) handler.postDelayed(STALL_CHECK, STALL_CHECK_MS);
-        else listeningSinceMs = 0L;
+        if (ok) {
+            handler.postDelayed(STALL_CHECK, STALL_CHECK_MS);
+            // The cruise state is read only while this stream runs.
+            com.geely.drivemem.car.CruiseHub.register(CarActor.get());
+        } else {
+            listeningSinceMs = 0L;
+        }
         Log.i(TAG, "imu: registered 16Hz batch=" + wantBatchUs + "us ok=" + ok);
     }
 
@@ -390,8 +402,9 @@ public final class ImuHub {
             }
         }
         LocationHub.Fix fix = LocationHub.get(c);
-        LOG.write(c, nowMs, s, speedKmh, driveKw, brake, fix);
-        if (shouldTriggerJolt(s, speedKmh, com.geely.drivemem.util.Prefs.getDiaryJoltSensitivity(c))) {
+        Integer cruise = com.geely.drivemem.car.CruiseHub.latest();
+        LOG.write(c, nowMs, s, speedKmh, driveKw, brake, cruise, fix);
+        if (shouldTriggerJolt(s, speedKmh, com.geely.drivemem.util.Prefs.getDiaryJoltSensitivity(c), brake)) {
             float zG = s.peakZ / ImuFilter.G;
             float xG = s.peakX / ImuFilter.G;
             float yG = s.peakY / ImuFilter.G;
@@ -400,8 +413,8 @@ public final class ImuHub {
             String dir = ImuFilter.classifyImpactDirection(s);
             float maxG = Math.max(Math.abs(zG), Math.max(Math.abs(xG), Math.abs(yG)));
             Log.i(TAG, String.format(java.util.Locale.US,
-                "imu: jolt detected dir=%s z=%.2fg jerkZ=%.1fg/s rmsZ=%.2fg x=%.2fg y=%.2fg speed=%.0fkm/h",
-                dir, zG, jerkZGs, rmsZG, xG, yG, speedKmh));
+                "imu: jolt detected dir=%s z=%.2fg jerkZ=%.1fg/s rmsZ=%.2fg x=%.2fg y=%.2fg speed=%.0fkm/h cruise=%s",
+                dir, zG, jerkZGs, rmsZG, xG, yG, speedKmh, cruise));
             CarDiary.recordPendingJolt(
                 nowMs, zG, xG, yG, rmsZG, jerkZGs, speedKmh,
                 CarDiary.latestOdometerKm(c),
@@ -411,17 +424,17 @@ public final class ImuHub {
             String cue = "bump".equals(dir)
                 ? String.format(java.util.Locale.US, "BUMP %.1fg", maxG)
                 : String.format(java.util.Locale.US, "IMPACT %s %.1fg", dir.toUpperCase(java.util.Locale.US), maxG);
-            DashEvents.triggerEvent(c, "jolt_" + dir, cue, nowMs);
+            DashEvents.triggerEvent(c, "jolt_" + dir, cue + cruiseCue(cruise), nowMs);
         } else if (com.geely.drivemem.util.Prefs.getDashcamBrakeTrigger(c)
                 && shouldTriggerEmergencyBrake(s, speedKmh, brake)
                 && nowMs - lastEmergBrakeMs >= EMERG_BRAKE_COOLDOWN_MS) {
             lastEmergBrakeMs = nowMs;
             float brakeG = Math.abs(s.peakX / ImuFilter.G);
             Log.i(TAG, String.format(java.util.Locale.US,
-                "imu: emergency brake detected peakX=%.2fg meanX=%.2fg speed=%.0fkm/h",
-                s.peakX / ImuFilter.G, s.meanX / ImuFilter.G, speedKmh));
+                "imu: emergency brake detected peakX=%.2fg meanX=%.2fg speed=%.0fkm/h cruise=%s",
+                s.peakX / ImuFilter.G, s.meanX / ImuFilter.G, speedKmh, cruise));
             DashEvents.triggerEvent(c, "brake",
-                String.format(java.util.Locale.US, "EMERGENCY BRAKE %.1fg", brakeG), nowMs);
+                String.format(java.util.Locale.US, "EMERGENCY BRAKE %.1fg", brakeG) + cruiseCue(cruise), nowMs);
         }
     }
 
@@ -438,6 +451,37 @@ public final class ImuHub {
     /** Pure jolt detector for Car Diary pending incident queue (default medium sensitivity). */
     public static boolean shouldTriggerJolt(ImuFilter.Summary s, Float speedKmh) {
         return shouldTriggerJolt(s, speedKmh, JOLT_MEDIUM);
+    }
+
+    /** The end of an event cue: says when cruise control was on. Pure. */
+    public static String cruiseCue(Integer cruise) {
+        return com.geely.drivemem.car.CruiseHub.isOn(cruise) ? " CRUISE ON" : "";
+    }
+
+    /** The jolt detector that knows the brake pedal: a second that only the
+     * brakes explain ({@link #isPedalBrake}) is not a jolt. */
+    public static boolean shouldTriggerJolt(ImuFilter.Summary s, Float speedKmh, String sensitivity, Integer brake) {
+        if (!shouldTriggerJolt(s, speedKmh, sensitivity)) return false;
+        return !isPedalBrake(s, joltThresholds(sensitivity), brake);
+    }
+
+    /** Pure: true when the brakes alone explain the second, so it is braking
+     * and not an impact. All of these must hold:
+     * - the brake pedal is pressed;
+     * - the push is backward, and not more than the tyres can give;
+     * - it holds for the second (a hit is one short spike);
+     * - up/down and left/right stay below their own jolt limits.
+     * A hit while braking still counts when it goes above the tyre limit,
+     * pushes sideways or up, or is a spike on top of light braking. */
+    public static boolean isPedalBrake(ImuFilter.Summary s, float[] th, Integer brake) {
+        if (s == null || th == null || !s.calXy) return false;
+        if (brake == null || brake != 1) return false;
+        float xG = s.peakX / ImuFilter.G;
+        float meanXG = s.meanX / ImuFilter.G;
+        if (xG >= 0f || xG < -PEDAL_BRAKE_MAX_G) return false;
+        if (meanXG > xG * PEDAL_BRAKE_MIN_MEAN_RATIO) return false;
+        return Math.abs(s.peakZ) / ImuFilter.G < th[0]
+            && Math.abs(s.peakY) / ImuFilter.G < th[1];
     }
 
     /** Pure jolt detector with configurable sensitivity preset ("off", "low", "medium", "high"). */

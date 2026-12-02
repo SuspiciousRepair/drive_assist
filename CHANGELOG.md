@@ -10,6 +10,12 @@
   gone; a theme with one look only does not show the second group.
 
 ### Fixed
+- **Hard braking is no longer an impact.** A hard stop with the brake pedal
+  went to the diary and the dashcam as a front impact. Now it is braking
+  when the push is backward, holds for the second, stays under what the
+  tyres can give (1.1 g), and nothing pushes to the side or up. A hit while
+  you brake still counts. The limits come from physics and tests, not yet
+  from a real hard stop in the car.
 - **Theme tiles: the picture has round corners.** Its square corners came
   too near the tile's round outline.
 - **Music card: lyrics for YouTube Music over Bluetooth.** The player adds
@@ -20,6 +26,15 @@
   minutes. A stopped CarPlay or Android Auto title now goes with the phone.
 
 ### Added
+- **Cruise control state is recorded while you drive.** Off, armed or
+  active goes into the motion log (`imu-summary.tsv`, new last column), and
+  an impact, bump or emergency brake line in a dashcam clip ends with
+  `CRUISE ON` when cruise control was on. The car does not give the set
+  speed. Needs the motion sensor and the CAN reader.
+- **The screen's temperature is recorded.** The head unit gives the
+  temperature of its own screen, which follows the cabin's. The app writes
+  the car's raw number and the outside temperature to `screen-temp.tsv`,
+  at most once a minute. The unit is not known yet, so nothing is shown.
 - **Every finger gesture has an action you pick (Config → Gestures).**
   Three, four and five fingers each have three settings: swipe up / down,
   swipe left / right, and a tap. A swipe sets the temperature, the comfort

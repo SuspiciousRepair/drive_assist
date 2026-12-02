@@ -336,7 +336,9 @@ em **Config → Dashcam** (toque em **(i)** para ver o resumo):
   — impacto forte (com direção: Frente, Traseira, Esquerda, Direita ou
   Embaixo), frenagem de emergência, movimento estacionado ou gravação manual.
   Um impacto conta acima de 10 km/h. A frenagem de emergência precisa de
-  15 km/h e do pedal de freio. O movimento estacionado precisa do
+  15 km/h e do pedal de freio. Uma frenagem forte com o pedal
+  não é um impacto: impacto é um empurrão mais forte do que os pneus
+  conseguem dar, um empurrão para o lado ou para cima, ou um pico curto. O movimento estacionado precisa do
   Monitoramento em P. Com o Monitoramento em P desligado, o modo Eventos
   pausa 30 s depois que você engata o P.
 - **Contínua**: grava clipes de 5 minutos o tempo todo. Um evento só põe uma

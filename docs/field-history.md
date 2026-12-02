@@ -35,6 +35,20 @@ Directed differential state sweeps comparing stationary baseline vs. active high
 | **ARMED** | `1.0` / `1` | Cruise icon illuminated (white) |
 | **ACTIVE** | `7.0` / `7` | Cruise icon illuminated (green), vehicle regulating speed |
 
+**Correction, drive in traffic on 2026-12-01 (adaptive cruise, set to 50 km/h, green icon).** The table above is not complete, and `7` is not "the car regulates the speed". Values logged once a second with the speed:
+
+| Value | When it showed |
+|---|---|
+| `0` | off |
+| `2` | armed, not on: with the car stopped before cruise was turned on, and again for 2 s after the brake pedal ended cruise at 28 km/h |
+| `1` | armed, not on: followed that `2` at 19 km/h for 4 s, then `2` again at a stop. What tells `1` and `2` apart is not known |
+| `3` | on, green icon, the car set the speed (seen from 6 to 33 km/h) |
+| `6` | on, the car stopped behind traffic; it stayed for 10 s each time. In this time the car moves off by itself |
+| `7` | on, still stopped after those 10 s. The car no longer moves off by itself; it sounds when the traffic moves and waits for the driver |
+| `5` | on, for 2 to 4 s as the car moved off after `7`, and once at 19 km/h. Meaning not known |
+
+Both properties gave the same number when read side by side. `4` was never seen. The brake pedal signal (`can.brake`) stayed 0 while the car slowed itself to a stop with cruise on.
+
 * **Cruise Target Speed**: The configured target speed (e.g. 30 km/h, 40 km/h) is not reflected in `557884450` or `557887630`. The values remain constant across speed transitions, confirming they represent operational states rather than target velocity registers.
 * **AOSP ACC Status (`289408009`)**: Returns constant `4` across all driving states; unwired on this firmware build.
 
