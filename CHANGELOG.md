@@ -104,8 +104,8 @@
   only on cars that report the 360 cameras. It is **Sun**, and the car also
   goes to its dark look where the cameras see little light: a garage, a
   tunnel, a storm, a dawn that is still dark. The dark look comes after a
-  minute of little light and goes after a minute of light, so a bridge
-  changes nothing. The cameras never make a night light. Every screen
+  minute of little light, so a bridge changes nothing. It goes after 20
+  seconds of light. The cameras never make a night light. Every screen
   follows, because the car itself does the change; CarPlay follows too when
   the CarPlay night fix is on. The light is read from the cameras' picture,
   one frame every 5 seconds. The cameras stay on for it while the car is

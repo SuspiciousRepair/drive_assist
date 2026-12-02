@@ -51,12 +51,12 @@ public class LightGateTest {
         assertFalse(g.dark(t));
     }
 
-    @Test public void leavingTheGarageIsLightAfterAMinute() {
+    @Test public void leavingTheGarageIsLightAfterTwentySeconds() {
         LightGate g = new LightGate();
         long t = run(g, GARAGE, 0, 120);
         assertTrue(g.dark(t));
-        t = run(g, DAY, t, 60);
-        assertTrue(g.dark(t));
+        t = run(g, DAY, t, 20);
+        assertTrue("19 s is too soon", g.dark(t));
         assertTrue(g.update(DAY, t += 5_000));
         assertFalse(g.dark(t));
     }
