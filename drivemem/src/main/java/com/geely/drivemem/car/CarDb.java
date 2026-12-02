@@ -38,7 +38,7 @@ public final class CarDb extends SQLiteOpenHelper {
     // to OPEN a db newer than requested (onDowngrade, not onUpgrade), and
     // every write failed until this was bumped past 14. See the v15 entry in
     // onUpgrade below for what v15 itself actually does.
-    private static final int VERSION = 41;
+    private static final int VERSION = 42;
 
     public static final String SYNC_META_COLUMNS_V41 = "uid TEXT, updated_ms INTEGER";
     public static final String UPDATED_MS_COLUMN_V41 = "updated_ms INTEGER";
@@ -786,7 +786,17 @@ public final class CarDb extends SQLiteOpenHelper {
         if (oldVersion < 41) {
             upgradeToV41(db);
         }
+        // v42: a day's charge totals once left out every charge whose card the
+        // driver had closed (nearly all of them). Recount every day with a charge.
+        if (oldVersion < 42) db.execSQL(CHARGE_DAYS_DIRTY_SQL_V42);
     }
+
+    /** v42: marks every local day that has a charge for the rollup to recount. */
+    public static final String CHARGE_DAYS_DIRTY_SQL_V42 =
+        "INSERT OR REPLACE INTO dirty_date (date, marked_ms) "
+      + "SELECT DISTINCT date(start_ms/1000,'unixepoch','localtime'), "
+      + "CAST(strftime('%s','now') AS INTEGER) * 1000 "
+      + "FROM charge_session WHERE start_ms > 0";
 
     private static void createSyncTablesAndIndexes(SQLiteDatabase db) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_trip_uid ON trip(uid) WHERE uid IS NOT NULL");

@@ -10,6 +10,11 @@
   gone; a theme with one look only does not show the second group.
 
 ### Fixed
+- **Daily charge totals count every charge again.** A day's charge count,
+  kWh and cost left out each charge whose card you had closed. That
+  happened when you typed a price, or when the app recounted the day. The
+  update recounts every day that has a charge. The cost of ownership was
+  not affected.
 - **Hard braking is no longer an impact.** A hard stop with the brake pedal
   went to the diary and the dashcam as a front impact. Now it is braking
   when the push is backward, holds for the second, stays under what the
