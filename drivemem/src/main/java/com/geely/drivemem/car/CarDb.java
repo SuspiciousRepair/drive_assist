@@ -109,7 +109,16 @@ public final class CarDb extends SQLiteOpenHelper {
     }
 
     private CarDb(Context ctx) { this(ctx, NAME); }
-    private CarDb(Context ctx, String name) { super(ctx, name, null, VERSION); }
+    private CarDb(Context ctx, String name) {
+        super(ctx, name, null, VERSION);
+        this.app = ctx.getApplicationContext();
+        this.live = NAME.equals(name);
+    }
+
+    private final Context app;
+    /** The app's own car.db, not a copy opened by migrateCopy. */
+    private final boolean live;
+    private volatile boolean upgradeCopyChecked;
 
     /** The schema version this build reads and writes. */
     public static int version() { return VERSION; }
@@ -1210,7 +1219,21 @@ public final class CarDb extends SQLiteOpenHelper {
 
     /** Returns the writable database instance. Reads are synchronous and
      * thread-safe; calls can be made from any thread. */
-    public SQLiteDatabase db() { return getWritableDatabase(); }
+    public SQLiteDatabase db() {
+        if (!upgradeCopyChecked) copyBeforeUpgrade();
+        return getWritableDatabase();
+    }
+
+    /** Before the first open: when that open will run onUpgrade, keep a copy
+     * of the old car.db first (DbUpgradeCopy). Once per process. */
+    private synchronized void copyBeforeUpgrade() {
+        if (upgradeCopyChecked) return;
+        try {
+            if (live) DbUpgradeCopy.ifNeeded(app, NAME, VERSION);
+        } finally {
+            upgradeCopyChecked = true;
+        }
+    }
 
     /** Returns the ID of the most recently inserted telemetry_sample row,
      * or -1 if none exist. Used by TripSession/ParkSession to stamp their

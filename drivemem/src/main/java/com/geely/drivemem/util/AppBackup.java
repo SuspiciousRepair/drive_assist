@@ -382,8 +382,9 @@ public final class AppBackup {
     /** A consistent copy of the live car.db in ONE self-contained file.
      * Runs on the db writer thread, so nothing writes while it reads. A
      * separate connection ATTACHes the live file: ATTACH on CarDb's own
-     * connection would make Android drop its write-ahead log. */
-    static void snapshotDb(Context ctx, File out) {
+     * connection would make Android drop its write-ahead log. Also used by
+     * car.DbUpgradeCopy before CarDb first opens, when nothing else writes. */
+    public static void snapshotDb(Context ctx, File out) {
         deleteDb(out);
         File live = CarDb.file(ctx);
         SQLiteDatabase dst = SQLiteDatabase.openOrCreateDatabase(out, null);
