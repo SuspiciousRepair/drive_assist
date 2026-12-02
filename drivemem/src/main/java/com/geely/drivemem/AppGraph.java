@@ -18,6 +18,7 @@ import com.geely.drivemem.sensors.GpsOwner;
 import com.geely.drivemem.sensors.ImuHub;
 import com.geely.drivemem.sensors.LocationHub;
 import com.geely.drivemem.sensors.Obd2Reader;
+import com.geely.drivemem.sensors.SohHub;
 import com.geely.drivemem.sensors.TelemetryRollup;
 import com.geely.drivemem.sensors.TelemetrySampler;
 import com.geely.drivemem.services.DashcamStatusIcon;
@@ -89,6 +90,7 @@ public final class AppGraph {
         LocationHub.register(app, CarActor.get(app));
         GpsOwner.ensure(app);
         Obd2Reader.ensureStarted(app);
+        SohHub.register(CarActor.get(app));
         BatteryHealth.ensureSubscribed(app);
         Aux12vMonitor.ensureSubscribed(app);
         com.geely.drivemem.car.ScreenTempHub.ensureSubscribed(app);

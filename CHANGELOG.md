@@ -31,6 +31,10 @@
   an impact, bump or emergency brake line in a dashcam clip ends with
   `CRUISE ON` when cruise control was on. The car does not give the set
   speed. Needs the motion sensor and the CAN reader.
+- **Battery health with no dongle.** The car gives its battery's state of
+  health itself (999 on the car when the dongle read 99.9 %). The battery
+  health card and ABRP now use the car's value. The dongle's value is used
+  only when the car gives none.
 - **The screen's temperature is recorded.** The head unit gives the
   temperature of its own screen, which follows the cabin's. The app writes
   the car's raw number and the outside temperature to `screen-temp.tsv`,
