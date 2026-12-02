@@ -453,8 +453,8 @@ Ajuste em **Config → Gestos**:
   nascer e o pôr do sol de onde o carro está. **Sol e câmeras**, só em carro
   com câmeras 360: os horários do sol, e também o visual escuro onde as
   câmeras veem pouca luz por um minuto (uma garagem, um túnel, uma
-  tempestade); precisa da dashcam ligada, e com ela desligada funciona como
-  **Sol**. Cada botão mostra os seus dois horários. A escolha do próprio
+  tempestade). As câmeras ficam ligadas enquanto o carro está ligado, mesmo
+  com a dashcam **Desligada**; nada é gravado por isso. Cada botão mostra os seus dois horários. A escolha do próprio
   carro continua valendo: um carro ajustado para sempre Claro ou sempre
   Escuro fica assim. **O Drive Assist fica** vale só para as telas do Drive
   Assist: **Claro**, **Escuro** ou **Igual ao carro**. Um tema com um visual

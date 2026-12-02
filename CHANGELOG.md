@@ -96,9 +96,10 @@
   minute of little light and goes after a minute of light, so a bridge
   changes nothing. The cameras never make a night light. Every screen
   follows, because the car itself does the change; CarPlay follows too when
-  the CarPlay night fix is on. It needs the dashcam on (Events or
-  Continuous): the light is read from the recorder's picture, one frame
-  every 5 seconds. With the dashcam off it works as **Sun**. Each change
+  the CarPlay night fix is on. The light is read from the cameras' picture,
+  one frame every 5 seconds. The cameras stay on for it while the car is
+  on, also with the dashcam **Off** and in Park; nothing is recorded for
+  it, and the camera icon on the left bar shows pale. Each change
   writes a line in `car-events.log`. The two light limits come from one
   evening of parked clips; noon and driving are not measured yet. In Park
   the reading rides on the parked motion watch (about 2 % of one processor

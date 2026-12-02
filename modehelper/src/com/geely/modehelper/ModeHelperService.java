@@ -661,14 +661,18 @@ public class ModeHelperService extends Service {
             if (dash != null) {
                 dash.setRecordMode(mode);
                 dash.stopManual();
-                dash.stopAndWait(5_000, "stopped");
-            } else {
-                RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
             }
-            Log.i(TAG, "dashcam: mode=off, stopped");
-            return;
+            // Off, but "Sun and cameras" needs the cameras: they stay on
+            // below and nothing is written.
+            if (!lightWanted) {
+                if (dash != null) dash.stopAndWait(5_000, "stopped");
+                else RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
+                Log.i(TAG, "dashcam: mode=off, stopped");
+                return;
+            }
         }
-        boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled, parkedMonitoringEnabled());
+        boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled,
+            parkedMonitoringEnabled(), lightWanted);
         if (!shouldRun) {
             if (dash != null) {
                 dash.setRecordMode(mode);
@@ -720,7 +724,8 @@ public class ModeHelperService extends Service {
         if (!dashAutoStarted || shuttingDown) return;
         String mode = dashcamMode();
         boolean manual = manualRequested || (dash != null && dash.isManualActive());
-        boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled, parkedMonitoringEnabled());
+        boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled,
+            parkedMonitoringEnabled(), lightWanted);
         long now = SystemClock.uptimeMillis();
         if (dash != null) {
             dash.setRecordMode(mode);
@@ -868,7 +873,7 @@ public class ModeHelperService extends Service {
         dashAutoStarted = true;
         if (cam == CarCaps.Cameras.NO) { Log.i(TAG, "dashcam: this car reports no 360 cameras, not starting"); return; }
         String mode = dashcamMode();
-        if (RecordPolicy.MODE_OFF.equals(mode)) {
+        if (RecordPolicy.MODE_OFF.equals(mode) && !lightWanted) {
             Log.i(TAG, "dashcam: system up — recording turned off, not starting");
             RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
             return;

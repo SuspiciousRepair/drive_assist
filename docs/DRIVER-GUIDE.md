@@ -433,9 +433,9 @@ Set them in **Config → Gestures**:
   and 18:00 as shipped). **Sun**: the two times follow sunrise and sunset
   where the car is. **Sun and cameras**, only on a car with 360 cameras: the
   sun's times, and the dark look too where the cameras see little light for
-  a minute (a garage, a tunnel, a storm); it needs the dashcam on, and with
-  it off it works as **Sun**. Each tile shows its two times. The car's own
-  choice still rules: a car set to always Light or always Dark stays there.
+  a minute (a garage, a tunnel, a storm). The cameras then stay on while the
+  car is on, also with the dashcam **Off**; nothing is recorded for it. Each
+  tile shows its two times. The car's own choice still rules: a car set to always Light or always Dark stays there.
   **Drive Assist stays** rules only Drive Assist's own screens: **Light**,
   **Dark**, or **Same as the car**. A theme with one look only does not
   show this group.

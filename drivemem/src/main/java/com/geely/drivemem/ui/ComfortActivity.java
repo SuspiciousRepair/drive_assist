@@ -1064,7 +1064,8 @@ public class ComfortActivity extends Activity {
         com.geely.drivemem.util.Clips.Status st = cachedDashStatus;
         boolean manual = isManualCached();
         String mode = cachedDashMode != null ? cachedDashMode : Prefs.getDashcamMode(this);
-        boolean active = manual || (st != null && (st.isWriting() || st.isStandby() || st.isWatching() || st.isPausedPark()))
+        boolean active = manual || (st != null && (st.isWriting() || st.isStandby() || st.isWatching() || st.isPausedPark()
+                || st.isLight()))
             || !"off".equals(mode);
         if (!active) {
             dashStatusIcon.setVisibility(View.GONE);
