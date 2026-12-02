@@ -62,7 +62,20 @@ public final class ImuHub {
     /** A brake holds: the mean of the second is at least this part of its
      * peak. A hit is one short spike, so its mean stays far below its peak. */
     public static final float PEDAL_BRAKE_MIN_MEAN_RATIO = 0.5f;
+    /** Braking that goes on: the mean backward push of the next second is
+     * at least this. After a hit the car does not keep slowing like this. */
+    public static final float PEDAL_BRAKE_GOES_ON_G = 0.30f;
     private static long lastEmergBrakeMs;
+    /** A jolt second that could be the start of hard braking; decided by the next second. */
+    private static HeldJolt heldJolt;
+
+    private static final class HeldJolt {
+        final long ms; final ImuFilter.Summary s; final Float speedKmh; final Integer cruise;
+        final LocationHub.Fix fix;
+        HeldJolt(long ms, ImuFilter.Summary s, Float speedKmh, Integer cruise, LocationHub.Fix fix) {
+            this.ms = ms; this.s = s; this.speedKmh = speedKmh; this.cruise = cruise; this.fix = fix;
+        }
+    }
 
     /** Jolt sensitivity presets stored in Prefs ("off", "low", "medium", "high"). */
     public static final String JOLT_OFF = "off";
@@ -404,27 +417,14 @@ public final class ImuHub {
         LocationHub.Fix fix = LocationHub.get(c);
         Integer cruise = com.geely.drivemem.car.CruiseHub.latest();
         LOG.write(c, nowMs, s, speedKmh, driveKw, brake, cruise, fix);
-        if (shouldTriggerJolt(s, speedKmh, com.geely.drivemem.util.Prefs.getDiaryJoltSensitivity(c), brake)) {
-            float zG = s.peakZ / ImuFilter.G;
-            float xG = s.peakX / ImuFilter.G;
-            float yG = s.peakY / ImuFilter.G;
-            float rmsZG = s.rmsZ / ImuFilter.G;
-            float jerkZGs = s.peakJerkZ / ImuFilter.G;
-            String dir = ImuFilter.classifyImpactDirection(s);
-            float maxG = Math.max(Math.abs(zG), Math.max(Math.abs(xG), Math.abs(yG)));
-            Log.i(TAG, String.format(java.util.Locale.US,
-                "imu: jolt detected dir=%s z=%.2fg jerkZ=%.1fg/s rmsZ=%.2fg x=%.2fg y=%.2fg speed=%.0fkm/h cruise=%s",
-                dir, zG, jerkZGs, rmsZG, xG, yG, speedKmh, cruise));
-            CarDiary.recordPendingJolt(
-                nowMs, zG, xG, yG, rmsZG, jerkZGs, speedKmh,
-                CarDiary.latestOdometerKm(c),
-                fix != null ? fix.lat : null,
-                fix != null ? fix.lon : null,
-                dir);
-            String cue = "bump".equals(dir)
-                ? String.format(java.util.Locale.US, "BUMP %.1fg", maxG)
-                : String.format(java.util.Locale.US, "IMPACT %s %.1fg", dir.toUpperCase(java.util.Locale.US), maxG);
-            DashEvents.triggerEvent(c, "jolt_" + dir, cue + cruiseCue(cruise), nowMs);
+        String sens = com.geely.drivemem.util.Prefs.getDiaryJoltSensitivity(c);
+        HeldJolt was = heldJolt;
+        heldJolt = null;
+        int d = joltDecision(was != null, s, speedKmh, sens, brake);
+        if ((d & FIRE_HELD) != 0) fireJolt(c, was.ms, was.s, was.speedKmh, was.cruise, was.fix);
+        if ((d & HOLD_NOW) != 0) heldJolt = new HeldJolt(nowMs, s, speedKmh, cruise, fix);
+        if ((d & FIRE_NOW) != 0) {
+            fireJolt(c, nowMs, s, speedKmh, cruise, fix);
         } else if (com.geely.drivemem.util.Prefs.getDashcamBrakeTrigger(c)
                 && shouldTriggerEmergencyBrake(s, speedKmh, brake)
                 && nowMs - lastEmergBrakeMs >= EMERG_BRAKE_COOLDOWN_MS) {
@@ -436,6 +436,78 @@ public final class ImuHub {
             DashEvents.triggerEvent(c, "brake",
                 String.format(java.util.Locale.US, "EMERGENCY BRAKE %.1fg", brakeG) + cruiseCue(cruise), nowMs);
         }
+    }
+
+    private static void fireJolt(Context c, long nowMs, ImuFilter.Summary s, Float speedKmh,
+                                 Integer cruise, LocationHub.Fix fix) {
+        float zG = s.peakZ / ImuFilter.G;
+        float xG = s.peakX / ImuFilter.G;
+        float yG = s.peakY / ImuFilter.G;
+        float rmsZG = s.rmsZ / ImuFilter.G;
+        float jerkZGs = s.peakJerkZ / ImuFilter.G;
+        String dir = ImuFilter.classifyImpactDirection(s);
+        float maxG = Math.max(Math.abs(zG), Math.max(Math.abs(xG), Math.abs(yG)));
+        Log.i(TAG, String.format(java.util.Locale.US,
+            "imu: jolt detected dir=%s z=%.2fg jerkZ=%.1fg/s rmsZ=%.2fg x=%.2fg y=%.2fg speed=%.0fkm/h cruise=%s",
+            dir, zG, jerkZGs, rmsZG, xG, yG, speedKmh, cruise));
+        CarDiary.recordPendingJolt(
+            nowMs, zG, xG, yG, rmsZG, jerkZGs, speedKmh,
+            CarDiary.latestOdometerKm(c),
+            fix != null ? fix.lat : null,
+            fix != null ? fix.lon : null,
+            dir);
+        String cue = "bump".equals(dir)
+            ? String.format(java.util.Locale.US, "BUMP %.1fg", maxG)
+            : String.format(java.util.Locale.US, "IMPACT %s %.1fg", dir.toUpperCase(java.util.Locale.US), maxG);
+        DashEvents.triggerEvent(c, "jolt_" + dir, cue + cruiseCue(cruise), nowMs);
+    }
+
+    static final int FIRE_HELD = 1, FIRE_NOW = 2, HOLD_NOW = 4;
+
+    /** Pure: what to do with this second, and with a jolt second held from
+     * the second before (see {@link #isBrakeStart}).
+     *
+     * Hard braking that starts in the middle of a second looks like a hit:
+     * a high peak, and a mean that is still low. So that second is held and
+     * the next second decides. Braking goes on; a hit does not.
+     * - held, and this second is braking: the held one was braking. Dropped.
+     * - held, and this second is a jolt by itself: this one is recorded,
+     *   the held one is the same event. Dropped.
+     * - held, and nothing of that: the held one was a hit. Recorded, one
+     *   second late. */
+    static int joltDecision(boolean held, ImuFilter.Summary s, Float speedKmh, String sensitivity, Integer brake) {
+        float[] th = joltThresholds(sensitivity);
+        boolean jolt = shouldTriggerJolt(s, speedKmh, sensitivity, brake);
+        boolean start = jolt && isBrakeStart(s, th, brake);
+        int d = 0;
+        if (held && !jolt && !brakeGoesOn(s, th, brake)) d |= FIRE_HELD;
+        if (start) d |= HOLD_NOW;
+        else if (jolt) d |= FIRE_NOW;
+        return d;
+    }
+
+    /** Pure: the second could be the start of hard braking. It has all of
+     * {@link #isPedalBrake} but the hold: pedal pressed, a backward push the
+     * tyres can give, nothing to the side or up. */
+    public static boolean isBrakeStart(ImuFilter.Summary s, float[] th, Integer brake) {
+        if (s == null || th == null || !s.calXy) return false;
+        if (brake == null || brake != 1) return false;
+        float xG = s.peakX / ImuFilter.G;
+        if (xG >= 0f || xG < -PEDAL_BRAKE_MAX_G) return false;
+        return Math.abs(s.peakZ) / ImuFilter.G < th[0]
+            && Math.abs(s.peakY) / ImuFilter.G < th[1];
+    }
+
+    /** Pure: the braking goes on in this second: pedal pressed, a mean
+     * backward push of {@link #PEDAL_BRAKE_GOES_ON_G} or more, no peak
+     * above the tyres' limit, nothing to the side or up. */
+    public static boolean brakeGoesOn(ImuFilter.Summary s, float[] th, Integer brake) {
+        if (s == null || th == null || !s.calXy) return false;
+        if (brake == null || brake != 1) return false;
+        if (s.meanX / ImuFilter.G > -PEDAL_BRAKE_GOES_ON_G) return false;
+        if (Math.abs(s.peakX) / ImuFilter.G > PEDAL_BRAKE_MAX_G) return false;
+        return Math.abs(s.peakZ) / ImuFilter.G < th[0]
+            && Math.abs(s.peakY) / ImuFilter.G < th[1];
     }
 
     /** Pure emergency-braking detector: requires calibrated horizontal axis,
@@ -474,14 +546,8 @@ public final class ImuHub {
      * A hit while braking still counts when it goes above the tyre limit,
      * pushes sideways or up, or is a spike on top of light braking. */
     public static boolean isPedalBrake(ImuFilter.Summary s, float[] th, Integer brake) {
-        if (s == null || th == null || !s.calXy) return false;
-        if (brake == null || brake != 1) return false;
-        float xG = s.peakX / ImuFilter.G;
-        float meanXG = s.meanX / ImuFilter.G;
-        if (xG >= 0f || xG < -PEDAL_BRAKE_MAX_G) return false;
-        if (meanXG > xG * PEDAL_BRAKE_MIN_MEAN_RATIO) return false;
-        return Math.abs(s.peakZ) / ImuFilter.G < th[0]
-            && Math.abs(s.peakY) / ImuFilter.G < th[1];
+        if (!isBrakeStart(s, th, brake)) return false;
+        return s.meanX <= s.peakX * PEDAL_BRAKE_MIN_MEAN_RATIO;
     }
 
     /** Pure jolt detector with configurable sensitivity preset ("off", "low", "medium", "high"). */

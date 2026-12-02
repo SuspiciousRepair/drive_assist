@@ -25,10 +25,12 @@
   not affected.
 - **Hard braking is no longer an impact.** A hard stop with the brake pedal
   went to the diary and the dashcam as a front impact. Now it is braking
-  when the push is backward, holds for the second, stays under what the
-  tyres can give (1.1 g), and nothing pushes to the side or up. A hit while
-  you brake still counts. The limits come from physics and tests, not yet
-  from a real hard stop in the car.
+  when the pedal is pressed, the push is backward and holds, stays under
+  what the tyres can give (1.1 g), and nothing pushes to the side or up.
+  When the braking starts in the middle of a second, the app waits one
+  second: if the braking goes on, it was braking. A hit while you brake
+  still counts; with the pedal pressed it can show one second later.
+  Checked with a real hard stop in the car's own record.
 - **Theme tiles: the picture has round corners.** Its square corners came
   too near the tile's round outline.
 - **Music card: lyrics for YouTube Music over Bluetooth.** The player adds
