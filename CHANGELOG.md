@@ -8,8 +8,17 @@
   "Follow the car", "Follow the sun"). **Drive Assist stays**: **Light**,
   **Dark**, **Same as the car** (was "Auto"). The note under the tiles is
   gone; a theme with one look only does not show the second group.
+- **A copy of the database before each upgrade.** When a new version
+  changes how the app stores its data, the app first keeps a copy of the
+  old database in its own folder (the newest upgrade only). The daily
+  backup is still there too.
 
 ### Fixed
+- **Daily charge totals count every charge again.** A day's charge count,
+  kWh and cost left out each charge whose card you had closed. That
+  happened when you typed a price, or when the app recounted the day. The
+  update recounts every day that has a charge. The cost of ownership was
+  not affected.
 - **Hard braking is no longer an impact.** A hard stop with the brake pedal
   went to the diary and the dashcam as a front impact. Now it is braking
   when the push is backward, holds for the second, stays under what the
