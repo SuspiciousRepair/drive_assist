@@ -52,6 +52,9 @@ public final class DbUpgradeCopy {
             AppBackup.snapshotDb(ctx, tmp);
             deleteDb(out);
             if (!tmp.renameTo(out)) throw new java.io.IOException("rename failed");
+            // The rename moves only the main file: the copy's empty journal
+            // still carries the tmp name.
+            deleteDb(tmp);
             Log.i(TAG, "db upgrade copy: v" + fileVersion + " -> v" + appVersion + ", "
                 + out.length() + " bytes in " + (System.currentTimeMillis() - t0) + " ms");
         } catch (Throwable t) {
@@ -60,7 +63,8 @@ public final class DbUpgradeCopy {
         }
     }
 
-    private static void deleteDb(File f) {
+    /** Deletes a database file and its -wal, -shm and -journal files. */
+    static void deleteDb(File f) {
         for (String sfx : new String[]{"", "-wal", "-shm", "-journal"}) {
             new File(f.getPath() + sfx).delete();
         }
