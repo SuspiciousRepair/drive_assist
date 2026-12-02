@@ -91,6 +91,7 @@ public final class AppGraph {
         Obd2Reader.ensureStarted(app);
         BatteryHealth.ensureSubscribed(app);
         Aux12vMonitor.ensureSubscribed(app);
+        com.geely.drivemem.car.ScreenTempHub.ensureSubscribed(app);
         CanEnergyReader.ensureStarted(app);
         com.geely.drivemem.gesture.GestureLink.ensureStarted(app);
         ImuHub.ensureStarted(app);

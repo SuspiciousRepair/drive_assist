@@ -31,6 +31,10 @@
   an impact, bump or emergency brake line in a dashcam clip ends with
   `CRUISE ON` when cruise control was on. The car does not give the set
   speed. Needs the motion sensor and the CAN reader.
+- **The screen's temperature is recorded.** The head unit gives the
+  temperature of its own screen, which follows the cabin's. The app writes
+  the car's raw number and the outside temperature to `screen-temp.tsv`,
+  at most once a minute. The unit is not known yet, so nothing is shown.
 - **Every finger gesture has an action you pick (Config → Gestures).**
   Three, four and five fingers each have three settings: swipe up / down,
   swipe left / right, and a tap. A swipe sets the temperature, the comfort
