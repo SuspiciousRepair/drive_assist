@@ -351,7 +351,7 @@ RAM, continua gravando em P (até 30 minutos) e protege todos os segmentos em
 **Protegidos**; toque de novo para parar. Ela também para quando o carro
 desliga. O botão não aparece no Modo Valet. Um pequeno ícone de câmera na área de
 status no topo da barra lateral indica quando a dashcam está armada (pálido) ou gravando
-(vermelho); toque nele para abrir **Config → Dashcam**. O **Monitoramento em P**
+(cor cheia); toque nele para abrir **Config → Dashcam**. O **Monitoramento em P**
 grava movimento estacionado **apenas enquanto o carro está acordado** (as
 câmeras desligam quando o carro dorme).
 

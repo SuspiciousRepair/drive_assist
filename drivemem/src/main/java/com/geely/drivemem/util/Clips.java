@@ -82,8 +82,6 @@ public final class Clips {
         public boolean isPausedPark() { return fresh && "paused_park".equals(state); }
         public boolean isStandby() { return fresh && "standby".equals(state); }
         public boolean isWatching() { return fresh && "watching".equals(state); }
-        /** Dashcam off, cameras on only to read the light ("Sun and cameras"). */
-        public boolean isLight() { return fresh && "light".equals(state); }
     }
 
     /** A dashcam video clip with metadata. */

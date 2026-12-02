@@ -3,10 +3,10 @@
 ## [Unreleased]
 
 ### Changed
-- **Camera icon on the left bar: pale when armed, red when recording.**
-  The icon was solid in both states and only the colour changed. Now it is
-  a washed-out colour while the cameras are on and nothing is written, and
-  solid red while a clip is written.
+- **Camera icon on the left bar: pale when armed, full colour when
+  recording.** It was solid blue when armed and solid red when recording.
+  Now it has one colour and no red: washed-out while the cameras are on and
+  nothing is written, full while a clip is written.
 - **Sun and cameras: a dark place no longer changes the car's times.** In
   a garage or a tunnel the app now sets the car to its Dark look, and back
   to its schedule when the cameras see light again. Before, it moved the
@@ -99,7 +99,7 @@
   the CarPlay night fix is on. The light is read from the cameras' picture,
   one frame every 5 seconds. The cameras stay on for it while the car is
   on, also with the dashcam **Off** and in Park; nothing is recorded for
-  it, and the camera icon on the left bar shows pale. Each change
+  it, and the left bar shows no camera icon for it. Each change
   writes a line in `car-events.log`. The two light limits come from one
   evening of parked clips; noon and driving are not measured yet. In Park
   the reading rides on the parked motion watch (about 2 % of one processor

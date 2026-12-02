@@ -1045,12 +1045,12 @@ public class ComfortActivity extends Activity {
         dashRecIcon.setBackground(bg);
     }
 
-    /** Pure: the status camera's colour. Red while a clip is written. A
-     * washed-out accent while the cameras are on and nothing is written
-     * (armed): the full accent read as "recording" too. Dim when the
-     * cameras are paused in Park. */
+    /** Pure: the status camera's colour, one hue and no red. The full
+     * accent while a clip is written; a washed-out accent while the
+     * cameras are on and nothing is written (armed), like the empty part
+     * of the battery; dim when the cameras are paused in Park. */
     static int dashStatusTint(boolean writing, boolean paused, int accent, int dim) {
-        if (writing) return 0xFFE53935;
+        if (writing) return accent;
         if (paused) return dim;
         return (accent & 0x00FFFFFF) | 0x73000000;   // 45 % of the accent
     }
@@ -1064,8 +1064,7 @@ public class ComfortActivity extends Activity {
         com.geely.drivemem.util.Clips.Status st = cachedDashStatus;
         boolean manual = isManualCached();
         String mode = cachedDashMode != null ? cachedDashMode : Prefs.getDashcamMode(this);
-        boolean active = manual || (st != null && (st.isWriting() || st.isStandby() || st.isWatching() || st.isPausedPark()
-                || st.isLight()))
+        boolean active = manual || (st != null && (st.isWriting() || st.isStandby() || st.isWatching() || st.isPausedPark()))
             || !"off".equals(mode);
         if (!active) {
             dashStatusIcon.setVisibility(View.GONE);
