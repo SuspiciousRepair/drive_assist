@@ -422,8 +422,7 @@ Ajuste em **Config → Gestos**:
   botão pode ser a recirculação, abrir um vão nos vidros, o desembaçador
   traseiro, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
   da dashcam, abrir o CarPlay ou Android Auto, Home Assistant 1 a 4, ou nada. Um botão em "nada"
-  não aparece. No Modo Valet só aparecem os botões do clima. O painel
-  flutuante mostra os mesmos botões, abaixo da régua do clima.
+  não aparece. No Modo Valet só aparecem os botões do clima.
 
 ## Mais coisas que dá para fazer
 
