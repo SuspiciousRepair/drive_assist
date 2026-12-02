@@ -6,7 +6,8 @@
 - **Camera icon on the left bar: pale when armed, full colour when
   recording.** It was solid blue when armed and solid red when recording.
   Now it has one colour and no red: washed-out while the cameras are on and
-  nothing is written, full while a clip is written.
+  nothing is written, full while a clip is written. The **Record** button
+  (left bar and floating panel) uses the same colour while it records.
 - **Sun and cameras: a dark place no longer changes the car's times.** In
   a garage or a tunnel the app now sets the car to its Dark look, and back
   to its schedule when the cameras see light again. Before, it moved the

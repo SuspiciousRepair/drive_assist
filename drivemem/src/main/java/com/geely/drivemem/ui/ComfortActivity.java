@@ -1027,10 +1027,11 @@ public class ComfortActivity extends Activity {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         if (active) {
-            bg.setColor((Style.WARN & 0x00FFFFFF) | 0x35000000);
-            bg.setStroke(Style.dp(this, 2), Style.WARN);
+            // The accent, as on the status camera: no red for recording.
+            bg.setColor((Style.ACCENT & 0x00FFFFFF) | 0x35000000);
+            bg.setStroke(Style.dp(this, 2), Style.ACCENT);
             dashRecIcon.setImageResource(R.drawable.ic_stop_square);
-            dashRecIcon.setColorFilter(Style.WARN);
+            dashRecIcon.setColorFilter(Style.ACCENT);
             long since = manualSinceCached();
             long sec = since > 0 ? Math.max(0L, (System.currentTimeMillis() - since) / 1000L) : 0L;
             dashRecTimer.setText(com.geely.drivemem.services.DashcamStatusIcon.formatTimer(sec));
