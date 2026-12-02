@@ -154,11 +154,13 @@ logic is `SegmentFiles.repair` then `SegmentFiles.evict`:
    older build's `.mp4.tmp` (no `moov`) is deleted once 10 minutes cold if a
    `.h264` beside it holds the same frames. Subtitles and thumbnails with no
    video left beside them are deleted once 10 minutes cold.
-2. Every file in `dashcam/` and `keep/` counts against the budget (default
+2. Every file in `dashcam/`, `keep/` and `diary_clips/` (the short Car Diary
+   clips, beside `dashcam/`) counts against the budget (default
    **10 GB**, about 85 minutes at 16 Mbit/s; set from the Recordings panel).
-3. Over budget, whole segments go oldest first: closed clips (`.mp4`) and
-   orphans (a `.h264`, or a `.mp4.tmp` that could not be repaired, untouched
-   for 10 minutes), each with all its sidecars.
+3. Over budget, whole segments go oldest first: closed clips (`.mp4`),
+   Car Diary clips, and orphans (a `.h264`, or a `.mp4.tmp` that could not
+   be repaired, untouched for 10 minutes), each with all its sidecars. The
+   diary entry stays; only its video goes.
 4. Never evicted: anything in `keep/`, and any clip with a `<stem>.hold`
    marker beside it. Held clips still count against the budget.
 

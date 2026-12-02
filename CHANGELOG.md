@@ -14,6 +14,10 @@
   backup is still there too.
 
 ### Fixed
+- **Car Diary clips no longer fill the storage.** The short clip saved
+  with a diary entry was never deleted. Now it counts in the dashcam
+  storage limit, and the oldest clips go first, the same as other clips.
+  The diary entry stays. Needs the updated ModeHelper.
 - **Daily charge totals count every charge again.** A day's charge count,
   kWh and cost left out each charge whose card you had closed. That
   happened when you typed a price, or when the app recounted the day. The
