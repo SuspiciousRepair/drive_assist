@@ -1129,7 +1129,7 @@
     <string name="toll_cfg_header">Automatic tolls</string>
     <string name="toll_cfg_cache_header">Local cache &amp; past trips</string>
     <string name="toll_cfg_enable_label">Detect tolls via OpenStreetMap</string>
-    <string name="toll_cfg_privacy_hint" formatted="false">Off by default. Downloads toll booth and Free Flow locations from OpenStreetMap using only coarse ~55 km map tiles — your exact route and home are never sent. Results are cached locally on this car, so recurrent passages and repeated drives in cached areas are matched 100% locally and are never sent to any server.</string>
+    <string name="toll_cfg_privacy_hint" formatted="false">Off by default. Downloads toll booth and Free Flow locations, and road speed limits, from OpenStreetMap using only coarse ~55 km map tiles — your exact route and home are never sent. Results are cached locally on this car, so recurrent passages and repeated drives in cached areas are matched 100% locally and are never sent to any server.</string>
     <string name="toll_cfg_offline_hint">Works offline on highways with no cellular signal. If you drive through a brand-new area without signal, the missing map tile is fetched and the trip is matched automatically the next time you park with Wi-Fi or cellular.</string>
     <string name="toll_cfg_status">%1$d booths cached · %2$d passages · %3$d map tiles</string>
     <string name="toll_cfg_scanning">Scanning past trips for tolls…</string>

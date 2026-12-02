@@ -1114,7 +1114,7 @@
     <string name="toll_cfg_header">Pedágios automáticos</string>
     <string name="toll_cfg_cache_header">Cache local e viagens anteriores</string>
     <string name="toll_cfg_enable_label">Detectar pedágios via OpenStreetMap</string>
-    <string name="toll_cfg_privacy_hint" formatted="false">Desligado por padrão. Baixa posições de praças e Free Flow do OpenStreetMap usando apenas áreas amplas de ~55 km — sua rota exata e sua casa nunca são enviadas. Os resultados ficam salvos em cache neste carro, então passagens recorrentes e trajetos repetidos são detectados 100% localmente e nunca são enviados a nenhum servidor.</string>
+    <string name="toll_cfg_privacy_hint" formatted="false">Desligado por padrão. Baixa posições de praças e Free Flow, e limites de velocidade das vias, do OpenStreetMap usando apenas áreas amplas de ~55 km — sua rota exata e sua casa nunca são enviadas. Os resultados ficam salvos em cache neste carro, então passagens recorrentes e trajetos repetidos são detectados 100% localmente e nunca são enviados a nenhum servidor.</string>
     <string name="toll_cfg_offline_hint">Funciona offline em rodovias sem sinal de celular. Se você passar por uma região nova sem sinal, a área é baixada e a viagem é verificada automaticamente na próxima vez que estacionar com Wi-Fi ou sinal.</string>
     <string name="toll_cfg_status">%1$d praças salvas · %2$d passagens · %3$d áreas</string>
     <string name="toll_cfg_scanning">Verificando viagens anteriores…</string>

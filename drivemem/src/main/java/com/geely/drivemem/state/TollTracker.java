@@ -57,13 +57,7 @@ public final class TollTracker {
     private static final String TAG = "DriveMem";
     private static final long TILE_TTL_MS = 30L * 24 * 60 * 60_000L; // 30 days
     private static final long OVERPASS_GAP_MS = 1_000L;
-    private static final String[] OVERPASS_URLS = {
-        "https://overpass.openstreetmap.fr/api/interpreter",
-        "https://overpass-api.de/api/interpreter",
-        "https://overpass.private.coffee/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
-    };
+    private static final String[] OVERPASS_URLS = com.geely.drivemem.net.Overpass.URLS;
     private static volatile int lastGoodEndpoint = 0;
 
     private static volatile boolean subscribed;

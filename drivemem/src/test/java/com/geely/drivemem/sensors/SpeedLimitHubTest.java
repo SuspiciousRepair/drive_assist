@@ -1,0 +1,58 @@
+package com.geely.drivemem.sensors;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+
+public class SpeedLimitHubTest {
+
+    /** Limit 60 south of -23.59, none north of it. */
+    private static final SpeedLimitHub.Lookup ROAD = (lat, lon, bearing) -> lat < -23.59 ? 60 : 0;
+
+    @Test public void foundLimitIsShown() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        assertEquals(60, t.update(ROAD, -23.60, -46.6, 50, 0, 5));
+    }
+
+    @Test public void slowOrInaccurateFixesKeepTheValue() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.60, -46.6, 50, 0, 5);
+        // Stopped at a light, far past the road's end: heading is noise, keep.
+        assertEquals(60, t.update(ROAD, -23.50, -46.6, 2, 0, 5));
+        // A bad fix does not clear it either.
+        assertEquals(60, t.update(ROAD, -23.50, -46.6, 50, 0, 80));
+        assertEquals(60, t.update(ROAD, -23.50, -46.6, 50, 0, Double.NaN));
+    }
+
+    @Test public void shortGapKeepsTheLastLimitLongGapClearsIt() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.5901, -46.6, 50, 0, 5);
+        // ~100 m on, no road found: still 60.
+        assertEquals(60, t.update(ROAD, -23.5892, -46.6, 50, 0, 5));
+        // ~300 m from the last match: none.
+        assertEquals(0, t.update(ROAD, -23.5874, -46.6, 50, 0, 5));
+        // And it stays none until a road is found again.
+        assertEquals(0, t.update(ROAD, -23.5875, -46.6, 50, 0, 5));
+        assertEquals(60, t.update(ROAD, -23.6, -46.6, 50, 0, 5));
+    }
+
+    @Test public void noTileYetBehavesLikeNoRoad() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        assertEquals(0, t.update(null, -23.6, -46.6, 50, 0, 5));
+        t.update(ROAD, -23.6, -46.6, 50, 0, 5);
+        assertEquals(60, t.update(null, -23.6, -46.6, 50, 0, 5));
+    }
+
+    @Test public void newRoadReplacesTheOldLimit() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.6, -46.6, 50, 0, 5);
+        assertEquals(90, t.update((la, lo, b) -> 90, -23.6, -46.6, 50, 0, 5));
+    }
+
+    @Test public void resetClearsTheLimit() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.6, -46.6, 50, 0, 5);
+        t.reset();
+        assertEquals(0, t.update(ROAD, -23.6, -46.6, 2, 0, 5));
+    }
+}

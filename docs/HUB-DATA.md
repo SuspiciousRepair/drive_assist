@@ -195,6 +195,26 @@ car drove again inside the 75 s Park grace), `charge.completed`, `charge.cost_up
 `diary.changed`, `toll.changed` (a toll passage or booth was found or
 edited), `parking_cost.changed` (a parking price was saved or cleared).
 
+### Speed limit (`SpeedLimitHub`), only with "Detect tolls via OpenStreetMap" on
+
+| Key | What | Update |
+|---|---|---|
+| `road.speed_limit` | the speed limit of the road the car is on, km/h (Integer), from OpenStreetMap `maxspeed` (also `maxspeed:forward` / `:backward`). The road is the nearest one within 30 m that goes the car's way (heading within 35°; one-way roads count one way only). `NOT_AVAILABLE` when no road with a limit is found, the tile is not downloaded yet, or the switch is off | on each `location.fix` change at 8 km/h or more with accuracy 35 m or better; slower or worse fixes keep the value. With no road found, the last limit stays for 150 m |
+
+The car itself gives no limit: its sign camera value
+(`DHU_ROAD_CAMERA_LIMIT_SPEED`) and both navigation values are empty on
+the owner's car. **Nothing reads this key yet.**
+
+The limits come from the same coarse 0.5° tiles (~55 km) as tolls, and
+behind the same switch: the route is never sent. Only motorway, trunk,
+primary, secondary and tertiary roads (and their ramps) that carry a limit
+tag are downloaded. A tile is downloaded in Park with internet (the tile
+where the car is, and the tiles of the last trip), at most 6 per pass, and
+again after 30 days; the lookup then runs on the car with no signal. A new
+area has no limit until the next stop with internet. On the owner's trips
+(2026-12-02), 97 % of the points at 60 km/h or more found a limit
+(motorways 100 %, main roads 91 %, motorway ramps 38 %).
+
 ## 3. Which value exists in which setup
 
 | Value | Neither | Dongle only | CAN only | Both |
@@ -240,6 +260,7 @@ except the SoC-based driving energy, which is marked "estimated".
 | `car.db` `telemetry_sample` | the 30 s snapshot, incl. `battery_temp_c` (dongle), `climate_kw` (CAN), and `drive_mode` / `regen_mode` (from `car.drive_mode` / `car.regen_mode`) | every 30 s; parked samples kept 90 days, the samples of trips, charges and Valet stays kept for good |
 | `car.db` `trip`, `charge_session` | per trip / per charge totals; on a trip CAN measured (≥ 90 % of its time), where the energy went, raw: `can_net_kwh`, `drive_spent_kwh`, `drive_regen_kwh`, `climate_raw_kwh`, `climate_on_s`, `fan_kwh` (read through `sensors.EnergySplit`); `charge_session.lat` / `lon` where it charged (with "Record trip routes" on) | when the trip or charge ends |
 | `car.db` `trip_point` | the route (`state.RoutePoints`): time, lat, lon, altitude, GPS speed, bearing, accuracy, `drive_mode`, `regen_mode`, `power_kw` (`energy.power_kw`), and the trip's `spent_kwh` / `regen_kwh` so far. Raw, for later analysis | every 5 s while out of Park, only after 25 m of movement, with "Record trip routes" on (default on). `trip_id` is NULL until the trip is saved; points of a trip too short to keep are deleted. Kept for good |
+| app internal storage `files/speed-limits/tile_<south>_<west>.bin` | the roads with a speed limit of one 0.5° tile (`SpeedLimitIndex`): points and limits, about 1 MB for São Paulo. A cache, not data: deleting it only means a new download | downloaded in Park with internet, again after 30 days. Not in backups |
 | `files/obd2-reading.log` | every dongle reading | while the dongle is connected (5 MB, then restarts) |
 | `files/obd2-events.log` | why the dongle gave nothing: connect failures, link lost, rounds with no answer (with the dongle's raw answer) | on each change; a repeat at most once a minute (1 MB, then restarts) |
 | `files/abrp-attempt.log` | every ABRP send and its payload | while ABRP is on (5 MB, then restarts) |

@@ -206,6 +206,10 @@ OpenStreetMap** (off by default). The car then marks each toll plaza and Free Fl
 drives through. It downloads the toll places for wide areas (about 55 km
 across), never your route.
 
+The same switch also downloads the speed limits of the main roads in those
+areas, from OpenStreetMap, and the car works out the limit where it is.
+Nothing shows it yet.
+
 - **On the trip screen**, each toll is a pin on the map and a mark on the
   height chart. Tap a toll to set its price. Keep **Remember price for this
   booth** on, and later trips through it take that price.
