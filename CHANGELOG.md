@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Changed
+- **A copy of the database before each upgrade.** When a new version
+  changes how the app stores its data, the app first keeps a copy of the
+  old database in its own folder (the newest upgrade only). The daily
+  backup is still there too.
+
+### Fixed
+- **Daily charge totals count every charge again.** A day's charge count,
+  kWh and cost left out each charge whose card you had closed. That
+  happened when you typed a price, or when the app recounted the day. The
+  update recounts every day that has a charge. The cost of ownership was
+  not affected.
+
 ## [v0.13.1] — 2026-11-30
 
 ### Added

@@ -94,6 +94,12 @@ public final class TelemetryRollup {
         });
     }
 
+    /** One day's charges: count, kWh, cost, start in [?, ?). Every charge counts:
+     * {@code dismissed} only means the driver closed the charge card. */
+    static final String DAY_CHARGE_TOTALS_SQL =
+        "SELECT COUNT(*), COALESCE(SUM(kwh), 0), COALESCE(SUM(cost), 0) "
+            + "FROM charge_session WHERE start_ms >= ? AND start_ms < ?";
+
     /** Recomputes aggregate charge totals in {@code daily_stat} for past dirty dates. */
     public static int recomputeDirtyDates(SQLiteDatabase db, String today) {
         if (db == null || today == null) {
@@ -119,9 +125,7 @@ public final class TelemetryRollup {
             int chargeCount = 0;
             double chargeKwh = 0.0;
             double chargeCost = 0.0;
-            try (Cursor cc = db.rawQuery(
-                    "SELECT COUNT(*), COALESCE(SUM(kwh), 0), COALESCE(SUM(cost), 0) "
-                        + "FROM charge_session WHERE dismissed = 0 AND start_ms >= ? AND start_ms < ?",
+            try (Cursor cc = db.rawQuery(DAY_CHARGE_TOTALS_SQL,
                     new String[]{String.valueOf(bounds[0]), String.valueOf(bounds[1])})) {
                 if (cc.moveToFirst()) {
                     chargeCount = cc.getInt(0);
