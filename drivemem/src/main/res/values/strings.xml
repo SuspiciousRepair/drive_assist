@@ -408,7 +408,7 @@
     <string name="clips_trigger_brake">Emergency braking</string>
     <string name="clips_trigger_brake_hint">Above 15 km/h, saves a clip on ESC emergency stop or hard braking with the pedal.</string>
     <string name="clips_trigger_manual">Camera record button</string>
-    <string name="clips_trigger_manual_hint">Shows a Start / Stop recording button on the left bar and floating panel. Recordings are held.</string>
+    <string name="clips_trigger_manual_hint">Shows a Start / Stop recording button on the floating panel. Recordings are held.</string>
     <string name="clips_storage_title">Parking &amp; storage</string>
     <string name="clips_park_awake_note">Works only while the car is awake (car on, charging, or Parking Mode). Once the car sleeps, cameras power off.</string>
     <string name="clips_storage_limit_label">Storage limit</string>

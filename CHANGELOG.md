@@ -3,11 +3,16 @@
 ## [Unreleased]
 
 ### Changed
+- **Record is no longer on the left bar.** The button that starts a long
+  recording by hand moved out of the bar. Pick **Dashcam clip** for a
+  Climate card button or a finger gesture in **Config → Gestures**; the
+  card button shows the time while it records. The floating panel keeps
+  its Record button. If you used the bar button, pick the action once.
 - **Camera icon on the left bar: pale when armed, full colour when
   recording.** It was solid blue when armed and solid red when recording.
   Now it has one colour and no red: washed-out while the cameras are on and
-  nothing is written, full while a clip is written. The **Record** button
-  (left bar and floating panel) uses the same colour while it records.
+  nothing is written, full while a clip is written. **Record** uses the
+  same colour while it records.
 - **Sun and cameras: a dark place no longer changes the car's times.** In
   a garage or a tunnel the app now sets the car to its Dark look, and back
   to its schedule when the cameras see light again. Before, it moved the

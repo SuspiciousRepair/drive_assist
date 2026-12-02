@@ -197,7 +197,8 @@ public final class Prefs {
     public static void setDashcamBrakeTrigger(Context ctx, boolean v) {
         file(ctx).edit().putBoolean(KEY_DASHCAM_BRAKE_TRIGGER, v).apply();
     }
-    /** Manual record button on the left dock rail & floating panel. On by default. */
+    /** Manual record button on the floating panel. On by default. (The home
+     * screen has it as a Climate card button the owner picks, GestureActions.) */
     public static final String KEY_DASHCAM_MANUAL_BTN = "dashcam_manual_btn";
     public static boolean getDashcamManualBtn(Context ctx) {
         return file(ctx).getBoolean(KEY_DASHCAM_MANUAL_BTN, true);

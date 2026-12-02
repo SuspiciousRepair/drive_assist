@@ -101,9 +101,9 @@ car has confirmed what the values mean.
      - **Impact**, at 10 km/h or more, with its side in the car's frame: front, rear, left, right, or a bump from below (`ImuHub`, the same detector as the Car Diary's jolts).
      - **Emergency braking**, at 15 km/h or more with the brake pedal pressed: a hard deceleration on the accelerometer, or the ESC emergency-stop hazard signal on CAN (`ESC_HAZActive`). It has its own switch in Config → Dashcam (on by default).
      - **Parked motion**, only with **Park monitoring** on (below).
-     - The **camera button** (side rail or floating panel): a manual recording.
+     - **Record** (floating panel, or the "Dashcam clip" action on a Climate card button or a finger gesture): a manual recording.
      In Park with Park monitoring off, Events mode pauses EVS + encoder after 30 s (`state=paused_park`) and resumes automatically when leaving Park.
-   - **Manual recording** (the camera button, also in Park): records until you tap again, for at most 30 minutes, or until the car goes off (`state=manual`, `manual_since`). Its clip (`_manual`) is held in `keep/`. Clips from automatic events are not held: they stay in the ring buffer like any other clip.
+   - **Manual recording** (Record, also in Park): records until you tap again, for at most 30 minutes, or until the car goes off (`state=manual`, `manual_since`). Its clip (`_manual`) is held in `keep/`. Clips from automatic events are not held: they stay in the ring buffer like any other clip.
    - The CAN airbag crash output (`ACU_CrashOutputSts`) and the radar's AEB status and warning (`FRS_AEB_Status`, `FRS_AEB_WarningType`) are only logged (`CanSafetyMonitor`, logcat `can safety:`): nothing triggers on them yet.
    - Not car-tested: real impacts and real emergency braking.
    - **Park monitoring** (works **only while the car is awake** — car on, charging, or Parking Mode; cameras power off when the car sleeps): after 30 uninterrupted seconds in `PARK` the recorder writes nothing until something moves. The encoder keeps running; a hardware decoder turns one key frame a second back into a picture (`KeyframeMotion`), and `MotionGate` compares it with the scene it has learned. The last `N` s of video wait in memory (`PreRoll`).

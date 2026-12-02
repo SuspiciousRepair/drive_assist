@@ -392,7 +392,7 @@
     <string name="clips_trigger_brake">เบรกฉุกเฉิน</string>
     <string name="clips_trigger_brake_hint">เมื่อเร็วกว่า 15 กม./ชม. บันทึกคลิปเมื่อ ESC หยุดฉุกเฉิน หรือเบรกกะทันหันพร้อมเหยียบเบรก</string>
     <string name="clips_trigger_manual">ปุ่มบันทึกกล้อง</string>
-    <string name="clips_trigger_manual_hint">แสดงปุ่มเริ่ม/หยุดบันทึกบนแถบด้านข้างและแผงลอย คลิปจะถูกล็อกไว้อัตโนมัติ</string>
+    <string name="clips_trigger_manual_hint">แสดงปุ่มเริ่ม/หยุดบันทึกบนแผงลอย คลิปจะถูกล็อกไว้อัตโนมัติ</string>
     <string name="clips_storage_title">การจอดและพื้นที่เก็บข้อมูล</string>
     <string name="clips_park_awake_note">ทำงานเฉพาะเมื่อรถตื่นอยู่เท่านั้น (เปิดรถ ชาร์จ หรือโหมดจอดรถ) เมื่อรถหลับ กล้องจะปิด</string>
     <string name="clips_storage_limit_label">ขีดจำกัดพื้นที่</string>

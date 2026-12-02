@@ -110,9 +110,10 @@ public class ComfortActivity extends Activity {
     private android.widget.ImageView haStatusIcon, abrpStatusIcon, obd2StatusIcon, dashStatusIcon;
     private LinearLayout statusCluster;
     private android.widget.ImageView cardsDockIcon, statsDockIcon, diaryDockIcon, phoneDockIcon;
-    private android.widget.ImageView dashRecIcon;
-    private TextView dashRecTimer;
-    private View dashRecWrap, dashRecDivider;
+    /** The Climate card's Record tile (the "Dashcam clip" action), when picked. */
+    private LinearLayout dashClipTile;
+    private android.widget.ImageView dashClipIcon;
+    private TextView dashClipTimer;
     private volatile Boolean cachedHas360;
     private volatile com.geely.drivemem.util.Clips.Status cachedDashStatus;
     private volatile String cachedDashMode;
@@ -851,54 +852,11 @@ public class ComfortActivity extends Activity {
         View spacerBottom = new View(this);
         bar.addView(spacerBottom, new LinearLayout.LayoutParams(0, 0, 1f));
 
-        // Dedicated Camera Record / Stop button (manual long recording, auto-held in keep/).
-        LinearLayout camCol = new LinearLayout(this);
-        camCol.setOrientation(LinearLayout.VERTICAL);
-        camCol.setGravity(Gravity.CENTER_HORIZONTAL);
-        dashRecIcon = new android.widget.ImageView(this);
-        dashRecIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        int camPad = Style.dp(this, 18);
-        dashRecIcon.setPadding(camPad, camPad, camPad, camPad);
-        int camSize = Style.dp(this, 72);
-        dashRecIcon.setLayoutParams(new LinearLayout.LayoutParams(camSize, camSize));
-        dashRecIcon.setOnClickListener(v -> {
-            boolean started = com.geely.drivemem.sensors.DashEvents.toggleManual(this);
-            android.widget.Toast.makeText(this,
-                getString(started ? R.string.clips_manual_started : R.string.clips_manual_stopped),
-                android.widget.Toast.LENGTH_SHORT).show();
-            refreshDashRecButton();
-            refreshDashStatusIcon();
-            ui.removeCallbacks(dashRecTick);
-            ui.postDelayed(dashRecTick, 1000);
-        });
-        camCol.addView(dashRecIcon);
-        dashRecTimer = new TextView(this);
-        dashRecTimer.setTextColor(Style.WARN);
-        dashRecTimer.setTextSize(14f);
-        dashRecTimer.setTypeface(null, android.graphics.Typeface.BOLD);
-        dashRecTimer.setGravity(Gravity.CENTER);
-        dashRecTimer.setVisibility(View.GONE);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tLp.topMargin = Style.dp(this, 4);
-        camCol.addView(dashRecTimer, tLp);
-        dashRecWrap = camCol;
-        bar.addView(camCol, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        dashRecDivider = new View(this);
-        dashRecDivider.setBackgroundColor(Style.TEXT_DIM);
-        dashRecDivider.getBackground().setAlpha(55);
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(Style.dp(this, 44), Style.dp(this, 1));
-        dLp.topMargin = Style.dp(this, 14);
-        dLp.bottomMargin = Style.dp(this, 12);
-        bar.addView(dashRecDivider, dLp);
-
         // Config asks for the PIN itself when it opens (TelemetryActivity.checkGate).
         bar.addView(Style.cogButton(this,
             () -> startActivity(new Intent(this, TelemetryActivity.class))));
 
-        refreshDashRecButton();
+        refreshDashClipTile();
         refreshStatusSidebar();
         return bar;
     }
@@ -969,7 +927,7 @@ public class ComfortActivity extends Activity {
             diaryDockIcon.setBackground(Style.card(mainViewMode == MODE_DIARY ? Style.CARD_ON : 0x00000000, this, 22));
             diaryDockIcon.setColorFilter(mainViewMode == MODE_DIARY ? Style.onFill(Style.CARD_ON) : Style.TEXT_DIM);
         }
-        refreshDashRecButton();
+        refreshDashClipTile();
     }
 
     private boolean isManualCached() {
@@ -1008,42 +966,64 @@ public class ComfortActivity extends Activity {
                 dashReadBusy.set(false);
             }
             ui.post(() -> {
-                refreshDashRecButton();
+                refreshDashClipTile();
                 refreshStatusSidebar();
             });
         }, "dash-ui-state").start();
     }
 
-    private void refreshDashRecButton() {
-        if (dashRecWrap == null || dashRecIcon == null) return;
-        boolean show = Boolean.TRUE.equals(cachedHas360)
-            && Prefs.getDashcamManualBtn(this)
-            && !ValetSession.isActive(this);
-        dashRecWrap.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (dashRecDivider != null) dashRecDivider.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (!show) return;
+    /** The Record tile: a manual long recording, held in keep/. One tap
+     * starts it, the next stops it; while it runs the tile shows the stop
+     * square and the time. */
+    private View dashClipTile() {
+        if (dashClipTile == null) {
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(Style.tile(this));
+            dashClipIcon = new android.widget.ImageView(this);
+            dashClipIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            t.addView(dashClipIcon, new LinearLayout.LayoutParams(Style.dp(this, 48), Style.dp(this, 48)));
+            dashClipTimer = new TextView(this);
+            dashClipTimer.setTextColor(Style.ACCENT);
+            dashClipTimer.setTextSize(20f);
+            dashClipTimer.setTypeface(null, android.graphics.Typeface.BOLD);
+            dashClipTimer.setGravity(Gravity.CENTER);
+            dashClipTimer.setVisibility(View.GONE);
+            t.addView(dashClipTimer);
+            t.setOnClickListener(v -> {
+                boolean started = com.geely.drivemem.sensors.DashEvents.toggleManual(this);
+                android.widget.Toast.makeText(this,
+                    getString(started ? R.string.clips_manual_started : R.string.clips_manual_stopped),
+                    android.widget.Toast.LENGTH_SHORT).show();
+                refreshDashClipTile();
+                refreshDashStatusIcon();
+                ui.removeCallbacks(dashRecTick);
+                ui.postDelayed(dashRecTick, 1000);
+            });
+            dashClipTile = t;
+        }
+        refreshDashClipTile();
+        return dashClipTile;
+    }
 
+    private void refreshDashClipTile() {
+        if (dashClipIcon == null) return;
         boolean active = isManualCached();
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dashClipIcon.setImageResource(active ? R.drawable.ic_stop_square : R.drawable.ic_dashcam);
+        // The accent, as on the status camera: no red for recording.
+        dashClipIcon.setColorFilter(active ? Style.ACCENT : Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        ViewGroup.LayoutParams lp = dashClipIcon.getLayoutParams();
+        lp.width = lp.height = Style.dp(this, active ? 30 : 48);
+        dashClipIcon.setLayoutParams(lp);
         if (active) {
-            // The accent, as on the status camera: no red for recording.
-            bg.setColor((Style.ACCENT & 0x00FFFFFF) | 0x35000000);
-            bg.setStroke(Style.dp(this, 2), Style.ACCENT);
-            dashRecIcon.setImageResource(R.drawable.ic_stop_square);
-            dashRecIcon.setColorFilter(Style.ACCENT);
             long since = manualSinceCached();
             long sec = since > 0 ? Math.max(0L, (System.currentTimeMillis() - since) / 1000L) : 0L;
-            dashRecTimer.setText(com.geely.drivemem.services.DashcamStatusIcon.formatTimer(sec));
-            dashRecTimer.setVisibility(View.VISIBLE);
+            dashClipTimer.setText(com.geely.drivemem.services.DashcamStatusIcon.formatTimer(sec));
+            dashClipTimer.setVisibility(View.VISIBLE);
         } else {
-            bg.setColor(Style.CARD_HI);
-            bg.setStroke(Style.dp(this, 1), Style.tileStrokeColor());
-            dashRecIcon.setImageResource(R.drawable.ic_dashcam);
-            dashRecIcon.setColorFilter(Style.TEXT);
-            dashRecTimer.setVisibility(View.GONE);
+            dashClipTimer.setVisibility(View.GONE);
         }
-        dashRecIcon.setBackground(bg);
     }
 
     /** Pure: the status camera's colour, one hue and no red. The full
@@ -2903,13 +2883,14 @@ public class ComfortActivity extends Activity {
         setRearDefrost(rearDefrostOn);   // its footer icon shows only while its tile is not in the row
     }
 
-    /** The tile of one action: the three with a state of their own, else a
+    /** The tile of one action: the four with a state of their own, else a
      * plain tile that runs the action (the same code as a finger gesture). */
     private View actionTile(String action) {
         switch (action) {
             case com.geely.drivemem.gesture.GestureActions.RECIRC: return recircBtn;
             case com.geely.drivemem.gesture.GestureActions.PURGE: return purgeBtn;
             case com.geely.drivemem.gesture.GestureActions.REAR_DEFROST: return rearDefrostBtn;
+            case com.geely.drivemem.gesture.GestureActions.DASHCAM_CLIP: return dashClipTile();
             default: break;
         }
         android.widget.ImageView v = iconSwitchTile(com.geely.drivemem.gesture.GestureActions.icon(action), 24);

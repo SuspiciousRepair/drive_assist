@@ -325,12 +325,14 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
 - **Continuous**: records 5-minute rolling clips all the time. An event only
   adds a tag to the subtitles.
 
-Tap the **camera button** on the home screen's left rail (or in the floating
-panel) to start a **manual long recording** at any time — including after a
+Tap **Record** to start a **manual long recording** at any time — including after a
 bump before stepping out of the car. It pulls in the RAM buffer, stays
 recording in Park (up to 30 minutes), and holds every segment in **Held** so
 the rolling quota cannot overwrite it; tap again to stop. It also stops when
-the car goes off. The button does not show in Valet Mode. A small camera status
+the car goes off. **Record** is a button on the floating panel, and an action
+you pick in **Config → Gestures** for a Climate card button or a finger gesture
+("Dashcam clip"); the card button shows the time while it records. It does not
+show in Valet Mode. A small camera status
 icon in the top status area of the left sidebar shows when the dashcam is armed
 (pale) or writing a clip (full colour); tap it to jump straight to **Config → Dashcam**.
 **Park monitoring** records motion while parked, **only while the car is awake**

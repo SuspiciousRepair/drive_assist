@@ -344,8 +344,10 @@ em **Config → Dashcam** (toque em **(i)** para ver o resumo):
 - **Contínua**: grava clipes de 5 minutos o tempo todo. Um evento só põe uma
   etiqueta nas legendas.
 
-Toque no **botão da câmera** na barra esquerda da tela inicial (ou no painel
-flutuante) para iniciar uma **gravação manual longa** a qualquer momento — por
+**Gravar** é um botão no painel flutuante, e uma ação que você escolhe em
+**Config → Gestos** para um botão do cartão Clima ou um gesto ("Clipe da
+dashcam"); o botão do cartão mostra o tempo enquanto grava. Toque em
+**Gravar** para iniciar uma **gravação manual longa** a qualquer momento — por
 exemplo, logo após uma batida, antes de sair do carro. Ela inclui o buffer da
 RAM, continua gravando em P (até 30 minutos) e protege todos os segmentos em
 **Protegidos**; toque de novo para parar. Ela também para quando o carro
