@@ -119,6 +119,7 @@ Status Key:
 | `287310603` | `boolean` | 0 | R | AOSP `EV_CHARGE_PORT_CONNECTED`. Unwired (returns `false` during active charging) | 🔴 |
 | `606098432` | `float` | 0 | R | `CHARGE_FUNC_BATTERY_CHARGING_CURRENT_POWER`. Dead (returns `0.0` at 50A DCFC) | 🔴 |
 | `606109184` | `float` | 0 | R | `DRIVE_MAXIMUM_ELECTIC_POWER_LIMIT`. Dead (returns `0.0` during active power taper) | 🔴 |
+| `557885544` | `int` | 0 | R | `BMSH_BAT_SOH`: battery state of health, raw × 0.1 %. 999 when the OBD2 DID 4B37 gave 99.9 % (2026-12-01). `0` = no value | ✅ |
 
 ### Fast Charging (DCFC) Detection Logic
 

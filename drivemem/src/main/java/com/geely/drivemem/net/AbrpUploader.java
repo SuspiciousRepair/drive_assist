@@ -11,6 +11,7 @@ import com.geely.drivemem.sensors.CanHub;
 import com.geely.drivemem.sensors.EnergyHub;
 import com.geely.drivemem.sensors.EnergyIntegrator;
 import com.geely.drivemem.sensors.ObdHub;
+import com.geely.drivemem.sensors.SohHub;
 import com.geely.drivemem.state.CarState;
 import com.geely.drivemem.state.ChargeSession;
 import com.geely.drivemem.state.ParkSession;
@@ -527,7 +528,7 @@ public final class AbrpUploader {
             if (a != null) tlm.put("current", a);
             Float bt = CanHub.get(hub, ObdHub.BATT_TEMP_C);   // only the dongle has it
             if (bt != null) tlm.put("batt_temp", bt);
-            Float soh = CanHub.get(hub, ObdHub.SOH);          // the dongle too (BMS DID 4B37)
+            Float soh = CanHub.get(hub, SohHub.SOH);          // the car, else the dongle
             if (soh != null) tlm.put("soh", soh);
 
             return tlm;

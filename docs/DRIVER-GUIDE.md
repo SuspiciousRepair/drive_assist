@@ -167,7 +167,7 @@ the car and what it costs:
   changed.
 - **Cost of ownership**: what the car cost in the chosen period, split in four
   groups. Tap the card to see it as money, per km, or in percent.
-- **Battery health**: the main battery (state of health needs an OBD2 dongle)
+- **Battery health**: the main battery (state of health comes from the car, no dongle needed)
   and a 60-day chart of the 12 V battery at rest. Readings taken while the car
   wakes or just after a recharge are shown in other colours and do not count
   against the battery.
@@ -196,8 +196,8 @@ entered. To change the currency symbol (R$ by default), go to Config → Element
 of the places where you charge.
 
 A **battery health** card shows kWh per charge, the hours the battery spent below
-10% and 20%, and — with an OBD2 dongle — the battery's state of health. Without a
-dongle, the charge screen still shows the outside temperature during the charge.
+10% and 20%, and the battery's state of health (from the car, no dongle
+needed). Without a dongle, the charge screen still shows the outside temperature during the charge.
 
 ## Tolls and parking
 

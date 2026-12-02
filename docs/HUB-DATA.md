@@ -53,6 +53,8 @@ Property IDs and scales of the car's own (VHAL) properties are in
 | `car.aux_12v_v` | auxiliary 12V battery rail voltage, V (`BODY_BATTERY_U_BATT_INFO`, `557875206`, `raw × 0.1 V`, 0.1 V steps). Works without OBD2 or CAN (`Aux12vHub`) | every 10 s |
 | `car.aux_12v_low` | factory low-12V battery flag (`VPOWERINFO_BATTERY_LOW`, `557883432`), 1 when active else 0 (`Aux12vHub`; `PEPS_WARNING_BATTERY_SAVING` `557887632` excluded because it fires during normal 13.9 V operation) | every 15 s |
 | `car.screen_temp_raw` | the head unit screen's own temperature, the car's raw number (`MCU_DISPLAY_TEMP_VAL`, `557885075`; `ScreenTempHub`). The unit is not known yet: 0.01 °C is a guess (2249 to 2051 seen on one evening drive). It follows the cabin temperature. Not shown and not sent anywhere | every 60 s |
+| `car.soh` | battery state of health from the car itself, %, one decimal (`BMSH_BAT_SOH`, `557885544`, raw × 0.1 %; `SohHub`). No dongle needed. 999 on the car when the dongle gave 99.9 % (2026-12-01). Read every 60 s; a raw 0 is "no value" |
+| `battery.soh` | **the SoH key to read**: `car.soh` when the car has a value, else `obd.soh`, else `NOT_AVAILABLE` (`SohHub`, derived in the hub). Kept once a day in `battery_health_reading` with its source, `car` or `obd2` (`BatteryHealth`); sent to ABRP |
 
 ### `telemetry.tick`: the 30-second snapshot
 
@@ -110,7 +112,7 @@ plugged in. Updated every 2 s; a value older than 15 s becomes
 | `obd.soc` | SoC with one decimal |
 | `obd.pack_v`, `obd.pack_a`, `obd.power_kw` | pack voltage, current, power |
 | `obd.batt_temp_c` | battery temperature, °C. **Only the dongle has it** |
-| `obd.soh` | battery state of health, %, one decimal (BMS DID 4B37). Read once per connection, then every 10 min; valid while the dongle is connected. **Only the dongle has it**: the head unit's CAN carries no SoH. Kept once a day in `battery_health_reading` (`BatteryHealth`) |
+| `obd.soh` | battery state of health, %, one decimal (BMS DID 4B37). Read once per connection, then every 10 min; valid while the dongle is connected. The car gives the same number with no dongle (`car.soh`); consumers read `battery.soh` |
 
 ### Best measured source (`EnergyHub`), derived in the hub
 

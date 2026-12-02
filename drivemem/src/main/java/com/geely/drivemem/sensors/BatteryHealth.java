@@ -16,9 +16,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 /**
- * Keeps the battery's state of health (hub key {@link ObdHub#SOH}, the
- * dongle's BMS DID 4B37) in battery_health_reading, so the charge page can
- * show it with the dongle off and a past month can show its own.
+ * Keeps the battery's state of health (hub key {@link SohHub#SOH}: the
+ * car's own value, else the dongle's BMS DID 4B37) in
+ * battery_health_reading, so a past month can show its own. The row's
+ * source says which of the two it was.
  *
  * SoH moves over months, so a row is written only when the value changes or
  * on the first reading of a day: one row a day at most while it holds.
@@ -26,8 +27,6 @@ import java.time.ZoneId;
 public final class BatteryHealth {
 
     private BatteryHealth() {}
-
-    static final String SOURCE_OBD = "obd2";
 
     private static volatile boolean subscribed;
     private static double lastPct = Double.NaN;
@@ -48,13 +47,13 @@ public final class BatteryHealth {
         if (subscribed) return;
         subscribed = true;
         Context app = ctx.getApplicationContext();
-        EntityBus.subscribe(ObdHub.SOH, (key, r) -> {
+        EntityBus.subscribe(SohHub.SOH, (key, r) -> {
             if (r.status != CarActor.Reading.Status.OK || !(r.value instanceof Number)) return;
-            store(app, ((Number) r.value).doubleValue(), System.currentTimeMillis());
+            store(app, ((Number) r.value).doubleValue(), System.currentTimeMillis(), SohHub.sourceNow());
         });
     }
 
-    private static synchronized void store(Context ctx, double pct, long now) {
+    private static synchronized void store(Context ctx, double pct, long now, String source) {
         try {
             SQLiteDatabase readDb = CarDb.get(ctx).db();
             if (lastMs < 0) {
@@ -87,12 +86,12 @@ public final class BatteryHealth {
                     }
                 }
                 v.put("soh_pct", pct);
-                v.put("source", SOURCE_OBD);
+                v.put("source", source);
                 db.insert("battery_health_reading", null, v);
                 SyncJournal.recordUpsert(db, SyncJournal.COL_HEALTH_READING, uid, now);
             });
         } catch (Exception ignored) {
-            // Best-effort OBD SoH logging must never interrupt car reads.
+            // Best-effort SoH logging must never interrupt car reads.
         }
     }
 
