@@ -305,9 +305,11 @@ also has a sunrise/sunset schedule (`control_board_rise_time`,
 `control_board_sunset_time`, fed by `557885035`), but it is never used: its
 "manual" check always answers yes, and both keys are empty on the car. A
 plain app cannot write these keys; ModeHelper does, for the **Sun** choice
-(`NightSchedule`). **Sun and cameras** uses the same two keys: while the
-360 cameras see little light, the dark start is set one minute after the
-light start, which leaves no light part of the day (`SunSchedule.withCamera`).
+(`NightSchedule`). **Sun and cameras** does not change the two keys for a
+dark place: while the 360 cameras see little light, Drive Assist writes
+`557875221` = Dark, and writes the schedule value back when they see light
+again (`SunSchedule.darkPlace`). It does this only over the schedule value,
+so a fixed Light or Dark that the driver picked stays.
 
 ---
 

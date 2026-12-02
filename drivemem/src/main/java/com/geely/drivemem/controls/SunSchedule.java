@@ -21,7 +21,7 @@ import java.util.TimeZone;
  *  - follow the sun: sunrise and sunset where the car is;
  *  - follow the light: the sun's times, and dark too while the 360 cameras
  *    see little light around the car (a garage, a tunnel, a storm, a late
- *    dawn). The cameras never make a night light. See {@link #withCamera}.
+ *    dawn). The cameras never make a night light. See {@link #darkPlace}.
  * A car set to fixed Light or Dark ignores the times either way.
  *
  * Nothing is timed here. The car does the switching itself, from the two
@@ -122,30 +122,57 @@ public final class SunSchedule {
      * and cheap: modehelper writes a time only when it changed. */
     public static void sync(Context ctx) {
         try {
-            if (!Prefs.getSunSchedule(ctx)) { HelperSync.nightFollowCar(ctx); return; }
+            if (!Prefs.getSunSchedule(ctx)) {
+                HelperSync.nightFollowCar(ctx);
+                darkPlace(ctx, false);
+                return;
+            }
             // No place yet, or no sunrise or sunset here now (polar): the
             // times stay as they are.
             String[] t = sunTimes(ctx);
             boolean camera = cameraOn(ctx);
             com.geely.drivemem.car.CameraLight.expire(ctx);
-            if (t != null) {
-                t = withCamera(t, camera && com.geely.drivemem.car.CameraLight.dark());
-                HelperSync.nightSchedule(ctx, t[0], t[1], camera);
-            }
+            if (t != null) HelperSync.nightSchedule(ctx, t[0], t[1], camera);
+            darkPlace(ctx, camera && com.geely.drivemem.car.CameraLight.dark());
         } catch (Throwable t) { Log.w(CarAccess.TAG, "sun schedule: " + t); }
     }
 
-    /** The times to send: the sun's, or, while the cameras say it is dark,
-     * a pair that makes the car dark now. The car is light only between its
-     * light time and its dark time, so a dark time one minute after the
-     * light time leaves no light part of the day. It is the same pair at any
-     * hour, so nothing has to be timed, and at night it changes nothing.
-     * When the cameras see light again, the sun's pair goes back. Pure. */
-    static String[] withCamera(String[] sun, boolean cameraDark) {
-        if (!cameraDark) return sun;
-        int h = Integer.parseInt(sun[0].substring(0, 2)), m = Integer.parseInt(sun[0].substring(3));
-        int next = (h * 60 + m + 1) % (24 * 60);
-        return new String[]{sun[0], String.format(Locale.US, "%02d:%02d", next / 60, next % 60)};
+    /** The car's own choice of look (car property, read and write): fixed
+     * Light, fixed Dark, or its schedule. See docs/field-catalog.md. */
+    static final int THEME_MODE = 557875221;
+    static final int THEME_DARK = 0x20150102, THEME_SCHEDULE = 0x20150105;
+
+    /** A dark place by day: the car is set to its Dark look, and back to
+     * its schedule when the cameras see light again. The schedule's two
+     * times are not touched. A pref remembers that the Dark is ours, so a
+     * Dark that the driver picked in the car is never taken away. */
+    private static void darkPlace(Context ctx, boolean dark) {
+        boolean ours = Prefs.getSunCameraDark(ctx);
+        if (!dark && !ours) return;                      // the usual case: nothing to read
+        final CarAccess car = com.geely.drivemem.car.CarActor.get(ctx).rawAccess();
+        if (car == null) return;
+        Integer now = car.readIntRaw(THEME_MODE, 0);
+        if (now == null) return;                         // no answer: again at the next sync
+        Integer write = themeWrite(dark, ours, now);
+        if (write != null && !car.setIntRaw(THEME_MODE, 0, write)) return;
+        boolean oursNow = oursAfter(dark, ours, now);
+        if (oursNow != ours) Prefs.setSunCameraDark(ctx, oursNow);
+    }
+
+    /** Pure: the value to write to {@link #THEME_MODE}, or null for no
+     * write. Dark only over the schedule; the schedule back only over a
+     * Dark that is ours. */
+    static Integer themeWrite(boolean dark, boolean ours, int now) {
+        if (dark) return now == THEME_SCHEDULE ? Integer.valueOf(THEME_DARK) : null;
+        return ours && now == THEME_DARK ? Integer.valueOf(THEME_SCHEDULE) : null;
+    }
+
+    /** Pure: whether the car's Dark is ours after {@link #themeWrite}. A
+     * Dark found with no mark is the driver's; a mark with the car no
+     * longer on Dark means the driver picked something else. */
+    static boolean oursAfter(boolean dark, boolean ours, int now) {
+        if (!dark) return false;
+        return now == THEME_SCHEDULE || (ours && now == THEME_DARK);
     }
 
     /** {lat, lon}: the hub's fix, else the last place the sun was worked out

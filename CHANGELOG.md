@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Changed
+- **Sun and cameras: a dark place no longer changes the car's times.** In
+  a garage or a tunnel the app now sets the car to its Dark look, and back
+  to its schedule when the cameras see light again. Before, it moved the
+  car's dark time. The two times now always show the sun's times.
 - **Day and night card, clearer (Config → Appearance).** Two named groups.
   **The car goes dark**: **Car's times**, **Sun**, **Sun and cameras** (were
   "Follow the car", "Follow the sun"). **Drive Assist stays**: **Light**,

@@ -55,6 +55,11 @@ public final class Prefs {
     public static final String KEY_SUN_CAMERA = "sun_camera";
     public static boolean getSunCamera(Context ctx) { return file(ctx).getBoolean(KEY_SUN_CAMERA, false); }
     public static void setSunCamera(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_SUN_CAMERA, v).apply(); }
+    // "Sun and cameras" set the car to its Dark look for a dark place, and
+    // must set it back to its schedule (SunSchedule.darkPlace).
+    public static final String KEY_SUN_CAMERA_DARK = "sun_camera_dark";
+    public static boolean getSunCameraDark(Context ctx) { return file(ctx).getBoolean(KEY_SUN_CAMERA_DARK, false); }
+    public static void setSunCameraDark(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_SUN_CAMERA_DARK, v).apply(); }
     // The last place the sun times were worked out for, for a start with no
     // GPS fix yet (a garage). Rounded to 0.1 degree: enough for the sun.
     public static final String KEY_SUN_PLACE = "sun_place";
