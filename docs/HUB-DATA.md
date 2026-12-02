@@ -113,6 +113,15 @@ plugged in. Updated every 2 s; a value older than 15 s becomes
 | `obd.pack_v`, `obd.pack_a`, `obd.power_kw` | pack voltage, current, power |
 | `obd.batt_temp_c` | battery temperature, °C. **Only the dongle has it** |
 | `obd.soh` | battery state of health, %, one decimal (BMS DID 4B37). Read once per connection, then every 10 min; valid while the dongle is connected. The car gives the same number with no dongle (`car.soh`); consumers read `battery.soh` |
+| `obd.soc_real` | the battery computer's own SoC, %, one decimal (DID 4B35). `obd.soc` is the number the car shows; this one is a little higher |
+| `obd.charge_limit_kw`, `obd.discharge_limit_kw` | power the battery allows in and out now, kW (DIDs 4B3C, 4B3A) |
+| `obd.cell_v_max`, `obd.cell_v_min` | highest and lowest cell voltage, V, three decimals (DIDs 4B1D, 4B1F) |
+| `obd.cell_v_max_no`, `obd.cell_v_min_no` | which cell has it, 1 to 120 (DIDs 4B1E, 4B20) |
+| `obd.cell_temp_max_c`, `obd.cell_temp_min_c` | hottest and coldest cell sensor, °C (DIDs 4B23, 4B25) |
+| `obd.socket_temp_c` | charge socket temperature, °C (DID 4BDA) |
+| `obd.ah_charged`, `obd.ah_discharged` | Ah into and out of the battery in its life (DIDs 4B0C, 4B0B) |
+
+The twelve keys from `obd.soc_real` down are read in turn, one per poll round (about every 2 s), so each is about half a minute old at most. They are valid while the dongle is connected and start empty at each new connection. Shown in Config → Integrations → OBD2; no other consumer yet.
 
 ### Best measured source (`EnergyHub`), derived in the hub
 

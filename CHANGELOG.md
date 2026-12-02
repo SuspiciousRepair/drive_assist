@@ -50,6 +50,11 @@
   minutes. A stopped CarPlay or Android Auto title now goes with the phone.
 
 ### Added
+- **More battery values from the OBD2 dongle (Config → Integrations →
+  OBD2).** The battery's own state of charge, the highest and lowest cell
+  voltage and temperature, the power the battery allows in and out, the
+  charge socket temperature, and the Ah charged and discharged in the
+  battery's life. Read one at a time, so the dongle is not slower.
 - **Cruise control state is recorded while you drive.** Off, armed or
   active goes into the motion log (`imu-summary.tsv`, new last column), and
   an impact, bump or emergency brake line in a dashcam clip ends with

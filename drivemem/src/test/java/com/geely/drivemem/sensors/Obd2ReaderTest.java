@@ -45,6 +45,40 @@ public class Obd2ReaderTest {
         assertNull(Obd2Reader.connectedSoh());
     }
 
+    private static Obd2Reader.Slow slow(String key) {
+        for (Obd2Reader.Slow d : Obd2Reader.SLOW) if (d.key.equals(key)) return d;
+        throw new AssertionError(key);
+    }
+
+    /** Answers from the owner's Car Scanner log of 2026-12-02, each with the
+     * number that app showed at the same time. */
+    @Test public void batteryDetailsDecodeLikeTheOwnersLog() {
+        assertEquals(47.1, Obd2Reader.decodeSlow(slow(ObdHub.SOC_REAL), "7EA05624B3501D7"), 1e-9);
+        assertEquals(85.0, Obd2Reader.decodeSlow(slow(ObdHub.CHARGE_LIMIT_KW), "7EA04624B3C55"), 1e-9);
+        assertEquals(104.0, Obd2Reader.decodeSlow(slow(ObdHub.DISCHARGE_LIMIT_KW), "7EA04624B3A68"), 1e-9);
+        assertEquals(3.279, Obd2Reader.decodeSlow(slow(ObdHub.CELL_V_MAX), "7EA05624B1D0CCF"), 1e-9);
+        assertEquals(3.274, Obd2Reader.decodeSlow(slow(ObdHub.CELL_V_MIN), "7EA05624B1F0CCA"), 1e-9);
+        assertEquals(16.0, Obd2Reader.decodeSlow(slow(ObdHub.CELL_V_MAX_NO), "7EA04624B1E10"), 1e-9);
+        assertEquals(55.0, Obd2Reader.decodeSlow(slow(ObdHub.CELL_V_MIN_NO), "7EA04624B2037"), 1e-9);
+        assertEquals(24.0, Obd2Reader.decodeSlow(slow(ObdHub.CELL_TEMP_MAX_C), "7EA04624B2340"), 1e-9);
+        assertEquals(23.0, Obd2Reader.decodeSlow(slow(ObdHub.CELL_TEMP_MIN_C), "7EA04624B253F"), 1e-9);
+        assertEquals(25.0, Obd2Reader.decodeSlow(slow(ObdHub.SOCKET_TEMP_C), "7EA04624BDA41"), 1e-9);
+        assertEquals(34636.0, Obd2Reader.decodeSlow(slow(ObdHub.AH_CHARGED), "7EA07624B0C0000874C"), 1e-9);
+        assertEquals(34614.0, Obd2Reader.decodeSlow(slow(ObdHub.AH_DISCHARGED), "7EA07624B0B00008736"), 1e-9);
+    }
+
+    @Test public void batteryDetailWithNoAnswerOrOutOfRangeIsNotKept() {
+        Obd2Reader.Slow v = slow(ObdHub.CELL_V_MAX);
+        assertNull(Obd2Reader.decodeSlow(v, "7EA037F2231"));         // the car does not have it
+        assertNull(Obd2Reader.decodeSlow(v, "NO DATA"));
+        assertNull(Obd2Reader.decodeSlow(v, null));
+        assertNull(Obd2Reader.decodeSlow(v, "7EA05624B1DFFFF"));     // 65.535 V
+        assertEquals(false, Obd2Reader.applySlow(v, "NO DATA"));
+        // not connected: the hub gets nothing
+        Obd2Reader.applySlow(v, "7EA05624B1D0CCF");
+        assertNull(Obd2Reader.connectedSlow(ObdHub.CELL_V_MAX));
+    }
+
     @Test public void completeRoundComputesPowerNormally() {
         Obd2Reader.applyReading(null, VOLT_380V, CURR_50A, null, null);
         // 380.0V * 50.0A = 19000W = 19.0kW

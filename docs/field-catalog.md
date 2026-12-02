@@ -383,12 +383,18 @@ ATSH7E2      # Set target ECU address to 0x7E2 (BMS ECU)
 | **Pack Voltage** | `22 4B 21` | 2 bytes | `(A * 256 + B) / 10.0` | 200.0 to 500.0 V |
 | **Pack Current** | `22 4B 22` | 2 bytes | `((A * 256 + B) - 5000) / 10.0` | Amperes (+ discharge, - charge) |
 | **Battery Avg Temp** | `22 4B 48` | 1 byte | `A - 40` | °C (observed 17--22 °C) |
-| Battery Max Cell Temp | `22 4B 23` | 1 byte | `A - 40` | °C (not read by the app) |
-| Battery Min Cell Temp | `22 4B 25` | 1 byte | `A - 40` | °C (not read by the app) |
+| Battery Max Cell Temp | `22 4B 23` | 1 byte | `A - 40` | °C (`obd.cell_temp_max_c`) |
+| Battery Min Cell Temp | `22 4B 25` | 1 byte | `A - 40` | °C (`obd.cell_temp_min_c`) |
 | Cell # of Max / Min Temp | `22 4B 24` / `22 4B 26` | 1 byte | `A` | index (not read by the app) |
 | Coolant Inlet Temp (probably) | `22 4B C2` | 1 byte | `A - 40` | °C (not read by the app) |
-| Charging Socket Temp | `22 4B DA` | 1 byte | `A - 40` | °C (not read by the app) |
-| ~~`4B3C`~~ | `22 4B 3C` | 1 byte | **not a temperature** | do not use |
+| Charging Socket Temp | `22 4B DA` | 1 byte | `A - 40` | °C (`obd.socket_temp_c`) |
+| Allowed charge power | `22 4B 3C` | 1 byte | `A` | kW (`obd.charge_limit_kw`); **not a temperature** |
+| Allowed discharge power | `22 4B 3A` | 1 byte | `A` | kW (`obd.discharge_limit_kw`) |
+| Battery's own SoC | `22 4B 35` | 2 bytes | `(A * 256 + B) / 10.0` | % (`obd.soc_real`); `4B36` is the number the car shows |
+| Max / Min cell voltage | `22 4B 1D` / `22 4B 1F` | 2 bytes | `(A * 256 + B) / 1000.0` | V (`obd.cell_v_max`, `obd.cell_v_min`) |
+| Cell # of Max / Min voltage | `22 4B 1E` / `22 4B 20` | 1 byte | `A` | 1 to 120 (`obd.cell_v_max_no`, `obd.cell_v_min_no`) |
+| Lifetime charge / discharge | `22 4B 0C` / `22 4B 0B` | 4 bytes | whole number | Ah (`obd.ah_charged`, `obd.ah_discharged`) |
+| Each cell's voltage, module temperatures | `22 4B 59`... | - | answer `7F 22 31` | this car does not have them |
 | **Vehicle Speed** | `22 DF 01` | 1 byte | `A` | 0 to 255 km/h |
 | **Instantaneous Power** | *(Calculated)* | - | `(Voltage * Current) / 1000.0` | Kilowatts (kW) |
 
