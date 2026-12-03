@@ -166,6 +166,10 @@ public class ComfortActivity extends Activity {
     private long skylineSeedAtBuild;       // and for the fixed/chosen seed
     // Regen and AVAS buttons: taps, icons and hub listeners, shared with the floating panel.
     private final QuickButtons quickButtons = new QuickButtons(this, ui);
+    /** The same Regen and AVAS logic for the Climate card's picked buttons
+     * (Config > Gestures): they show the state, as the Turbo card's do. */
+    private final QuickButtons cardButtons = new QuickButtons(this, ui);
+    private android.widget.ImageView turboTile;
     private String turboSlotsAtBuild;     // which buttons the card was built with, see ComfortCardVisibility.turboCardSlots
 
     // Music card: spot #4, art + title/artist + skip/play-pause. Visible only
@@ -669,59 +673,37 @@ public class ComfortActivity extends Activity {
         switchRow = new LinearLayout(this);
         switchRow.setOrientation(LinearLayout.HORIZONTAL);
         recircBtn = iconSwitchTile(R.drawable.ic_hvac_cycle_on, 10);
-        recircBtn.setOnClickListener(v -> {
-            final boolean want = !recircOn;
-            CarActor.get(this).runOnCarThread(() -> {
-                boolean ok = CarActor.get(this).rawAccess().setHvacFlag(CarAccess.HVAC_RECIRC_ON, want);
-                ui.post(() -> {
-                    if (ok) setRecirc(want);       // only move it if the car agreed
-                    hint.setText(!ok ? getString(R.string.ac_recirc_refused)
-                        : want ? getString(R.string.ac_recirc_on)
-                                : getString(R.string.ac_recirc_off));
-                });
-            });
-        });
+        recircBtn.setOnClickListener(v ->
+            com.geely.drivemem.gesture.GestureActions.toggleRecirc(this, now -> ui.post(() -> {
+                if (now != null) setRecirc(now);   // only move it if the car agreed
+                hint.setText(now == null ? getString(R.string.ac_recirc_refused)
+                    : now ? getString(R.string.ac_recirc_on)
+                          : getString(R.string.ac_recirc_off));
+            })));
         purgeBtn = iconSwitchTile(R.drawable.ic_window_lower, 7);
         purgeBtn.setOnClickListener(v -> {
             purgeBtn.setEnabled(false);      // the glass takes seconds; one press is one move
-            CarActor.get(this).runOnCarThread(() -> {
-                CarAccess pc = CarActor.get(this).rawAccess();
-                // WHICH WAY THE BUTTON ACTS IS READ, NOT REMEMBERED. A hand can
-                // move a window, and the car shuts them all on lock, so a stored
-                // flag would be wrong exactly when it mattered.
-                final Boolean was = purge.anyOpen(pc, Purge.targetsFromPrefs(Prefs.file(this)));
-                final int moved = (was == null) ? 0
-                                : was ? purge.close(pc) : purge.open(pc, Purge.targetsFromPrefs(Prefs.file(this)));
-                ui.post(() -> {
-                    hint.setText(was == null ? getString(R.string.purge_unreadable)
-                        : moved == 0 ? getString(R.string.purge_nothing)
-                        : was ? getString(R.string.purge_closing)
-                              : getString(R.string.purge_opening));
-                    purgeBtn.setEnabled(true);
-                    // The icon itself updates from car.window_pos pushes
-                    // (windowPosListener) the instant the glass actually
-                    // crosses the open/shut line — not this click, not a
-                    // timer. That is the real "the car senses it faster"
-                    // answer: the old delay was the ~10s ambient poll being
-                    // the only thing that ever re-read the property.
-                });
-            });
+            // Which way it acts is read from the glass, not remembered
+            // (GestureActions.togglePurge). The icon follows car.window_pos
+            // pushes (windowPosListener), not this click.
+            com.geely.drivemem.gesture.GestureActions.togglePurge(this, (was, moved) -> ui.post(() -> {
+                hint.setText(was == null ? getString(R.string.purge_unreadable)
+                    : moved == 0 ? getString(R.string.purge_nothing)
+                    : was ? getString(R.string.purge_closing)
+                          : getString(R.string.purge_opening));
+                purgeBtn.setEnabled(true);
+            }));
         });
         // The rear defroster. Without its tile the footer icon below shows the
         // state, but can only turn the defroster off.
         rearDefrostBtn = iconSwitchTile(R.drawable.ic_hvac_rear_defrost, 10);
-        rearDefrostBtn.setOnClickListener(v -> {
-            final boolean want = !rearDefrostOn;
-            CarActor.get(this).runOnCarThread(() -> {
-                boolean ok = CarActor.get(this).rawAccess().setRearDefrost(want);
-                ui.post(() -> {
-                    if (ok) setRearDefrost(want);  // only move it if the car agreed
-                    hint.setText(!ok ? getString(R.string.ac_rear_defrost_refused)
-                        : want ? getString(R.string.ac_rear_defrost_on)
-                                : getString(R.string.ac_rear_defrost_off));
-                });
-            });
-        });
+        rearDefrostBtn.setOnClickListener(v ->
+            com.geely.drivemem.gesture.GestureActions.toggleRearDefrost(this, now -> ui.post(() -> {
+                if (now != null) setRearDefrost(now);  // only move it if the car agreed
+                hint.setText(now == null ? getString(R.string.ac_rear_defrost_refused)
+                    : now ? getString(R.string.ac_rear_defrost_on)
+                          : getString(R.string.ac_rear_defrost_off));
+            })));
         fillSwitchRow();
         c.addView(switchRow);
         Style.gap(c, this, 18);
@@ -1270,6 +1252,7 @@ public class ComfortActivity extends Activity {
             ValetSession.isActive(this)) ? View.VISIBLE : View.GONE);
         turboCardView = t;
         quickButtons.refresh();
+        cardButtons.refresh();
         return t;
     }
 
@@ -2875,6 +2858,9 @@ public class ComfortActivity extends Activity {
         java.util.List<String> slots = com.geely.drivemem.gesture.GestureActions.buttonSlots(this);
         switchSlotsAtBuild = slots.toString();
         switchRow.removeAllViews();
+        cardButtons.bindRegen(null);
+        cardButtons.bindAvas(null);
+        turboTile = null;
         for (String action : slots) {
             switchRow.addView(actionTile(action), tileLp(96, switchRow.getChildCount() == 0 ? 0 : 14));
         }
@@ -2894,8 +2880,30 @@ public class ComfortActivity extends Activity {
         }
         android.widget.ImageView v = iconSwitchTile(com.geely.drivemem.gesture.GestureActions.icon(action), 24);
         v.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        switch (action) {
+            // Regen and AVAS have a state: the tile shows it and taps go
+            // through QuickButtons, as on the Turbo card.
+            case com.geely.drivemem.gesture.GestureActions.REGEN:
+                cardButtons.bindRegen(v);
+                v.setOnClickListener(view -> cardButtons.onRegenTap());
+                return v;
+            case com.geely.drivemem.gesture.GestureActions.AVAS:
+                cardButtons.bindAvas(v);
+                v.setOnClickListener(view -> cardButtons.onAvasTap());
+                return v;
+            case com.geely.drivemem.gesture.GestureActions.TURBO:
+                turboTile = v;
+                showTurboTile(TurboMode.get(this).active());
+                break;
+            default: break;
+        }
         v.setOnClickListener(view -> com.geely.drivemem.gesture.GestureActions.runAction(this, action));
         return v;
+    }
+
+    /** The Turbo tile on the Climate card is in the accent colour while a boost runs. */
+    private void showTurboTile(boolean active) {
+        if (turboTile != null) turboTile.setColorFilter(active ? Style.ACCENT : Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
     }
 
     // Vector icon ask tile: like iconSwitchTile but with a tap listener for
@@ -3414,8 +3422,10 @@ public class ComfortActivity extends Activity {
 
     // TurboMode already calls back on the UI thread — no ui.post needed here.
     // Full (1f) while idle, not hidden — see the comment on turboBarView.
-    private final TurboMode.Listener turboListener = (active, fraction) ->
+    private final TurboMode.Listener turboListener = (active, fraction) -> {
         redrawTurboBar(active ? fraction : 1f);
+        showTurboTile(active);
+    };
 
     private float turboBarFraction = -1f;
     private int turboBarW = -1;
@@ -3671,6 +3681,7 @@ public class ComfortActivity extends Activity {
         EntityBus.subscribe("car.hvac_direction", hvacDirectionListener);
         EntityBus.subscribe("car.hvac_rear_defrost", hvacRearDefrostListener);
         quickButtons.start();
+        cardButtons.start();
 
         // Subscriptions above cover future changes only. EntityBus does not
         // replay past values, so ask the car directly for current state to
@@ -3705,6 +3716,7 @@ public class ComfortActivity extends Activity {
         CanEnergyReader.clearDriveListener(canDriveListener);
         com.geely.drivemem.sensors.ImuHub.clearListener(imuListener);
         quickButtons.stop();
+        cardButtons.stop();
         EntityBus.unsubscribe("car.window_pos", windowPosListener);
         EntityBus.unsubscribe("car.hvac_recirc", hvacRecircListener);
         EntityBus.unsubscribe("car.hvac_direction", hvacDirectionListener);
@@ -3800,6 +3812,7 @@ public class ComfortActivity extends Activity {
         // The Regen and AVAS icons follow the hub while this screen is up
         // (QuickButtons); the hub does not replay, so show its values now.
         quickButtons.refresh();
+        cardButtons.refresh();
         MusicState.setListener(musicListener);
         refreshPlayPause();
         // Same "changed while paused" re-check as the gate, and the same
@@ -3836,6 +3849,11 @@ public class ComfortActivity extends Activity {
         EntityBus.subscribe(com.geely.drivemem.state.CarDiary.EVENT_CHANGED, diaryBusListener);
         EntityBus.subscribe(com.geely.drivemem.state.CarplayState.HUB_KEY, phoneBusListener);
         com.geely.drivemem.sensors.DashEvents.addListener(dashStateListener);
+        // A Home Assistant button or gesture with no broker: say so, on any
+        // screen (a gesture also runs over CarPlay). App context, set once.
+        final Context appCtx = getApplicationContext();
+        com.geely.drivemem.state.HaAction.setOnNotSent(() -> ui.post(() ->
+            android.widget.Toast.makeText(appCtx, R.string.ha_action_not_sent, android.widget.Toast.LENGTH_SHORT).show()));
         ui.removeCallbacks(dashRecTick);
         ui.post(dashRecTick);
         recomputeDiaryBadge();

@@ -479,7 +479,10 @@ public class MqttReporter {
                 case MSG_HA_ACTION:
                     // Not retained: a retained press would fire again at every HA restart.
                     if (ensureConnected(true)) pub(HA_ACTION_TOPIC, (String) m.obj, false, 1);
-                    else Log.w(TAG, "ha action " + m.obj + ": no broker");
+                    else {
+                        Log.w(TAG, "ha action " + m.obj + ": no broker");
+                        com.geely.drivemem.state.HaAction.notSent();
+                    }
                     break;
                 case MSG_GATE_STATE:  GateState.setState((String) m.obj); break;
                 case MSG_CMD_LIMIT:   doCmdLimit((String) m.obj); break;
