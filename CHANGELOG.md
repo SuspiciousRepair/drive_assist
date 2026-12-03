@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.3] — 2026-12-03
+
 ### Changed
 - **Car Diary clips are never deleted by the dashcam.** In v0.13.2 the
   short clip of a diary entry went with the oldest dashcam clips when the
