@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.2] — 2026-12-02
+
 ### Changed
 - **Record is no longer on the left bar.** The button that starts a long
   recording by hand moved out of the bar. Pick **Dashcam clip** for a
