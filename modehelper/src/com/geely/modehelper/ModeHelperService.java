@@ -158,8 +158,11 @@ public class ModeHelperService extends Service {
 
     /** Drive Assist's CameraLight takes the cameras' light level here. */
     static final String CAR_LIGHT = "com.geely.drivemem.CAR_LIGHT";
-    /** SET_MODE extra: "Follow the light" is picked, light levels are wanted. */
+    /** SET_MODE extra: "Sun and cameras" is picked, light levels are wanted. */
     static final String EXTRA_NIGHT_CAMERA = "night_camera";
+    /** Saved, so a helper that starts again reads the light at once and
+     * does not wait for Drive Assist's next message (up to 10 minutes). */
+    static final String PREF_LIGHT_WANTED = "light_wanted";
     private volatile boolean lightWanted;
 
     // One light level (LightMeter, 0..255) for Drive Assist, with the same
@@ -218,8 +221,18 @@ public class ModeHelperService extends Service {
         lastScreenOn = on;
     }
 
+    private boolean lightLoaded;
+
     @Override public int onStartCommand(Intent i, int flags, int startId) {
         startAsForeground();
+        if (!lightLoaded) {
+            lightLoaded = true;
+            try {
+                lightWanted = getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean(PREF_LIGHT_WANTED, false)
+                    && cameras() == CarCaps.Cameras.YES;
+                syncLightWatch();
+            } catch (Throwable t) { Log.w(TAG, "light wanted: " + t); }
+        }
         if (i != null && ACTION_DASHCAM.equals(i.getAction())) {
             int on = i.getIntExtra("on", -1);
             String mode = RecordPolicy.modeFromBroadcast(i.getStringExtra("mode"), on);
@@ -314,19 +327,21 @@ public class ModeHelperService extends Service {
                             GestureReader.setEnabled(getApplicationContext(), g);
                             log.append(" gestures=").append(g);
                         }
-                        // "Follow the sun": the car's two schedule
+                        // "Sun" / "Sun and cameras": the car's two schedule
                         // times, or its own times back (NightSchedule).
                         try {
                             String night = NightSchedule.onSetMode(getApplicationContext(), it);
                             if (night != null) carEvent(night);
                         } catch (Throwable t) { Log.w(TAG, "night schedule: " + t); }
-                        // "Follow the light": the cameras' light level goes
+                        // "Sun and cameras": the cameras' light level goes
                         // to Drive Assist while it is picked. Every message
                         // about the schedule says whether it is.
-                        if (it.hasExtra(NightSchedule.EXTRA_LIGHT) || it.hasExtra(NightSchedule.EXTRA_CAR)) {
+                        if (it.hasExtra(NightSchedule.EXTRA_LIGHT) || it.hasExtra(NightSchedule.EXTRA_CAR)
+                                || it.hasExtra(EXTRA_NIGHT_CAMERA)) {
                             // Only on a car that says it has the cameras.
                             lightWanted = it.getBooleanExtra(EXTRA_NIGHT_CAMERA, false)
                                 && cameras() == CarCaps.Cameras.YES;
+                            e.putBoolean(PREF_LIGHT_WANTED, lightWanted);
                             syncLightWatch();
                         }
                         if (it.hasExtra("dashcam_limit_gb")) {

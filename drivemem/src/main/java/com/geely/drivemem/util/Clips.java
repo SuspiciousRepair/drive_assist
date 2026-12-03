@@ -50,7 +50,8 @@ public final class Clips {
         MANUAL,          // _manual: user-triggered long recording (auto-held)
         EMERGENCY_BRAKE, // _brake: emergency braking / AEB / panic stop
         IMPACT,          // _jolt[_front|_rear|_left|_right|_bump]: IMU impact
-        CRASH            // _crash: crash / airbag output
+        CRASH,           // _crash: crash / airbag output
+        DIARY            // the short clip of a Car Diary entry (diary_clips/, see DiaryClipTrimmer)
     }
 
     /** General direction of an IMU impact, when known. */
@@ -99,7 +100,9 @@ public final class Clips {
          * those `_park`). A label only: the recorder never holds a clip. */
         public final boolean motion;
 
-        Clip(File mp4, boolean held, Kind kind) {
+        Clip(File mp4, boolean held, Kind kind) { this(mp4, held, kind, false); }
+
+        Clip(File mp4, boolean held, Kind kind, boolean diary) {
             this.mp4 = mp4;
             this.held = held;
             this.kind = kind;
@@ -110,7 +113,7 @@ public final class Clips {
             this.thumb = new File(mp4.getParentFile(), stem + ".jpg");
             this.bytes = mp4.length();
             this.whenMs = parseStamp(stem, mp4.lastModified());
-            this.type = parseType(stem);
+            this.type = diary ? ClipType.DIARY : parseType(stem);
             this.direction = parseDirection(stem);
             this.valet = type == ClipType.VALET;
             this.motion = type == ClipType.PARKED;
@@ -299,6 +302,23 @@ public final class Clips {
         return out;
     }
 
+    /** {@link #list} and the short Car Diary clips, for the Clips screen
+     * only: the other readers match a clip to a time by its name, and a
+     * diary clip is named after its diary entry. */
+    public static List<Clip> listWithDiary(Context c) {
+        List<Clip> out = list(c);
+        File[] fs = DiaryClipTrimmer.dir(c).listFiles();
+        if (fs != null) {
+            for (File f : fs) {
+                if (f.isFile() && f.getName().endsWith(".mp4")) out.add(new Clip(f, false, Kind.DONE, true));
+            }
+        }
+        Collections.sort(out, new Comparator<Clip>() {
+            @Override public int compare(Clip a, Clip b) { return Long.compare(b.whenMs, a.whenMs); }
+        });
+        return out;
+    }
+
     // ---- holding a clip that is STILL RECORDING ----
     //
     // hold() itself must not touch a RECORDING clip: its mp4 field is the
@@ -475,7 +495,7 @@ public final class Clips {
     }
 
     public static long usedBytes(Context c) {
-        // The short Car Diary clips are in the same ring buffer and budget.
+        // The short Car Diary clips count in the budget (and are never dropped).
         return sum(dir(c)) + sum(keepDir(c)) + sum(DiaryClipTrimmer.dir(c));
     }
 

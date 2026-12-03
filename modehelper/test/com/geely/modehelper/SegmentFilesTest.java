@@ -104,20 +104,22 @@ public final class SegmentFilesTest {
         check(!new File(d, "gone.vtt.tmp").exists() && !new File(d, "gone.jpg").exists(), "stray sidecars kept: " + dropped);
         check(new File(d, "kept.vtt").exists() && new File(d, "fresh.vtt.tmp").exists(), "wrong sidecar dropped");
 
-        // Car Diary clips are in the same queue: they count against the
-        // budget and go oldest first with the segments, with their subtitles.
+        // Car Diary clips count against the budget, and are never dropped:
+        // over budget, the segments go and the diary clips stay.
         d = Files.createTempDirectory("seg").toFile();
         keep = new File(d, "keep"); keep.mkdirs();
         File diary = Files.createTempDirectory("diary").toFile();
         age(file(diary, "incident_1.mp4", 100), old - 3000); age(file(diary, "incident_1.vtt", 1), old - 3000);
         age(file(d, "seg1.mp4", 100), old - 2000);
-        age(file(diary, "incident_2.mp4", 100), old - 1000);
+        age(file(d, "seg2.mp4", 100), old - 1000);
         dropped = SegmentFiles.evict(d, keep, 1_000, now, diary);
-        check(dropped.isEmpty(), "diary clip dropped under budget: " + dropped);
-        dropped = SegmentFiles.evict(d, keep, 150, now, diary);
-        check(dropped.equals(java.util.Arrays.asList("incident_1.mp4", "seg1.mp4")), "diary queue dropped " + dropped);
-        check(!new File(diary, "incident_1.vtt").exists() && new File(diary, "incident_2.mp4").exists(),
-              "wrong diary files left");
+        check(dropped.isEmpty(), "dropped under budget: " + dropped);
+        // 301 bytes used, 250 allowed: without the diary's 101 nothing would go.
+        dropped = SegmentFiles.evict(d, keep, 250, now, diary);
+        check(dropped.equals(java.util.Arrays.asList("seg1.mp4")), "with a diary clip, dropped " + dropped);
+        dropped = SegmentFiles.evict(d, keep, 50, now, diary);
+        check(new File(diary, "incident_1.mp4").exists() && new File(diary, "incident_1.vtt").exists()
+              && !new File(d, "seg2.mp4").exists(), "diary clip dropped: " + dropped);
 
         // One segment per second: a name is taken by any of its files,
         // including a held clip; sameSecond compares whole seconds.

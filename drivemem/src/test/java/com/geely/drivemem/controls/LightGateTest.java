@@ -98,4 +98,14 @@ public class LightGateTest {
         t = run(g, NIGHT, t, 60);
         assertTrue(g.dark(t));
     }
+
+    @Test public void resetForgetsEveryReading() {
+        LightGate g = new LightGate();
+        for (long t = 0; t <= LightGate.DARK_HOLD_MS; t += 5_000L) g.update(30, t);
+        assertTrue(g.dark(LightGate.DARK_HOLD_MS));
+        g.reset();
+        assertFalse(g.dark(LightGate.DARK_HOLD_MS));
+        assertTrue(g.stale(LightGate.DARK_HOLD_MS));
+        assertEquals(-1, g.level());
+    }
 }

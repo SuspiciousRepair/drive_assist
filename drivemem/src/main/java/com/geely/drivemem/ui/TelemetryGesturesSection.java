@@ -129,8 +129,8 @@ public final class TelemetryGesturesSection extends LinearLayout {
         show.run();
     }
 
-    /** The name of an action, as Config and the floating panel show it. */
-    public static String actionName(android.content.Context a, String id) {
+    /** The name of an action, as Config shows it. */
+    private static String actionName(android.content.Context a, String id) {
         if (GestureActions.haSlot(id) > 0) return a.getString(R.string.gesture_act_ha, GestureActions.haSlot(id));
         switch (id) {
             case GestureActions.TEMP: return a.getString(R.string.gesture_act_temp);

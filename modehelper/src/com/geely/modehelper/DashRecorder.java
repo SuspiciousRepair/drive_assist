@@ -261,8 +261,10 @@ public final class DashRecorder {
     // LightMeter.EVERY_MS. A decoder that fails is given up until the watch
     // is switched off and on again: the light is a nicety, the clips are not.
     private volatile KeyframeMotion.LightSink lightSink;
-    private boolean lightOnly;                    // encoder thread only: `motion` reads light, no motion
-    private boolean lightBroken;                  // encoder thread only
+    private volatile boolean lightOnly;           // written on the encoder thread: `motion` reads light, no motion
+    private long lightBrokenMs;                   // encoder thread only: when the light reader gave up, 0 = it did not
+    /** A light reader that gave up is tried again after this. */
+    private static final long LIGHT_RETRY_MS = 5 * 60_000L;
     private long lightOfferedMs;                  // encoder thread only
     private volatile long lightSentMs;            // decoder thread
 
@@ -274,7 +276,9 @@ public final class DashRecorder {
     private void lightLevel(int level) {
         KeyframeMotion.LightSink sink = lightSink;
         long now = android.os.SystemClock.elapsedRealtime();
-        if (sink == null || !LightMeter.due(lightSentMs, now)) return;
+        // The light-only reader is offered one frame per EVERY_MS already:
+        // a second wait here dropped every other reading.
+        if (sink == null || (!lightOnly && !LightMeter.due(lightSentMs, now))) return;
         lightSentMs = now;
         sink.onLight(level);
     }
@@ -282,9 +286,12 @@ public final class DashRecorder {
     // Encoder thread, for each key frame.
     private void motionFrame(MediaFormat outFmt, ByteBuffer buf, MediaCodec.BufferInfo info) {
         if (!motionWanted) motionBroken = false;       // a new Park stay tries again
-        boolean wantMotion = motionWanted && !motionBroken;
+        // With the dashcam Off the cameras are on only for the light: no Park watch.
+        boolean wantMotion = motionWanted && !motionBroken && !RecordPolicy.MODE_OFF.equals(recordMode);
         boolean wantLight = lightSink != null;
-        if (!wantLight) lightBroken = false;
+        long upMs = android.os.SystemClock.elapsedRealtime();
+        if (!wantLight || (lightBrokenMs > 0 && upMs - lightBrokenMs >= LIGHT_RETRY_MS)) lightBrokenMs = 0;
+        boolean lightBroken = lightBrokenMs > 0;
         // The decoder that is open is of the other kind: close it, the
         // right one opens below.
         if (motion != null && lightOnly == wantMotion) stopMotion();
@@ -296,7 +303,7 @@ public final class DashRecorder {
                 Log.i(TAG, "light: reading the cameras' light level");
             } catch (Throwable t) {
                 Log.w(TAG, "light: could not start: " + t);
-                lightBroken = true;
+                lightBrokenMs = upMs;
             }
         }
         if (lightOnly && motion != null) {
@@ -306,8 +313,8 @@ public final class DashRecorder {
             lightOfferedMs = now;
             motion.offer(buf, info.offset, info.size, info.presentationTimeUs);
             if (motion.stalled()) {
-                Log.w(TAG, "light: " + MotionStall.LIMIT + " key frames with no picture, giving up");
-                lightBroken = true;
+                Log.w(TAG, "light: " + MotionStall.LIMIT + " key frames with no picture, trying again later");
+                lightBrokenMs = upMs;
                 stopMotion();
             }
             return;
@@ -524,8 +531,11 @@ public final class DashRecorder {
                 String mode = recordMode;
                 boolean manual = manualActive;
                 boolean eventActive = !manual && nowUp < eventUntilUpMs;
-                boolean mEvent = motion != null && motionEvent;
-                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, motion != null, mEvent);
+                // The decoder that only reads the light is not a motion watch:
+                // counted as one, it stopped Continuous recording on a drive.
+                boolean armed = RecordPolicy.motionArmed(motion != null, lightOnly);
+                boolean mEvent = armed && motionEvent;
+                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, armed, mEvent);
 
                 // Standby (Events mode idle, or Park motion armed and quiet):
                 // close any open segment, keep the last N seconds in RAM, write nothing.
@@ -850,8 +860,9 @@ public final class DashRecorder {
             int gb = ctx.getSharedPreferences("modehelper", Context.MODE_PRIVATE)
                 .getInt("dashcam_limit_gb", DEFAULT_BUDGET_GB);
             long budgetBytes = Math.max(1, gb) * 1024L * 1024 * 1024;
-            // The short Car Diary clips are in the same queue (DiaryClipTrimmer
-            // in Drive Assist writes them beside dashcam/).
+            // The short Car Diary clips count against the budget and are
+            // never dropped (DiaryClipTrimmer in Drive Assist writes them
+            // beside dashcam/, and deletes one with its diary entry).
             File diary = new File(dir().getParentFile(), "diary_clips");
             for (String name : SegmentFiles.evict(dir(), keepDir(), budgetBytes,
                                                   System.currentTimeMillis(), diary))

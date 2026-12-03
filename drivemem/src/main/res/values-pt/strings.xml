@@ -402,6 +402,8 @@
     <string name="clips_filter_events">Eventos (%1$d)</string>
     <string name="clips_filter_parked">Estacionado (%1$d)</string>
     <string name="clips_filter_held">Guardados (%1$d)</string>
+    <string name="clips_filter_diary">Diário (%1$d)</string>
+    <string name="clips_badge_diary">Diário</string>
     <string name="clips_badge_drive">Direção</string>
     <string name="clips_badge_parked">Estacionado · Movimento</string>
     <string name="clips_badge_valet">Valet</string>

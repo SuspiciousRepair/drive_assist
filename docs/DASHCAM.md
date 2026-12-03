@@ -157,12 +157,16 @@ logic is `SegmentFiles.repair` then `SegmentFiles.evict`:
 2. Every file in `dashcam/`, `keep/` and `diary_clips/` (the short Car Diary
    clips, beside `dashcam/`) counts against the budget (default
    **10 GB**, about 85 minutes at 16 Mbit/s; set from the Recordings panel).
-3. Over budget, whole segments go oldest first: closed clips (`.mp4`),
-   Car Diary clips, and orphans (a `.h264`, or a `.mp4.tmp` that could not
-   be repaired, untouched for 10 minutes), each with all its sidecars. The
-   diary entry stays; only its video goes.
-4. Never evicted: anything in `keep/`, and any clip with a `<stem>.hold`
-   marker beside it. Held clips still count against the budget.
+3. Over budget, whole segments go oldest first: closed clips (`.mp4`) and
+   orphans (a `.h264`, or a `.mp4.tmp` that could not be repaired,
+   untouched for 10 minutes), each with all its sidecars.
+4. Never evicted: anything in `keep/`, any clip with a `<stem>.hold`
+   marker beside it, and the Car Diary clips in `diary_clips/` (a diary
+   clip goes only when you delete its diary entry). All of them still
+   count against the budget.
+
+The clip list in Config shows the Car Diary clips too, under a **Diary**
+chip, with Play and USB only.
 
 A segment marked for keeping (Hold on a clip that is still recording; parked
 motion never holds a clip) leaves a `<stem>.hold` marker. The recorder moves

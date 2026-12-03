@@ -49,7 +49,7 @@ public final class Prefs {
     public static final String KEY_SUN_SCHEDULE = "sun_schedule";
     public static boolean getSunSchedule(Context ctx) { return file(ctx).getBoolean(KEY_SUN_SCHEDULE, false); }
     public static void setSunSchedule(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_SUN_SCHEDULE, v).apply(); }
-    // "Follow the light": the sun's times, and the 360 cameras may make it
+    // "Sun and cameras": the sun's times, and the 360 cameras may make it
     // dark too (a garage, a tunnel, a storm). Counts only while the sun is
     // followed (KEY_SUN_SCHEDULE).
     public static final String KEY_SUN_CAMERA = "sun_camera";
@@ -67,7 +67,7 @@ public final class Prefs {
     public static void setSunPlace(Context ctx, String v) { file(ctx).edit().putString(KEY_SUN_PLACE, v).apply(); }
 
     // The car's own two times ("06:30,18:00"), as read when the sun was turned
-    // on. Only to show them on the "Follow the car" tile while the car's
+    // on. Only to show them on the "Car's times" tile while the car's
     // settings hold the sun's times. modehelper keeps the copy that is put back.
     public static final String KEY_SUN_CAR_TIMES = "sun_car_times";
     public static String getSunCarTimes(Context ctx) { return file(ctx).getString(KEY_SUN_CAR_TIMES, null); }
@@ -253,14 +253,15 @@ public final class Prefs {
     /** Also on other apps' screens (the root reader, TouchDaemon). Off by default. */
     public static boolean getGesturesAnyScreen(Context ctx) { return file(ctx).getBoolean("gestures_any_screen", false); }
     public static void setGesturesAnyScreen(Context ctx, boolean v) { file(ctx).edit().putBoolean("gestures_any_screen", v).apply(); }
-    /** What the warmer / cooler / fan actions set: the car's own temperature and fan, or the ruler. */
+    /** The old choice of the 3-finger swipes (the car's own temperature and fan, or the ruler): now only
+     * what they do until the owner picks an action (GestureActions.defaultAxis). */
     public static final String GESTURES_CLIMATE_CAR = "car", GESTURES_CLIMATE_RULER = "ruler";
     public static String getGesturesClimate(Context ctx) { return file(ctx).getString("gestures_climate", GESTURES_CLIMATE_CAR); }
     /** The old switch of the 4-finger sideways swipe: now only what that swipe
-     * does until the owner picks an action (GestureActions.defaultFor). */
+     * does until the owner picks an action (GestureActions.defaultAxis). */
     public static boolean getGesturesCarplaySwipe(Context ctx) { return file(ctx).getBoolean("gestures_carplay_swipe", true); }
     /** The action of one gesture (a GestureActions id). name is
-     * FingerGestures.name(); def is GestureActions.defaultFor's. */
+     * FingerGestures.name(); def is GestureActions.defaultAxis's. */
     public static String getGestureAction(Context ctx, String name, String def) { return file(ctx).getString("gesture_" + name, def); }
     public static void setGestureAction(Context ctx, String name, String v) { file(ctx).edit().putString("gesture_" + name, v).apply(); }
     /** Home cards drop their colour scales (temperature bar, consumption
@@ -643,6 +644,7 @@ public final class Prefs {
      * or a restore puts an old value back. SettingsFileTest checks the list. */
     private static final java.util.Set<String> NOT_BACKED_UP = new java.util.HashSet<>(java.util.Arrays.asList(
         "update_last_url", "auto_update_last_check_ms",
+        KEY_SUN_CAMERA_DARK,   // state of this car now: "the car's Dark look is ours"
         "update_later_vc", "update_later_vc_modehelper",
         "db_migrated_v1",
         "panel_dismissed",

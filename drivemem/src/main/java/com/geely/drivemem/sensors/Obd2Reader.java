@@ -415,6 +415,7 @@ public final class Obd2Reader {
         long sohAt = 0;
         int slowAt = 0;
         slowValues.clear();   // a new session starts with no old values
+        slowMisses.clear();
         while (enabledWanted && ch.isConnected()) {
             long now = System.currentTimeMillis();
             if (sohAt == 0 || now - sohAt >= SOH_EVERY_MS) {
@@ -1013,13 +1014,29 @@ public final class Obd2Reader {
         return (v < d.min || v > d.max) ? null : v;
     }
 
-    /** Keeps a slow value; an answer that does not decode leaves the last one. */
+    /** Rounds in a row with no good answer after which a slow value is dropped. */
+    static final int SLOW_MISSES = 3;
+    private static final java.util.Map<String, Integer> slowMisses =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Keeps a slow value. An answer that does not decode leaves the last
+     * one for {@link #SLOW_MISSES} rounds; then the value goes, so an old
+     * number (the socket temperature after the plug is out) is not shown as
+     * live for as long as the dongle stays connected. */
     static boolean applySlow(Slow d, String resp) {
         Double v = decodeSlow(d, resp);
-        if (v == null) return false;
+        if (v == null) {
+            int n = slowMisses.merge(d.key, 1, Integer::sum);
+            if (n >= SLOW_MISSES) slowValues.remove(d.key);
+            return false;
+        }
+        slowMisses.remove(d.key);
         slowValues.put(d.key, v);
         return true;
     }
+
+    /** The slow value kept for a hub key, connected or not (tests). */
+    static Double slowValue(String key) { return slowValues.get(key); }
 
     /** The last slow value read for a hub key, while the dongle is connected; else null. */
     static Float connectedSlow(String key) {

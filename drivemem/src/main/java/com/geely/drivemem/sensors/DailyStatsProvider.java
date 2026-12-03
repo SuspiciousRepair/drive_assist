@@ -1191,8 +1191,7 @@ public final class DailyStatsProvider {
                 ? new String[]{boundStart, boundEnd, String.valueOf(activeId)}
                 : new String[]{boundStart, boundEnd};
             Cursor chC = db.rawQuery(
-                "SELECT COUNT(*), COALESCE(SUM(kwh),0), COALESCE(SUM(cost),0) FROM charge_session "
-              + "WHERE start_ms >= ? AND start_ms < ?" + activeFilter, chArgs);
+                TelemetryRollup.DAY_CHARGE_TOTALS_SQL + activeFilter, chArgs);
             try {
                 if (chC.moveToFirst()) {
                     chargeCount = chC.getInt(0);

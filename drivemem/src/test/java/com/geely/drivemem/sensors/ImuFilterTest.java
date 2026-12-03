@@ -336,4 +336,27 @@ public class ImuFilterTest {
         assertEquals("", ImuHub.cruiseCue(8));
         assertEquals("", ImuHub.cruiseCue(null));
     }
+
+    @Test public void brakingStillRisingInTheSecondSecondIsNotAnImpact() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        ImuFilter.Summary first = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.25f * g, -0.8f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        // Mean 0.40 g under half of its 0.9 g peak: a jolt by itself.
+        ImuFilter.Summary rising = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.40f * g, -0.9f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        ImuFilter.Summary easing = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.20f * g, -0.3f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertEquals(ImuHub.HOLD_NOW, ImuHub.joltDecision(false, first, 60f, m, 1));
+        // The braking goes on: the held second is dropped and nothing is held.
+        assertEquals(0, ImuHub.joltDecision(true, rising, 50f, m, 1));
+        assertEquals(0, ImuHub.joltDecision(false, easing, 40f, m, 1));
+    }
+
+    @Test public void sensitivityOffRecordsNothingAHeldOneNeither() {
+        float g = ImuFilter.G;
+        ImuFilter.Summary still = new ImuFilter.Summary(16, true, true,
+            0.02f, 0.05f * g, -0.02f * g, -0.05f * g, 0f, 0.03f * g, 0f, 0f, 0f, 0f, 0f);
+        assertEquals(0, ImuHub.joltDecision(true, still, 0f, ImuHub.JOLT_OFF, 1));
+    }
 }

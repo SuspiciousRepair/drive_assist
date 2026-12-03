@@ -11,18 +11,21 @@ import com.geely.drivemem.util.Prefs;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** "Follow the car" / "Follow the sun" / "Follow the light" (Config >
- * Appearance > Day and night).
+/** "Car's times" / "Sun" / "Sun and cameras" (Config > Appearance > Day
+ * and night).
  *
  * The car has its own day/night choice: Light, Dark, or a schedule with two
- * clock times (06:30 and 18:00 as shipped). This switch does not touch that
- * choice. It only decides which two times the schedule uses:
- *  - follow the car: the car's own times;
- *  - follow the sun: sunrise and sunset where the car is;
- *  - follow the light: the sun's times, and dark too while the 360 cameras
- *    see little light around the car (a garage, a tunnel, a storm, a late
- *    dawn). The cameras never make a night light. See {@link #darkPlace}.
- * A car set to fixed Light or Dark ignores the times either way.
+ * clock times (06:30 and 18:00 as shipped). The choice here decides which
+ * two times the schedule uses:
+ *  - car's times: the car's own times;
+ *  - sun: sunrise and sunset where the car is;
+ *  - sun and cameras: the sun's times, and while the 360 cameras see
+ *    little light around the car by day (a garage, a tunnel, a storm, a
+ *    late dawn) the car's choice is set to Dark, and back to its schedule
+ *    when they see light again. The cameras never make a night light. See
+ *    {@link #darkPlace}.
+ * A car set to fixed Light or Dark by the driver ignores the times and is
+ * left alone.
  *
  * Nothing is timed here. The car does the switching itself, from the two
  * times; {@link #sync} only keeps them right. By day it moves the next
@@ -69,7 +72,7 @@ public final class SunSchedule {
 
     private static void set(Context ctx, boolean sun) {
         // Going to the sun: the settings still hold the car's own times.
-        // Remember them, to show on the "Follow the car" tile.
+        // Remember them, to show on the "Car's times" tile.
         if (sun && !Prefs.getSunSchedule(ctx)) {
             String[] car = readCar(ctx);
             if (car != null) Prefs.setSunCarTimes(ctx, car[0] + "," + car[1]);
@@ -124,6 +127,7 @@ public final class SunSchedule {
         try {
             if (!Prefs.getSunSchedule(ctx)) {
                 HelperSync.nightFollowCar(ctx);
+                com.geely.drivemem.car.CameraLight.reset(ctx);
                 darkPlace(ctx, false);
                 return;
             }
@@ -131,10 +135,36 @@ public final class SunSchedule {
             // times stay as they are.
             String[] t = sunTimes(ctx);
             boolean camera = cameraOn(ctx);
-            com.geely.drivemem.car.CameraLight.expire(ctx);
+            if (camera) com.geely.drivemem.car.CameraLight.expire(ctx);
+            else com.geely.drivemem.car.CameraLight.reset(ctx);
             if (t != null) HelperSync.nightSchedule(ctx, t[0], t[1], camera);
-            darkPlace(ctx, camera && com.geely.drivemem.car.CameraLight.dark());
+            else HelperSync.nightCamera(ctx, camera);   // the helper still learns the choice
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            boolean night = t != null && inDarkHours(t[0], t[1],
+                c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
+            // At night the schedule is dark by itself: the car's choice stays
+            // "schedule", and is not written to Dark every evening.
+            darkPlace(ctx, camera && !night && com.geely.drivemem.car.CameraLight.dark());
         } catch (Throwable t) { Log.w(CarAccess.TAG, "sun schedule: " + t); }
+    }
+
+    /** Pure: whether the schedule {light, dark} ("HH:mm") is in its dark
+     * hours at this minute of the day. */
+    static boolean inDarkHours(String light, String dark, int minuteOfDay) {
+        int l = minutes(light), d = minutes(dark);
+        if (l < 0 || d < 0 || l == d) return false;
+        return l < d ? (minuteOfDay < l || minuteOfDay >= d) : (minuteOfDay >= d && minuteOfDay < l);
+    }
+
+    private static int minutes(String t) {
+        if (t == null || t.length() != 5 || !clock(t)) return -1;
+        return Integer.parseInt(t.substring(0, 2)) * 60 + Integer.parseInt(t.substring(3));
+    }
+
+    /** Before Cleanup removes the app: a Dark that "Sun and cameras" set
+     * goes back to the car's schedule. Nobody would undo it afterwards. */
+    public static void restoreLook(Context ctx) {
+        try { darkPlace(ctx, false); } catch (Throwable t) { Log.w(CarAccess.TAG, "restore look: " + t); }
     }
 
     /** The car's own choice of look (car property, read and write): fixed

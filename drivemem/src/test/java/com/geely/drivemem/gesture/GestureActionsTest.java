@@ -97,4 +97,14 @@ public class GestureActionsTest {
         assertEquals(Arrays.asList(),
             GestureActions.slotsFor(new String[]{GestureActions.REGEN, GestureActions.AVAS, GestureActions.DASHCAM_CLIP}, true));
     }
+
+    /** icon() falls to the "climate off" X for an id it does not know: a new
+     * button action with no icon of its own would show that X. */
+    @Test public void everyButtonActionHasItsOwnIcon() {
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (String a : GestureActions.BUTTONS) {
+            if (GestureActions.NONE.equals(a) || GestureActions.haSlot(a) > 0) continue;
+            assertTrue("two button actions share the icon of " + a, seen.add(GestureActions.icon(a)));
+        }
+    }
 }

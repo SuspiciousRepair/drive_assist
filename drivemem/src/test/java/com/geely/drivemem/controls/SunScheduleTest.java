@@ -70,4 +70,19 @@ public class SunScheduleTest {
         assertNull(SunSchedule.themeWrite(true, true, LIGHT));
         assertFalse(SunSchedule.oursAfter(true, true, LIGHT));
     }
+
+    @Test public void darkHoursOfTheSchedule() {
+        // Light at 05:13, dark at 18:42.
+        assertTrue(SunSchedule.inDarkHours("05:13", "18:42", 2 * 60));
+        assertFalse(SunSchedule.inDarkHours("05:13", "18:42", 5 * 60 + 13));
+        assertFalse(SunSchedule.inDarkHours("05:13", "18:42", 12 * 60));
+        assertTrue(SunSchedule.inDarkHours("05:13", "18:42", 18 * 60 + 42));
+        assertTrue(SunSchedule.inDarkHours("05:13", "18:42", 23 * 60));
+        // Dark time before the light time on the clock (dark 01:00, light 09:00).
+        assertTrue(SunSchedule.inDarkHours("09:00", "01:00", 3 * 60));
+        assertFalse(SunSchedule.inDarkHours("09:00", "01:00", 12 * 60));
+        // Not two clock times: not known, so not dark.
+        assertFalse(SunSchedule.inDarkHours(null, "18:42", 0));
+        assertFalse(SunSchedule.inDarkHours("5:13", "18:42", 0));
+    }
 }

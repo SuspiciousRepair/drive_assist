@@ -13,6 +13,61 @@
   looked up two seconds ahead of the car, so a turn shows the new street
   sooner. Not car-tested on a drive.
 
+### Changed
+- **Car Diary clips are never deleted by the dashcam.** In v0.13.2 the
+  short clip of a diary entry went with the oldest dashcam clips when the
+  storage was full. Now it stays until you delete its diary entry. It still
+  counts in the dashcam storage limit, like a held clip. Needs the updated
+  ModeHelper.
+- **Car Diary clips are in the clip list (Config → Dashcam).** A new
+  **Diary** chip shows them, when there is one. A diary clip has Play and
+  USB; it has no Hold and no Delete, because it goes with its diary entry.
+- **OBD2: an old battery value is not shown as live.** A value from the
+  dongle that gets no answer three times in a row goes empty, where it
+  stayed for as long as the dongle was connected. The list in Config →
+  Integrations → OBD2 also shows the number of the highest and of the
+  lowest cell.
+
+### Fixed
+- **Two-finger gestures: a touch is not taken for nothing.** With a
+  two-finger gesture set to Home Assistant and MQTT off, Drive Assist's
+  screens still took every two-finger touch and did nothing.
+- **Valet Mode hides the Climate card buttons you picked.** A button set
+  to Turbo, Regen, AVAS, a dashcam clip, CarPlay or Home Assistant stayed
+  on the card, and worked, when Valet Mode started on that screen. Now only
+  the climate buttons stay.
+- **Hard braking and impacts, three more cases.** Braking that ended
+  inside one second, and braking that was still rising in its second
+  second, could be saved as an impact. A hit while you brake could be lost
+  when the speed signal stopped right after it. The pedal now counts for
+  the whole second, braking that goes on is never an impact, and a hit
+  that waits for the next second is saved after two seconds at most.
+- **Window purge: the button and the gesture share one memory.** Each
+  remembered by itself which glass it had opened, so a window opened by
+  one and closed by the other could end at the wrong height or stay open.
+- **The Record button's timer counts from any start.** It stayed at 0
+  when a gesture or the floating panel started the recording.
+- **Sun and cameras: the car does not stay Dark by day.** After the light
+  readings stopped (the helper restarted, an update), the car could stay on
+  the Dark look for up to 10 minutes. Now it goes back to its schedule in
+  about 30 seconds. Cleanup also puts the schedule back, and a backup no
+  longer carries the "Dark is ours" mark to another moment.
+- **Sun and cameras: nothing is set at night.** At night the app set the
+  car's choice to Dark every evening, over the schedule. Now it leaves the
+  schedule alone while the schedule is dark by itself.
+- **Sun and cameras with the dashcam Off: no camera icon in Park.** With
+  Park monitoring on, the left bar showed the camera as watching, and the
+  full motion watch ran, with the dashcam Off. Needs the updated ModeHelper.
+- **Sun and cameras: the light reading starts again by itself.** After one
+  failed read the cameras stayed on with no reading until the next car
+  start. Now it tries again after 5 minutes, and the helper remembers the
+  choice when it restarts. Needs the updated ModeHelper.
+- **Dashcam: Continuous records again with Sun and cameras picked.** With
+  **Sun and cameras** on (Config → Appearance) and the dashcam on
+  **Continuous**, no clip was written while you drove: the app took the
+  camera light reading for the Park motion watch. Events mode and the
+  Record button were not affected. Needs the updated ModeHelper.
+
 ## [v0.13.2] — 2026-12-02
 
 ### Changed

@@ -366,7 +366,7 @@ public final class TelemetryLookSection extends LinearLayout {
             if (choice == com.geely.drivemem.controls.SunSchedule.choice(activity)) return;
             com.geely.drivemem.controls.SunSchedule.set(activity, choice);
             // A moment for modehelper to write the car's settings: the
-            // "Follow the car" tile reads its times from them.
+            // "Car's times" tile reads its times from them.
             col.postDelayed(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 activity.getIntent().putExtra("section", 2); // SEC_LOOK = 2

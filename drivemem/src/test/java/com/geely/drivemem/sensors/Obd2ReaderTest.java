@@ -4,7 +4,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /** Pins down the fix for a real reported bug: OBD2 was genuinely connected
  * the whole drive, but the app still showed "estimated" energy. Root cause
@@ -159,5 +161,23 @@ public class Obd2ReaderTest {
         // A new silent run is written at once, not held back by the old one.
         assertEquals("no answer for 0 s: soc=\"NO DATA\" temp=\"NO DATA\"",
             Obd2Reader.roundEvent(false, t + 124_000, "NO DATA", "NO DATA"));
+    }
+
+    @Test public void aSlowValueGoesAfterThreeRoundsWithNoAnswer() {
+        Obd2Reader.Slow v = Obd2Reader.SLOW[3];   // cell max, 4B1D
+        assertTrue(Obd2Reader.applySlow(v, "7EA05624B1D0CCF"));
+        assertNotNull(Obd2Reader.slowValue(v.key));
+        Obd2Reader.applySlow(v, "NO DATA");
+        Obd2Reader.applySlow(v, "NO DATA");
+        assertNotNull(Obd2Reader.slowValue(v.key));
+        Obd2Reader.applySlow(v, "NO DATA");
+        assertNull(Obd2Reader.slowValue(v.key));
+        // A good answer in between starts the count again.
+        Obd2Reader.applySlow(v, "7EA05624B1D0CCF");
+        Obd2Reader.applySlow(v, "NO DATA");
+        Obd2Reader.applySlow(v, "7EA05624B1D0CCF");
+        Obd2Reader.applySlow(v, "NO DATA");
+        Obd2Reader.applySlow(v, "NO DATA");
+        assertNotNull(Obd2Reader.slowValue(v.key));
     }
 }

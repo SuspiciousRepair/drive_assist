@@ -417,6 +417,8 @@
     <string name="clips_filter_events">Events (%1$d)</string>
     <string name="clips_filter_parked">Parked (%1$d)</string>
     <string name="clips_filter_held">Held (%1$d)</string>
+    <string name="clips_filter_diary">Diary (%1$d)</string>
+    <string name="clips_badge_diary">Diary</string>
     <string name="clips_badge_drive">Drive</string>
     <string name="clips_badge_parked">Parked · Motion</string>
     <string name="clips_badge_valet">Valet</string>
