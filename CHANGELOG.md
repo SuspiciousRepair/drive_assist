@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- **AVAS comes back with your sound.** With AVAS off, the car can turn its
+  own default sound on again by itself. Drive Assist kept that sound as
+  yours, so the next "on" played the first sound. Now it keeps the sound you
+  had. Needs the updated ModeHelper. Not car-tested.
+
 ## [v0.13.3] — 2026-12-03
 
 ### Changed

@@ -1059,7 +1059,8 @@ public class ModeHelperService extends Service {
         if (!(cur instanceof Integer)) return;
         int mode = (Integer) cur;
         SharedPreferences p = getSharedPreferences("modehelper", MODE_PRIVATE);
-        if (mode != 0 && p.getInt("avas_type", 0) != mode) p.edit().putInt("avas_type", mode).apply();
+        if (AvasPolicy.learnsType(mode, p.getInt("avas", 1)) && p.getInt("avas_type", 0) != mode)
+            p.edit().putInt("avas_type", mode).apply();
         if (toggle) {
             int write = AvasPolicy.toggled(mode, p.getInt("avas_type", 1));
             p.edit().putInt("avas", write).apply();
