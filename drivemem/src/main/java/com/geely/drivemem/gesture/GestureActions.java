@@ -325,6 +325,47 @@ public final class GestureActions {
     }
 
     /** Runs one action of the list. Also the Climate card's plain buttons. */
+    // The three toggles below are the one place that moves these: a gesture
+    // runs them with no callback, the Climate card's tile with one, to show
+    // the new state and its hint. Callbacks come on the car thread.
+
+    /** Recirculation to the other state. done: the new state, or null when
+     * the car gave no reading or refused. */
+    public static void toggleRecirc(Context ctx, java.util.function.Consumer<Boolean> done) {
+        final CarActor car = CarActor.get(ctx.getApplicationContext());
+        // Read first: a flag write is a toggle on this car (ComfortRuler.apply).
+        car.runOnCarThread(() -> {
+            Boolean on = car.rawAccess().readHvacFlag(CarAccess.HVAC_RECIRC_ON);
+            boolean ok = on != null && car.rawAccess().setHvacFlag(CarAccess.HVAC_RECIRC_ON, !on);
+            if (done != null) done.accept(ok ? Boolean.valueOf(!on) : null);
+        });
+    }
+
+    /** The rear defroster to the other state. done: as {@link #toggleRecirc}. */
+    public static void toggleRearDefrost(Context ctx, java.util.function.Consumer<Boolean> done) {
+        final CarActor car = CarActor.get(ctx.getApplicationContext());
+        car.runOnCarThread(() -> {
+            Boolean on = car.rawAccess().readRearDefrost();
+            boolean ok = on != null && car.rawAccess().setRearDefrost(!on);
+            if (done != null) done.accept(ok ? Boolean.valueOf(!on) : null);
+        });
+    }
+
+    /** The window purge: opens the windows, or closes the ones it opened.
+     * Which way is read from the glass, never remembered. done: (was any
+     * window open, or null when not readable; how many panes moved). */
+    public static void togglePurge(Context ctx, java.util.function.BiConsumer<Boolean, Integer> done) {
+        final Context app = ctx.getApplicationContext();
+        final CarActor car = CarActor.get(app);
+        car.runOnCarThread(() -> {
+            CarAccess pc = car.rawAccess();
+            Boolean open = purge.anyOpen(pc, Purge.targetsFromPrefs(Prefs.file(app)));
+            int moved = open == null ? 0
+                : open ? purge.close(pc) : purge.open(pc, Purge.targetsFromPrefs(Prefs.file(app)));
+            if (done != null) done.accept(open, moved);
+        });
+    }
+
     public static void runAction(Context ctx, String a) {
         final Context app = ctx.getApplicationContext();
         if (a == null || NONE.equals(a) || !available(app, a)) return;
@@ -335,25 +376,13 @@ public final class GestureActions {
                 swapCarplay(app);
                 break;
             case REAR_DEFROST:
-                car.runOnCarThread(() -> {
-                    Boolean on = car.rawAccess().readRearDefrost();
-                    if (on != null) car.rawAccess().setRearDefrost(!on);
-                });
+                toggleRearDefrost(app, null);
                 break;
             case RECIRC:
-                // Read first: a flag write is a toggle on this car (ComfortRuler.apply).
-                car.runOnCarThread(() -> {
-                    Boolean on = car.rawAccess().readHvacFlag(CarAccess.HVAC_RECIRC_ON);
-                    if (on != null) car.rawAccess().setHvacFlag(CarAccess.HVAC_RECIRC_ON, !on);
-                });
+                toggleRecirc(app, null);
                 break;
             case PURGE:
-                car.runOnCarThread(() -> {
-                    CarAccess pc = car.rawAccess();
-                    Boolean open = purge.anyOpen(pc, Purge.targetsFromPrefs(Prefs.file(app)));
-                    if (open == null) return;
-                    if (open) purge.close(pc); else purge.open(pc, Purge.targetsFromPrefs(Prefs.file(app)));
-                });
+                togglePurge(app, null);
                 break;
             case CLIMATE_OFF:
                 // Off only. "On" would have to pick hot or cold, and the ruler's

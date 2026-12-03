@@ -13,6 +13,7 @@
     <string name="ac_recirc_label">Recircular</string>
     <string name="ac_recirc_on_label">Aire exterior</string>
     <string name="ac_recirc_refused">Recirculación no disponible</string>
+    <string name="ha_action_not_sent">Home Assistant no lo recibió: sin conexión MQTT</string>
     <string name="ac_recirc_on">Recirculando</string>
     <string name="ac_recirc_off">Aire exterior</string>
     <string name="ac_rear_defrost_on">Desempañador trasero encendido</string>

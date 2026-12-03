@@ -18,6 +18,17 @@ public final class HaAction {
 
     public static void clearSender(Sender s) { if (sender == s) sender = null; }
 
+    private static volatile Runnable onNotSent;
+
+    /** The screen that wants to say "not sent" (null to stop). */
+    public static void setOnNotSent(Runnable r) { onNotSent = r; }
+
+    /** MqttReporter: the broker did not take a message of {@link #fire}. */
+    public static void notSent() {
+        Runnable r = onNotSent;
+        if (r != null) r.run();
+    }
+
     /** What goes on the wire: "2" for a tap, a pinch or a button; "2_up" for
      * a swipe up or right, "2_down" for a swipe down or left. */
     public static String payload(int slot, int step) {
@@ -25,12 +36,13 @@ public final class HaAction {
     }
 
     /** step 0 is a press; +1 / -1 is a swipe (more / less).
-     * @return false when there is no MQTT link to send through. */
-    public static boolean fire(int slot, int step) {
+     * The message is sent on MqttReporter's thread; when there is no
+     * broker to take it, {@link #notSent} says so. */
+    public static void fire(int slot, int step) {
+        if (slot < 1 || slot > SLOTS) return;
         Sender s = sender;
-        if (s == null || slot < 1 || slot > SLOTS) return false;
+        if (s == null) { notSent(); return; }
         s.send(payload(slot, step));
-        return true;
     }
 
     private HaAction() {}

@@ -18,6 +18,12 @@
   lowest cell.
 
 ### Fixed
+- **Climate card buttons show their state.** A button set to Regen or AVAS
+  shows the same icon and colour as on the Turbo card, and a Turbo button
+  is in the accent colour while a boost runs. They were plain icons.
+- **A Home Assistant button says when nothing was sent.** With no MQTT
+  link, a Home Assistant button or gesture did nothing and said nothing.
+  Now a short message shows.
 - **Two-finger gestures: a touch is not taken for nothing.** With a
   two-finger gesture set to Home Assistant and MQTT off, Drive Assist's
   screens still took every two-finger touch and did nothing.
