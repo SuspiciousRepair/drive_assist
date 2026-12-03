@@ -68,6 +68,10 @@ public final class ImuHub {
     private static long lastEmergBrakeMs;
     /** A jolt second that could be the start of hard braking; decided by the next second. */
     private static HeldJolt heldJolt;
+    /** The brake pedal was pressed at some sample of the second being
+     * summed: the pedal at the flush alone misses braking that ends inside
+     * the second. Sensor thread only. */
+    private static boolean brakeInWindow;
 
     private static final class HeldJolt {
         final long ms; final ImuFilter.Summary s; final Float speedKmh; final Integer cruise;
@@ -262,6 +266,7 @@ public final class ImuHub {
                 listeningSinceMs = 0L;
                 wakesThisDrive = 0;
                 flushSummary(System.currentTimeMillis());
+                releaseHeldJolt(System.currentTimeMillis(), 0L);   // no next second will decide it
                 LOG.close();
                 Listener l = liveListener;
                 if (l != null) l.onImu(0f, 0f, 0f);
@@ -301,7 +306,13 @@ public final class ImuHub {
             onSampleSeen(android.os.SystemClock.elapsedRealtime());
             // No fresh speed, no sample: an old speed would spoil the calibration.
             Float speedKmh = CanEnergyReader.liveSpeedKmh();
-            if (speedKmh == null) return;
+            if (speedKmh == null) {
+                // No summary comes without a speed: a held jolt is not left waiting.
+                releaseHeldJolt(System.currentTimeMillis(), 2 * SUMMARY_INTERVAL_MS);
+                return;
+            }
+            Integer pedal = readCachedBrake();
+            if (pedal != null && pedal == 1) brakeInWindow = true;
             FILTER.onSpeedKmh(speedKmh, e.timestamp);
             FILTER.onAccel(e.values[0], e.values[1], e.values[2], e.timestamp, speedKmh);
 
@@ -402,12 +413,16 @@ public final class ImuHub {
         Context c = app;
         if (c == null) return;
         ImuFilter.Summary s = FILTER.drainWindow();
-        if (s == null) return;
+        if (s == null) {
+            releaseHeldJolt(nowMs, 2 * SUMMARY_INTERVAL_MS);
+            return;
+        }
         maybePersistBasis(c, s.calZ, s.calXy);
         Float speedKmh = CanEnergyReader.liveSpeedKmh();
         Float driveKw = CanEnergyReader.liveDriveKw();
         publish(s.peakZ / ImuFilter.G, s.peakX / ImuFilter.G, s.peakY / ImuFilter.G);
-        Integer brake = readCachedBrake();
+        Integer brake = brakeInWindow ? Integer.valueOf(1) : readCachedBrake();
+        brakeInWindow = false;
         if (speedKmh != null) {
             TRIP_SCORER.addSecond(s, speedKmh, driveKw, brake);
             if (ValetSession.isActive(c)) {
@@ -436,6 +451,17 @@ public final class ImuHub {
             DashEvents.triggerEvent(c, "brake",
                 String.format(java.util.Locale.US, "EMERGENCY BRAKE %.1fg", brakeG) + cruiseCue(cruise), nowMs);
         }
+    }
+
+    /** A held jolt waits for the next second to decide it. When that second
+     * does not come (the speed signal went, the stream paused), it was a
+     * hit: recorded once it is minAgeMs old, with its own time. */
+    private static void releaseHeldJolt(long nowMs, long minAgeMs) {
+        HeldJolt was = heldJolt;
+        Context c = app;
+        if (was == null || c == null || nowMs - was.ms < minAgeMs) return;
+        heldJolt = null;
+        fireJolt(c, was.ms, was.s, was.speedKmh, was.cruise, was.fix);
     }
 
     private static void fireJolt(Context c, long nowMs, ImuFilter.Summary s, Float speedKmh,
@@ -474,13 +500,19 @@ public final class ImuHub {
      * - held, and this second is a jolt by itself: this one is recorded,
      *   the held one is the same event. Dropped.
      * - held, and nothing of that: the held one was a hit. Recorded, one
-     *   second late. */
+     *   second late.
+     * Braking that goes on is asked first: a second second that is still
+     * rising (its mean under half its peak) is a jolt by itself, and it was
+     * held and then recorded as an impact when the braking eased.
+     * With the sensitivity Off nothing is recorded, a held one neither. */
     static int joltDecision(boolean held, ImuFilter.Summary s, Float speedKmh, String sensitivity, Integer brake) {
         float[] th = joltThresholds(sensitivity);
+        if (th == null) return 0;
+        if (held && brakeGoesOn(s, th, brake)) return 0;
         boolean jolt = shouldTriggerJolt(s, speedKmh, sensitivity, brake);
         boolean start = jolt && isBrakeStart(s, th, brake);
         int d = 0;
-        if (held && !jolt && !brakeGoesOn(s, th, brake)) d |= FIRE_HELD;
+        if (held && !jolt) d |= FIRE_HELD;
         if (start) d |= HOLD_NOW;
         else if (jolt) d |= FIRE_NOW;
         return d;

@@ -122,6 +122,12 @@ final class RecordPolicy {
         return true;
     }
 
+    /** The Park motion watch is armed: its decoder is open, and it is not
+     * the decoder that only reads the cameras' light (Sun and cameras). */
+    static boolean motionArmed(boolean decoderOpen, boolean lightOnly) {
+        return decoderOpen && !lightOnly;
+    }
+
     /** True when the encoder loop should be writing frames to a file rather than buffering in RAM. */
     static boolean shouldWrite(String mode, boolean manualActive, boolean eventActive,
                                boolean motionArmed, boolean motionEvent) {
@@ -136,10 +142,11 @@ final class RecordPolicy {
                                    boolean motionWanted) {
         if (manualActive) return "manual";
         if (segOpen) return "recording";
+        // Off, and still running: the cameras are on only to read the light.
+        // Before the Park watch: with the dashcam Off nothing is watched.
+        if (MODE_OFF.equals(mode)) return "light";
         if (motionWanted) return "watching";
         if (MODE_EVENTS.equals(mode)) return "standby";
-        // Off, and still running: the cameras are on only to read the light.
-        if (MODE_OFF.equals(mode)) return "light";
         return "stopped";
     }
 }

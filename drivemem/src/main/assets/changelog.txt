@@ -1,15 +1,12 @@
-- New: pick what each finger gesture and each Climate card button does. Set them in Config, Gestures.
-- New: gestures and buttons can send an action to Home Assistant.
-- New: day and night can follow the sun and the 360 cameras. The car goes dark in a garage or a tunnel. Pick it in Config, Appearance.
-- New: the Music card has a Previous button, and the lyrics glide from line to line.
-- New: colour a trip's route by road score. Touch the colour key under the height chart.
-- New: battery health comes from the car itself, with no dongle.
-- New: more battery values from the OBD2 dongle.
-- Changed: the Record button left the left bar. Pick Dashcam clip for a Climate card button or a gesture.
-- Changed: the camera icon on the left bar is pale while armed and full colour while it records.
-- Changed: a copy of the database is kept before each upgrade.
-- Fixed: hard braking is no longer saved as an impact.
-- Fixed: daily charge totals count every charge again.
-- Fixed: Car Diary clips no longer fill the storage.
-- Fixed: lyrics for YouTube Music over Bluetooth.
-- Fixed: an old CarPlay title no longer stays on the Music card after the phone leaves.
+- Fixed: the dashcam on Continuous records again with Sun and cameras picked.
+- Fixed: short pop-up messages are big enough to read.
+- Fixed: Valet Mode hides the Climate card buttons you picked.
+- Fixed: hard braking is not saved as an impact in three more cases.
+- Fixed: with Sun and cameras, the car no longer stays dark by day, and nothing is set at night.
+- Fixed: the window button and the window gesture no longer leave a window open.
+- Fixed: the Record button's timer counts when a gesture starts the recording.
+- Fixed: Climate card buttons for Regen, AVAS and Turbo show their state.
+- Fixed: a Home Assistant button says when nothing was sent.
+- Changed: Car Diary clips are never deleted by the dashcam. They still count in the storage limit.
+- Changed: Car Diary clips are in the clip list, under a Diary chip.
+- Changed: an old battery value from the OBD2 dongle is no longer shown as live.

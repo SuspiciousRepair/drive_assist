@@ -59,6 +59,8 @@ public final class DbUpgradeCopy {
                 + out.length() + " bytes in " + (System.currentTimeMillis() - t0) + " ms");
         } catch (Throwable t) {
             deleteDb(tmp);
+            // An older copy would now pass for the one before THIS upgrade.
+            deleteDb(out);
             Log.w(TAG, "db upgrade copy: failed, upgrade goes on: " + t);
         }
     }

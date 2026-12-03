@@ -108,14 +108,14 @@ public final class TelemetryLookSection extends LinearLayout {
                 catch (NumberFormatException e) { seed = Skyline.DEFAULT_SEED; }
                 prefs.edit().putLong("skyline_seed", seed).apply();
                 fSkylineSeed.setText(String.valueOf(seed));
-                Toast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
             }));
             skylineBtnRow.addView(action(activity, activity.getString(R.string.cfg_skyline_cycle), 0xFF6A4CFF, () -> {
                 if (fSkylineSeed != null && !fSkylineSeed.isEnabled()) return;
                 long seed = new java.util.Random().nextLong() & Long.MAX_VALUE;
                 prefs.edit().putLong("skyline_seed", seed).apply();
                 if (fSkylineSeed != null) fSkylineSeed.setText(String.valueOf(seed));
-                Toast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
             }));
             skyCard.addView(skylineBtnRow);
 
@@ -366,7 +366,7 @@ public final class TelemetryLookSection extends LinearLayout {
             if (choice == com.geely.drivemem.controls.SunSchedule.choice(activity)) return;
             com.geely.drivemem.controls.SunSchedule.set(activity, choice);
             // A moment for modehelper to write the car's settings: the
-            // "Follow the car" tile reads its times from them.
+            // "Car's times" tile reads its times from them.
             col.postDelayed(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 activity.getIntent().putExtra("section", 2); // SEC_LOOK = 2

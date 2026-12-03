@@ -23,6 +23,7 @@
     <string name="ac_recirc_label">Recircular</string>
     <string name="ac_recirc_on_label">Ar externo</string>
     <string name="ac_recirc_refused">Recirculação: o carro recusou</string>
+    <string name="ha_action_not_sent">O Home Assistant não recebeu: sem conexão MQTT</string>
     <string name="ac_recirc_on">Recirculando — entrada de ar externo fechada</string>
     <string name="ac_recirc_off">Entrada de ar externo aberta</string>
     <string name="ac_rear_defrost_on">Desembaçador traseiro ligado</string>
@@ -402,6 +403,8 @@
     <string name="clips_filter_events">Eventos (%1$d)</string>
     <string name="clips_filter_parked">Estacionado (%1$d)</string>
     <string name="clips_filter_held">Guardados (%1$d)</string>
+    <string name="clips_filter_diary">Diário (%1$d)</string>
+    <string name="clips_badge_diary">Diário</string>
     <string name="clips_badge_drive">Direção</string>
     <string name="clips_badge_parked">Estacionado · Movimento</string>
     <string name="clips_badge_valet">Valet</string>

@@ -13,6 +13,7 @@
     <string name="ac_recirc_label">หมุนเวียนอากาศ</string>
     <string name="ac_recirc_on_label">อากาศภายนอก</string>
     <string name="ac_recirc_refused">การหมุนเวียนอากาศ: รถปฏิเสธ</string>
+    <string name="ha_action_not_sent">Home Assistant ไม่ได้รับ: ไม่มีการเชื่อมต่อ MQTT</string>
     <string name="ac_recirc_on">กำลังหมุนเวียนอากาศ — ปิดช่องรับอากาศภายนอก</string>
     <string name="ac_recirc_off">เปิดช่องรับอากาศภายนอก</string>
     <string name="ac_rear_defrost_on">เปิดไล่ฝ้ากระจกหลัง</string>
@@ -401,6 +402,8 @@
     <string name="clips_filter_events">เหตุการณ์ (%1$d)</string>
     <string name="clips_filter_parked">ขณะจอด (%1$d)</string>
     <string name="clips_filter_held">ล็อกไว้ (%1$d)</string>
+    <string name="clips_filter_diary">สมุดบันทึก (%1$d)</string>
+    <string name="clips_badge_diary">สมุดบันทึก</string>
     <string name="clips_badge_drive">ขับขี่</string>
     <string name="clips_badge_parked">ขณะจอด · เคลื่อนไหว</string>
     <string name="clips_badge_valet">วาเลต์</string>

@@ -65,7 +65,7 @@ final class NetworkSettingsBlock {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.addView(Style.button(a, a.getString(R.string.cfg_btn_save), Style.ACCENT, () -> {
             AdbGate.setTrustedWifi(a, fSsid.getText() != null ? fSsid.getText().toString() : "");
-            Toast.makeText(a, a.getString(R.string.cfg_trusted_wifi_saved), Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.cfg_trusted_wifi_saved), Toast.LENGTH_SHORT).show();
         }));
         android.view.View spacer = new android.view.View(a);
         spacer.setLayoutParams(new LinearLayout.LayoutParams(Style.dp(a, 10), 1));
@@ -75,7 +75,7 @@ final class NetworkSettingsBlock {
             if (current.isEmpty()) return;
             fSsid.setText(current);
             AdbGate.setTrustedWifi(a, current);
-            Toast.makeText(a, a.getString(R.string.cfg_trusted_wifi_saved), Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.cfg_trusted_wifi_saved), Toast.LENGTH_SHORT).show();
         }));
         parent.addView(row);
 

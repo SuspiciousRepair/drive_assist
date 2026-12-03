@@ -50,7 +50,7 @@ public final class BackupDialogs {
             setPassword(a, () -> backupNow(a, after));
             return;
         }
-        Toast.makeText(a, a.getString(R.string.backup_running), Toast.LENGTH_SHORT).show();
+        com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_running), Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             String msg;
             try {
@@ -66,7 +66,7 @@ public final class BackupDialogs {
             }
             final String m = msg;
             a.runOnUiThread(() -> {
-                Toast.makeText(a, m, Toast.LENGTH_LONG).show();
+                com.geely.drivemem.util.BigToast.makeText(a, m, Toast.LENGTH_LONG).show();
                 if (after != null) after.run();
             });
         }, "backup-now").start();
@@ -76,7 +76,7 @@ public final class BackupDialogs {
      * more. then runs after it is saved. */
     public static void setPassword(Activity a, Runnable then) {
         if (!CarState.isParked()) {
-            Toast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
             return;
         }
         final boolean change = AppBackup.hasPassword(a);
@@ -118,7 +118,7 @@ public final class BackupDialogs {
                     final String e = err;
                     a.runOnUiThread(() -> {
                         try { d.dismiss(); } catch (Throwable ignored) {}
-                        Toast.makeText(a, e == null ? a.getString(R.string.backup_pw_saved)
+                        com.geely.drivemem.util.BigToast.makeText(a, e == null ? a.getString(R.string.backup_pw_saved)
                             : a.getString(R.string.backup_failed, e), Toast.LENGTH_LONG).show();
                         if (e == null && then != null) then.run();
                     });
@@ -193,7 +193,7 @@ public final class BackupDialogs {
     /** Lists the backups and restores the one the user picks. */
     public static void pickAndRestore(Activity a) {
         if (!CarState.isParked()) {
-            Toast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
             return;
         }
         new Thread(() -> {
@@ -230,7 +230,7 @@ public final class BackupDialogs {
 
     private static void run(Activity a, AppBackup.Found f) {
         if (!CarState.isParked()) {
-            Toast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
             return;
         }
         new Thread(() -> {
@@ -241,10 +241,10 @@ public final class BackupDialogs {
 
     private static void restoreWith(Activity a, AppBackup.Found f, char[] password) {
         if (!CarState.isParked()) {
-            Toast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
             return;
         }
-        Toast.makeText(a, a.getString(R.string.backup_restoring), Toast.LENGTH_LONG).show();
+        com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_restoring), Toast.LENGTH_LONG).show();
         new Thread(() -> {
             try {
                 AppBackup.restore(a, f.file, password);   // restarts the app on success
@@ -252,7 +252,7 @@ public final class BackupDialogs {
                 a.runOnUiThread(() -> askPassword(a, f, true));
             } catch (AppBackup.NotParked t) {
                 // The car left Park while the backup was being unlocked.
-                a.runOnUiThread(() -> Toast.makeText(a, a.getString(R.string.backup_park_first),
+                a.runOnUiThread(() -> com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first),
                     Toast.LENGTH_LONG).show());
             } catch (Throwable t) {
                 a.runOnUiThread(() -> new AlertDialog.Builder(a)
@@ -273,7 +273,7 @@ public final class BackupDialogs {
             String msg = already
                 ? a.getString(R.string.backup_restored_trips_there, Integer.parseInt(note[0]))
                 : a.getString(R.string.backup_restored, Integer.parseInt(note[0]), Long.parseLong(note[1]));
-            Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, msg, Toast.LENGTH_LONG).show();
             return;
         }
         if (offerLookup || (offer != null && offer.isShowing())) return;

@@ -35,6 +35,7 @@
     <string name="ac_recirc_label">Recirculate</string>
     <string name="ac_recirc_on_label">Outside air</string>
     <string name="ac_recirc_refused">Recirculation unavailable</string>
+    <string name="ha_action_not_sent">Home Assistant did not get it: no MQTT link</string>
     <string name="ac_recirc_on">Recirculating</string>
     <string name="ac_recirc_off">Outside air</string>
     <string name="ac_rear_defrost_on">Rear defroster on</string>
@@ -417,6 +418,8 @@
     <string name="clips_filter_events">Events (%1$d)</string>
     <string name="clips_filter_parked">Parked (%1$d)</string>
     <string name="clips_filter_held">Held (%1$d)</string>
+    <string name="clips_filter_diary">Diary (%1$d)</string>
+    <string name="clips_badge_diary">Diary</string>
     <string name="clips_badge_drive">Drive</string>
     <string name="clips_badge_parked">Parked · Motion</string>
     <string name="clips_badge_valet">Valet</string>

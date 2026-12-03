@@ -132,12 +132,12 @@ public final class TelemetrySystemSection extends LinearLayout {
             String u = fUpdateUrl.getText().toString().trim();
             if (u.isEmpty()) { u = Updater.DEFAULT_URL; fUpdateUrl.setText(u); }
             prefs.edit().putString("update_url", u).apply();
-            Toast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
         }));
         urlBtnRow.addView(button(activity, activity.getString(R.string.cfg_btn_reset_default), 0xFF3A5A7A, () -> {
             fUpdateUrl.setText(Updater.DEFAULT_URL);
             prefs.edit().putString("update_url", Updater.DEFAULT_URL).apply();
-            Toast.makeText(activity, activity.getString(R.string.cfg_btn_reset_default), Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_btn_reset_default), Toast.LENGTH_SHORT).show();
         }));
         updateCard.addView(urlBtnRow);
 
@@ -248,7 +248,7 @@ public final class TelemetrySystemSection extends LinearLayout {
                     if (status != null) status.setText("");
                     if (!CarState.isParked()) {
                         if (status != null) status.setText(activity.getString(R.string.update_not_parked));
-                        Toast.makeText(activity, activity.getString(R.string.update_not_parked), Toast.LENGTH_LONG).show();
+                        com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.update_not_parked), Toast.LENGTH_LONG).show();
                         return;
                     }
                     UpdateDialog.show(activity, info, () -> {
@@ -305,7 +305,7 @@ public final class TelemetrySystemSection extends LinearLayout {
             public void onError(String error) {
                 activity.runOnUiThread(() -> {
                     if (error != null && error.contains("predates self-update")) {
-                        Toast.makeText(activity, error, Toast.LENGTH_LONG).show();
+                        com.geely.drivemem.util.BigToast.makeText(activity, error, Toast.LENGTH_LONG).show();
                     }
                 });
             }

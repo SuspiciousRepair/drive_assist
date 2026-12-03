@@ -23,6 +23,12 @@ import java.util.Map;
 public final class Purge {
     static final String TAG = CarAccess.TAG;
 
+    private static final Purge SHARED = new Purge();
+    /** The one window purge of the process. The Climate card's tile and the
+     * gesture both use it: it remembers which glass it opened, and two of
+     * them each put back only their own part. */
+    public static Purge shared() { return SHARED; }
+
     // Window lock is not readable (AOSP WINDOW_LOCK id is null) and is not
     // enforced by the car's VHAL against writes, so this button drops rear windows
     // regardless of lock state. This is acceptable because a present human initiates

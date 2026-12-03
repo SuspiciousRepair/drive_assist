@@ -42,6 +42,13 @@ not from any Settings UI) write a plain-text file to
 All are read with `adb pull` after reproducing whatever is being diagnosed;
 neither uploads anywhere.
 
+One more file, in the app's own database folder
+(`/data/data/com.geely.drivemem/databases/`): `car-before-upgrade.db`
+(`DbUpgradeCopy`). It is `car.db` as it was just before the newest update
+that changed how the data is stored. Only the newest such copy is kept, and
+none when the copy failed (the upgrade goes on without it). Read it with
+`adb pull` from the root shell.
+
 ## 3. Legacy files — dead, migration-only
 
 `charge.log` and `odo.log` are pre-SQLite flat-file formats. `DbMigration`
