@@ -91,6 +91,7 @@ public final class AppGraph {
         LocationHub.register(app, CarActor.get(app));
         GpsOwner.ensure(app);
         SpeedLimitHub.ensureSubscribed(app);
+        com.geely.drivemem.car.ClusterText.ensureSubscribed(app);
         Obd2Reader.ensureStarted(app);
         SohHub.register(CarActor.get(app));
         BatteryHealth.ensureSubscribed(app);

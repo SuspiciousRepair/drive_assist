@@ -1102,6 +1102,8 @@
     <string name="toll_cfg_cache_header">Caché local y viajes anteriores</string>
     <string name="toll_cfg_enable_label">Detectar peajes con OpenStreetMap</string>
     <string name="toll_cfg_privacy_hint" formatted="false">Desactivado por defecto. Descarga cabinas y pórticos Free Flow, y límites de velocidad de las vías, desde OpenStreetMap usando solo cuadrículas amplias de ~55 km: tu ruta exacta y tu casa nunca se envían. Los resultados se guardan en caché en este coche, por lo que los pasos recurrentes y viajes repetidos se detectan 100% en local y nunca se envían a ningún servidor.</string>
+    <string name="cluster_limit_label">Límite de velocidad en el tablero</string>
+    <string name="cluster_limit_hint">Conduciendo con música, la línea de la canción tras el volante muestra el límite de la vía.</string>
     <string name="toll_cfg_offline_hint">Funciona sin conexión en autopistas sin cobertura móvil. Si recorres una zona nueva sin señal, la cuadrícula se descarga y el viaje se revisa automáticamente la próxima vez que aparques con Wi-Fi o datos.</string>
     <string name="toll_cfg_status">%1$d cabinas guardadas · %2$d pasos · %3$d zonas</string>
     <string name="toll_cfg_scanning">Buscando peajes en viajes anteriores…</string>

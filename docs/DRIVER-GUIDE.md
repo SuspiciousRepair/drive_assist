@@ -208,7 +208,14 @@ across), never your route.
 
 The same switch also downloads the speed limits of the main roads in those
 areas, from OpenStreetMap, and the car works out the limit where it is.
-Nothing shows it yet.
+
+**Speed limit on the cluster** (same card, off by default) shows that
+limit behind the wheel, in the place where the cluster shows the song
+name, for example **60 km/h**. It shows only while you drive (not in P),
+while music plays (the cluster shows that place only then) and while a
+limit is known. At each new song the car puts the song name back; the
+limit returns within 5 seconds. With no limit, or in P, the song name
+comes back.
 
 - **On the trip screen**, each toll is a pin on the map and a mark on the
   height chart. Tap a toll to set its price. Keep **Remember price for this

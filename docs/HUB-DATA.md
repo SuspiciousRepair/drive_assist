@@ -203,7 +203,8 @@ edited), `parking_cost.changed` (a parking price was saved or cleared).
 
 The car itself gives no limit: its sign camera value
 (`DHU_ROAD_CAMERA_LIMIT_SPEED`) and both navigation values are empty on
-the owner's car. **Nothing reads this key yet.**
+the owner's car. **Read by `ClusterText`**, which shows it in the
+cluster's song line (Config switch "Speed limit on the cluster").
 
 The limits come from the same coarse 0.5° tiles (~55 km) as tolls, and
 behind the same switch: the route is never sent. Only motorway, trunk,

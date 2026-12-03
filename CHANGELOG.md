@@ -55,6 +55,12 @@
   minutes. A stopped CarPlay or Android Auto title now goes with the phone.
 
 ### Added
+- **Speed limit on the cluster (Config → Integrations → OpenStreetMap).**
+  A new switch shows the road's speed limit behind the wheel, where the
+  cluster shows the song name, for example **60 km/h**. It needs **Detect
+  tolls via OpenStreetMap** on (that switch downloads the limits). It shows
+  only out of P, with music playing and a limit known; the song name comes
+  back otherwise. Off by default. Not car-tested on a drive.
 - **More battery values from the OBD2 dongle (Config → Integrations →
   OBD2).** The battery's own state of charge, the highest and lowest cell
   voltage and temperature, the power the battery allows in and out, the

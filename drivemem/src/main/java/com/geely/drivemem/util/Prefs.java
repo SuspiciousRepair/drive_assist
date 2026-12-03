@@ -615,6 +615,10 @@ public final class Prefs {
     public static void setOsmMapsEnabled(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_OSM_MAPS_ENABLED, v).apply(); }
     public static boolean getTollsEnabled(Context ctx) { return file(ctx).getBoolean(KEY_TOLLS_ENABLED, false); }
     public static void setTollsEnabled(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_TOLLS_ENABLED, v).apply(); }
+    /** The road speed limit in the cluster's song line (ClusterText). Needs the tolls switch for the limits. */
+    public static final String KEY_CLUSTER_SPEED_LIMIT = "cluster_speed_limit";
+    public static boolean getClusterSpeedLimit(Context ctx) { return file(ctx).getBoolean(KEY_CLUSTER_SPEED_LIMIT, false); }
+    public static void setClusterSpeedLimit(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_CLUSTER_SPEED_LIMIT, v).apply(); }
     public static long getTollLastScannedTrip(Context ctx) { return file(ctx).getLong(KEY_TOLL_LAST_SCANNED_TRIP, 0L); }
     public static void setTollLastScannedTrip(Context ctx, long id) { file(ctx).edit().putLong(KEY_TOLL_LAST_SCANNED_TRIP, id).apply(); }
 

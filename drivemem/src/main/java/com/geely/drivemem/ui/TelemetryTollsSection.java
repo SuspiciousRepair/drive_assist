@@ -111,6 +111,13 @@ final class TelemetryTollsSection extends LinearLayout {
                 }
             }));
         tollCard.addView(ConfigCards.hint(activity, activity.getString(R.string.toll_cfg_privacy_hint)));
+        tollCard.addView(Style.toggleRow(activity, activity.getString(R.string.cluster_limit_label),
+            Prefs.getClusterSpeedLimit(activity),
+            on -> {
+                Prefs.setClusterSpeedLimit(activity, on);
+                com.geely.drivemem.car.ClusterText.onSwitch(activity);
+            }));
+        tollCard.addView(ConfigCards.hint(activity, activity.getString(R.string.cluster_limit_hint)));
         tollCard.addView(status);
         if (TollTracker.isScanning()) {
             int done = TollTracker.currentScanDone(), total = TollTracker.currentScanTotal();
