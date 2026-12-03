@@ -122,6 +122,12 @@ final class RecordPolicy {
         return true;
     }
 
+    /** The Park motion watch is armed: its decoder is open, and it is not
+     * the decoder that only reads the cameras' light (Sun and cameras). */
+    static boolean motionArmed(boolean decoderOpen, boolean lightOnly) {
+        return decoderOpen && !lightOnly;
+    }
+
     /** True when the encoder loop should be writing frames to a file rather than buffering in RAM. */
     static boolean shouldWrite(String mode, boolean manualActive, boolean eventActive,
                                boolean motionArmed, boolean motionEvent) {

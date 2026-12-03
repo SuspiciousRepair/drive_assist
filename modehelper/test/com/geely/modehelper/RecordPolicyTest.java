@@ -65,6 +65,14 @@ public final class RecordPolicyTest {
         check(RecordPolicy.shouldWrite("continuous", false, false, false, false), "continuous drives -> write");
         check(!RecordPolicy.shouldWrite("continuous", false, false, true, false), "continuous park quiet -> RAM only");
 
+        // Sun and cameras opens a decoder only for the light: it is not a
+        // Park watch, and Continuous goes on recording on a drive with it open.
+        boolean lightArmed = RecordPolicy.motionArmed(true, true);
+        check(!lightArmed, "light-only decoder is not a motion watch");
+        check(RecordPolicy.shouldWrite("continuous", false, false, lightArmed, false), "continuous + light reader -> write");
+        check(RecordPolicy.motionArmed(true, false), "park decoder is a motion watch");
+        check(!RecordPolicy.motionArmed(false, false), "no decoder -> not armed");
+
         // State names
         check("manual".equals(RecordPolicy.runningStateName("events", true, true, false)), "manual state");
         check("recording".equals(RecordPolicy.runningStateName("events", false, true, false)), "recording state");

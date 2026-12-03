@@ -524,8 +524,11 @@ public final class DashRecorder {
                 String mode = recordMode;
                 boolean manual = manualActive;
                 boolean eventActive = !manual && nowUp < eventUntilUpMs;
-                boolean mEvent = motion != null && motionEvent;
-                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, motion != null, mEvent);
+                // The decoder that only reads the light is not a motion watch:
+                // counted as one, it stopped Continuous recording on a drive.
+                boolean armed = RecordPolicy.motionArmed(motion != null, lightOnly);
+                boolean mEvent = armed && motionEvent;
+                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, armed, mEvent);
 
                 // Standby (Events mode idle, or Park motion armed and quiet):
                 // close any open segment, keep the last N seconds in RAM, write nothing.

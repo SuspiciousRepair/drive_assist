@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Dashcam: Continuous records again with Sun and cameras picked.** With
+  **Sun and cameras** on (Config → Appearance) and the dashcam on
+  **Continuous**, no clip was written while you drove: the app took the
+  camera light reading for the Park motion watch. Events mode and the
+  Record button were not affected. Needs the updated ModeHelper.
+
 ## [v0.13.2] — 2026-12-02
 
 ### Changed
