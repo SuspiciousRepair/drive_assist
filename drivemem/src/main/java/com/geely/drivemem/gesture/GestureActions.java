@@ -98,8 +98,7 @@ public final class GestureActions {
     /** The Climate card has this many switch tiles. */
     public static final int BUTTON_SLOTS = 3;
 
-    /** One window purge for the process: it remembers which glass it opened. */
-    private static final Purge purge = new Purge();
+    private static final Purge purge = Purge.shared();
 
     private GestureActions() {}
 
@@ -224,7 +223,7 @@ public final class GestureActions {
         return RECIRC.equals(a) || PURGE.equals(a) || REAR_DEFROST.equals(a) || CLIMATE_OFF.equals(a);
     }
 
-    /** The icon of an action on a button (the Climate card, the floating panel). */
+    /** The icon of an action on a Climate card button. */
     public static int icon(String a) {
         if (haSlot(a) > 0) return R.drawable.ic_home_assistant;
         switch (a) {

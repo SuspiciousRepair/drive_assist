@@ -13,15 +13,16 @@ import com.geely.drivemem.controls.SunSchedule;
 
 /** The light around the car, as its 360 cameras see it, in the hub.
  *
- * modehelper owns the cameras (its dashcam recorder). While "Follow the
- * light" is picked and the recorder runs, it sends the mean grey of the
- * four-camera picture every 5 seconds: 0 (black) to 255 (white). This puts
- * it in the hub as {@link #LEVEL} and, through {@link LightGate}, as
- * {@link #DARK}. A change of {@link #DARK} makes SunSchedule send the car's
- * day/night times again, and writes one line in files/car-events.log.
+ * modehelper owns the cameras (its dashcam recorder). While "Sun and
+ * cameras" is picked it keeps them on, also with the dashcam Off, and sends
+ * the mean grey of the four-camera picture every 5 seconds: 0 (black) to
+ * 255 (white). This puts it in the hub as {@link #LEVEL} and, through
+ * {@link LightGate}, as {@link #DARK}. A change of {@link #DARK} makes
+ * SunSchedule set the car to its Dark look or back to its schedule
+ * (SunSchedule.darkPlace), and writes one line in files/car-events.log.
  *
- * No reading comes with the dashcam off, the car off, or on a car with no
- * 360 cameras; the two keys then say "not available" ({@link #expire}).
+ * No reading comes with the car off or on a car with no 360 cameras; the
+ * two keys then say "not available" ({@link #expire}).
  *
  * The sender is proven the same way as in {@link HelperEvents}. */
 public final class CameraLight {
@@ -55,7 +56,7 @@ public final class CameraLight {
                     } catch (Throwable ignored) {}
                     Integer level = clean(from, it.getIntExtra(EXTRA_LEVEL, -1));
                     // Not picked (any more): a late level is not taken.
-                    if (level != null && com.geely.drivemem.util.Prefs.getSunCamera(app)) onLevel(app, level);
+                    if (level != null && SunSchedule.choice(app) == SunSchedule.LIGHT) onLevel(app, level);
                 }
             }, new IntentFilter(ACTION));
         } catch (Throwable t) {
@@ -88,7 +89,38 @@ public final class CameraLight {
         if (changed) {
             LockEventLog.write(app, "light: " + (dark ? "dark" : "light") + " around the car, level " + level);
             SunSchedule.sync(app);
+        } else if (!dark && com.geely.drivemem.util.Prefs.getSunCameraDark(app)) {
+            // The car is still on the Dark we set and the cameras do not say
+            // dark: a gate that started again (readings stopped for a while,
+            // the app was updated) has no change to report. Put it right now.
+            SunSchedule.sync(app);
         }
+        // And when the readings stop while the car is on our Dark: the gate
+        // goes stale without a reading to say so.
+        STALE.removeCallbacks(STALE_SYNC);
+        if (dark) {
+            staleApp = app;
+            STALE.postDelayed(STALE_SYNC, LightGate.STALE_MS + 1_000L);
+        }
+    }
+
+    private static final android.os.Handler STALE = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static volatile Context staleApp;
+    private static final Runnable STALE_SYNC = () -> {
+        Context app = staleApp;
+        if (app != null) SunSchedule.sync(app);
+    };
+
+    /** The choice left "Sun and cameras": the old readings say nothing any
+     * more, and the two keys say "not available" at once. */
+    public static void reset(Context ctx) {
+        boolean had;
+        synchronized (gate) { had = !gate.stale(SystemClock.elapsedRealtime()); gate.reset(); }
+        STALE.removeCallbacks(STALE_SYNC);
+        if (!had) return;
+        CarActor hub = CarActor.get(ctx);
+        hub.injectReading(LEVEL, CarActor.Reading.NOT_AVAILABLE);
+        hub.injectReading(DARK, CarActor.Reading.NOT_AVAILABLE);
     }
 
     /** Whether the cameras say it is dark around the car now. */

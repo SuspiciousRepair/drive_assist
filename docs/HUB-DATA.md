@@ -164,16 +164,17 @@ diary would take a door slam at a stop light for a bump.
 |---|---|---|
 | `car.cruise` | cruise control state, the car's own number: 0 off, 1 and 2 armed, 3 to 7 on (3 the car sets the speed, 6 and 7 stopped behind traffic, 5 not known; `docs/field-catalog.md`) (VHAL `557887630`, else `557884450`; `CruiseHub`). The car does not give the set speed. `ImuHub` adds the poll when the motion stream starts and takes it off when it stops, so it exists only then. Written in `imu-summary.tsv` (column `cruise`) and at the end of an event cue | every 2 s |
 
-### Camera light (`CameraLight`), only with "Sun and cameras" picked and the dashcam running
+### Camera light (`CameraLight`), only with "Sun and cameras" picked
 
 | Key | What it is | Update |
 |---|---|---|
 | `light.camera` | light around the car, 0 (black) to 255 (white), in steps of 4: the mean grey of the four-camera picture (ModeHelper `LightMeter`). About 100 outdoors before sunset, 53 at sunset, 30 to 50 at night, 64 in a lit garage by day | every 5 s, on change |
 | `light.dark` | 1 when it is dark around the car, else 0 (`LightGate`: under 68 for 60 s makes it dark, over 82 for 20 s makes it light) | on change |
 
-ModeHelper owns the cameras and sends the level; with the dashcam off, the
-car off, or no 360 cameras there is no level, and both keys say "not
-available" (set on the next watchdog tick, up to 10 minutes later).
+ModeHelper owns the cameras and sends the level, also with the dashcam
+Off. With the car off or no 360 cameras there is no level, and both keys
+say "not available" (set on the next watchdog tick, up to 10 minutes
+later; at once when another Day and night choice is picked).
 
 ### Sessions (built on the hub thread from `telemetry.tick`)
 

@@ -172,6 +172,7 @@ public class CleanupActivity extends Activity {
             return;
         }
         say(getString(R.string.cleanup_removing_self));
+        com.geely.drivemem.controls.SunSchedule.restoreLook(this);
         try {
             Intent i = new Intent(HELPER_CLEANUP)
                 .setClassName(HELPER_PKG, "com.geely.modehelper.CleanupReceiver")

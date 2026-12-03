@@ -1,7 +1,7 @@
 package com.geely.drivemem.controls;
 
 /** Decides "it is dark around the car" from the cameras' light level, for
- * "Follow the light" (SunSchedule). Plain Java, tested on a desktop JVM.
+ * "Sun and cameras" (SunSchedule). Plain Java, tested on a desktop JVM.
  *
  * The level is 0 (black) to 255 (white), one reading every few seconds
  * (modehelper's LightMeter has the numbers measured on the car: about 100
@@ -60,6 +60,9 @@ public final class LightGate {
     public boolean stale(long nowMs) {
         return last < 0 || nowMs - last > STALE_MS;
     }
+
+    /** Forgets every reading. */
+    public void reset() { dark = false; since = -1; last = -1; level = -1; }
 
     /** The last level, or -1 before the first reading. */
     public int level() { return level; }

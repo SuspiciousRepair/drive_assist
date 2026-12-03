@@ -142,10 +142,11 @@ final class RecordPolicy {
                                    boolean motionWanted) {
         if (manualActive) return "manual";
         if (segOpen) return "recording";
+        // Off, and still running: the cameras are on only to read the light.
+        // Before the Park watch: with the dashcam Off nothing is watched.
+        if (MODE_OFF.equals(mode)) return "light";
         if (motionWanted) return "watching";
         if (MODE_EVENTS.equals(mode)) return "standby";
-        // Off, and still running: the cameras are on only to read the light.
-        if (MODE_OFF.equals(mode)) return "light";
         return "stopped";
     }
 }

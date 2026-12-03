@@ -119,7 +119,7 @@ public class ComfortActivity extends Activity {
     private volatile String cachedDashMode;
     private final java.util.concurrent.atomic.AtomicBoolean dashReadBusy = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final com.geely.drivemem.sensors.DashEvents.Listener dashStateListener =
-        () -> ui.post(this::pollDashStatusAsync);
+        () -> ui.post(this::restartDashRecTick);
     private final Runnable dashRecTick = new Runnable() {
         @Override public void run() {
             pollDashStatusAsync();
@@ -128,6 +128,12 @@ public class ComfortActivity extends Activity {
             }
         }
     };
+    /** A gesture or the floating panel can start the recording too: the
+     * tile's timer counts from any start, not only from its own touch. */
+    private void restartDashRecTick() {
+        ui.removeCallbacks(dashRecTick);
+        ui.post(dashRecTick);
+    }
     private View diaryBadgeDot;
     private DailyStatsView dailyStatsView;
     private FrameLayout statsContainer;
@@ -140,7 +146,7 @@ public class ComfortActivity extends Activity {
     // Real per-area readings, kept only to answer "is ANY window still open"
     // without re-reading the car — filled by car.window_pos pushes.
     private final java.util.Map<Integer, Integer> windowPos = new java.util.HashMap<>();
-    private final Purge purge = new Purge();
+    private final Purge purge = Purge.shared();
     private boolean purgeOpen = false;
 
     /** Gate card: shown only while HA says the gate is reachable. */
@@ -856,7 +862,6 @@ public class ComfortActivity extends Activity {
         bar.addView(Style.cogButton(this,
             () -> startActivity(new Intent(this, TelemetryActivity.class))));
 
-        refreshDashClipTile();
         refreshStatusSidebar();
         return bar;
     }
@@ -927,7 +932,6 @@ public class ComfortActivity extends Activity {
             diaryDockIcon.setBackground(Style.card(mainViewMode == MODE_DIARY ? Style.CARD_ON : 0x00000000, this, 22));
             diaryDockIcon.setColorFilter(mainViewMode == MODE_DIARY ? Style.onFill(Style.CARD_ON) : Style.TEXT_DIM);
         }
-        refreshDashClipTile();
     }
 
     private boolean isManualCached() {
@@ -3186,6 +3190,11 @@ public class ComfortActivity extends Activity {
         boolean valet = ValetSession.isActive(this);
         if (valet && mainViewMode != MODE_CARDS) setMainViewMode(MODE_CARDS);
         updateDockButtons();
+        // Valet Mode leaves only the climate buttons on the card.
+        if (switchRow != null
+                && !com.geely.drivemem.gesture.GestureActions.buttonSlots(this).toString().equals(switchSlotsAtBuild)) {
+            fillSwitchRow();
+        }
         boolean gateNow = gateVisible();
         if (gateCard != null) {
             gateCard.setVisibility(gateNow ? View.VISIBLE : View.GONE);
@@ -3742,7 +3751,6 @@ public class ComfortActivity extends Activity {
             fillSwitchRow();
         }
         if (Prefs.getDriveCardEnabled(this) != driveCardEnabledAtBuild) { recreate(); return; }
-        setRearDefrost(rearDefrostOn);   // the tile's Config switch may have changed
         // Same mistake as the skyline comment above describes, made fresh:
         // musicLargeCardAtBuild was read once at onCreate with no onResume
         // check, so toggling Config > Music > "Large card" and coming

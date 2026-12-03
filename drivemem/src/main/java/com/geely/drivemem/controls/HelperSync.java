@@ -118,13 +118,20 @@ public final class HelperSync {
         }
     }
 
-    /** "Follow the sun" (SunSchedule): the two times of the car's
-     * own day/night schedule, "HH:mm". modehelper writes them (a plain app
-     * cannot) and keeps the times the car had. Safe on every watchdog tick:
-     * a time the car already has is not written again. */
+    /** "Sun" and "Sun and cameras" (SunSchedule): the two times of the
+     * car's own day/night schedule, "HH:mm". modehelper writes them (a plain
+     * app cannot) and keeps the times the car had. Safe on every watchdog
+     * tick: a time the car already has is not written again. `camera` is
+     * "Sun and cameras": modehelper then sends the cameras' light level. */
     public static void nightSchedule(Context ctx, String light, String dark, boolean camera) {
         send(ctx, base().putExtra("night_light", light).putExtra("night_dark", dark)
             .putExtra("night_camera", camera));
+    }
+
+    /** Only whether the cameras' light level is wanted, when there are no
+     * sun times to send (no place known yet). */
+    public static void nightCamera(Context ctx, boolean camera) {
+        send(ctx, base().putExtra("night_camera", camera));
     }
 
     /** The switch is off: modehelper puts the car's own times back, if it

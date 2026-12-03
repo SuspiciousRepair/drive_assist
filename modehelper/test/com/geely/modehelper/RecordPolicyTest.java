@@ -79,6 +79,10 @@ public final class RecordPolicyTest {
         check("watching".equals(RecordPolicy.runningStateName("events", false, false, true)), "watching state");
         check("standby".equals(RecordPolicy.runningStateName("events", false, false, false)), "standby state");
 
+        // Dashcam Off with the cameras on for the light: never "watching".
+        check("light".equals(RecordPolicy.runningStateName("off", false, false, true)), "off + park watch wanted -> light");
+        check("light".equals(RecordPolicy.runningStateName("off", false, false, false)), "off -> light");
+
         System.out.println("RecordPolicyTest OK");
     }
 }

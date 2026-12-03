@@ -10,6 +10,36 @@
   ModeHelper.
 
 ### Fixed
+- **Valet Mode hides the Climate card buttons you picked.** A button set
+  to Turbo, Regen, AVAS, a dashcam clip, CarPlay or Home Assistant stayed
+  on the card, and worked, when Valet Mode started on that screen. Now only
+  the climate buttons stay.
+- **Hard braking and impacts, three more cases.** Braking that ended
+  inside one second, and braking that was still rising in its second
+  second, could be saved as an impact. A hit while you brake could be lost
+  when the speed signal stopped right after it. The pedal now counts for
+  the whole second, braking that goes on is never an impact, and a hit
+  that waits for the next second is saved after two seconds at most.
+- **Window purge: the button and the gesture share one memory.** Each
+  remembered by itself which glass it had opened, so a window opened by
+  one and closed by the other could end at the wrong height or stay open.
+- **The Record button's timer counts from any start.** It stayed at 0
+  when a gesture or the floating panel started the recording.
+- **Sun and cameras: the car does not stay Dark by day.** After the light
+  readings stopped (the helper restarted, an update), the car could stay on
+  the Dark look for up to 10 minutes. Now it goes back to its schedule in
+  about 30 seconds. Cleanup also puts the schedule back, and a backup no
+  longer carries the "Dark is ours" mark to another moment.
+- **Sun and cameras: nothing is set at night.** At night the app set the
+  car's choice to Dark every evening, over the schedule. Now it leaves the
+  schedule alone while the schedule is dark by itself.
+- **Sun and cameras with the dashcam Off: no camera icon in Park.** With
+  Park monitoring on, the left bar showed the camera as watching, and the
+  full motion watch ran, with the dashcam Off. Needs the updated ModeHelper.
+- **Sun and cameras: the light reading starts again by itself.** After one
+  failed read the cameras stayed on with no reading until the next car
+  start. Now it tries again after 5 minutes, and the helper remembers the
+  choice when it restarts. Needs the updated ModeHelper.
 - **Dashcam: Continuous records again with Sun and cameras picked.** With
   **Sun and cameras** on (Config → Appearance) and the dashcam on
   **Continuous**, no clip was written while you drove: the app took the
