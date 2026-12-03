@@ -40,11 +40,11 @@ public class ClusterTextTest {
     }
 
     @Test public void limitShowsOnlyOutOfParkWithTheSwitchOn() {
-        assertEquals("60 km/h", ClusterText.wanted(true, false, 60));
-        assertNull(ClusterText.wanted(true, true, 60));
-        assertNull(ClusterText.wanted(false, false, 60));
-        assertNull(ClusterText.wanted(true, false, null));
-        assertNull(ClusterText.wanted(true, false, 0));
+        assertEquals("60 km/h", ClusterText.wanted(true, false, 60, "%1$d km/h"));
+        assertNull(ClusterText.wanted(true, true, 60, "%1$d km/h"));
+        assertNull(ClusterText.wanted(false, false, 60, "%1$d km/h"));
+        assertNull(ClusterText.wanted(true, false, null, "%1$d km/h"));
+        assertNull(ClusterText.wanted(true, false, 0, "%1$d km/h"));
     }
 
     @Test public void singerLineIsTheRoadNameOrASpace() {

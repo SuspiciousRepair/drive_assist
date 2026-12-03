@@ -221,7 +221,7 @@ while a limit is known. At each new song the car puts the song name back;
 the limit returns within 5 seconds. With no limit, or in P, the song name
 comes back. After 10 seconds with no GPS (a tunnel) the limit goes. If
 Drive Assist is updated or stops while the limit shows, the limit stays
-until the next song.
+until the next song or until Drive Assist runs again.
 
 - **On the trip screen**, each toll is a pin on the map and a mark on the
   height chart. Tap a toll to set its price. Keep **Remember price for this

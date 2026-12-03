@@ -32,8 +32,9 @@ import java.nio.charset.StandardCharsets;
  * the limit and the road's name change together but arrive as two hub
  * readings, and one write must carry both.
  *
- * Not covered: if the app's process dies while the limit is shown, nothing
- * gives the song back; the limit stays until the next song change.
+ * If the app's process dies while the limit is shown (an update), nothing
+ * gives the song back at that moment. A saved mark (Prefs) makes the next
+ * start send the real song once, as soon as it is known.
  */
 public final class ClusterText {
     private static final String TAG = "DriveMem";
@@ -52,6 +53,7 @@ public final class ClusterText {
     private static String shown;   // our song line on the cluster now, null = not ours
     private static String shownName = " ";
     private static long lastSendMs;
+    private static boolean leftBehind;   // a process before this one died with the limit shown
 
     private ClusterText() {}
 
@@ -59,6 +61,7 @@ public final class ClusterText {
         if (subscribed) return;
         subscribed = true;
         app = ctx.getApplicationContext();
+        leftBehind = Prefs.getClusterLimitShown(app);
         EntityBus.subscribe(SpeedLimitHub.LIMIT, (key, reading) -> soon());
         EntityBus.subscribe(SpeedLimitHub.NAME, (key, reading) -> soon());
         CarState.addListener(parked -> soon());
@@ -93,18 +96,27 @@ public final class ClusterText {
             ? ((Number) r.value).intValue() : null;
         boolean song = MusicState.playing() && MusicState.title() != null;
         String want = wanted(Prefs.getClusterSpeedLimit(app) && Prefs.getTollsEnabled(app) && song,
-            CarState.isParked(), limit);
+            CarState.isParked(), limit, app.getString(com.geely.drivemem.R.string.cluster_limit_text));
         CarActor.Reading n = CarActor.get(app).get(SpeedLimitHub.NAME);
         String name = singerLine(n.status == CarActor.Reading.Status.OK ? String.valueOf(n.value) : null);
+        if (want == null && shown == null && leftBehind && MusicState.title() != null) {
+            leftBehind = false;
+            Prefs.setClusterLimitShown(app, false);
+            send(MusicState.title(), MusicState.artist(), MusicState.album());
+            return;
+        }
         if (java.util.Objects.equals(want, shown) && (want == null || name.equals(shownName))) return;
         CarActor.get(app).cancelOnCarThread(refresh);
         if (want != null) {
+            if (shown == null) Prefs.setClusterLimitShown(app, true);
+            leftBehind = false;
             shown = want;
             shownName = name;
             send(want, name, " ");
             CarActor.get(app).runOnCarThreadDelayed(refresh, REFRESH_MS);
         } else {
             shown = null;
+            Prefs.setClusterLimitShown(app, false);
             // No song known any more (the music stopped): the cluster's music
             // area goes by itself, and a write would only blank the real song.
             if (MusicState.title() != null) send(MusicState.title(), MusicState.artist(), MusicState.album());
@@ -163,9 +175,9 @@ public final class ClusterText {
 
     /** The cluster text wanted now: the limit out of Park with the switch on,
      * else null (the real song). */
-    static String wanted(boolean enabled, boolean parked, Integer limitKmh) {
+    static String wanted(boolean enabled, boolean parked, Integer limitKmh, String format) {
         if (!enabled || parked || limitKmh == null || limitKmh <= 0) return null;
-        return limitKmh + " km/h";
+        return String.format(java.util.Locale.US, format, limitKmh);
     }
 
     /**

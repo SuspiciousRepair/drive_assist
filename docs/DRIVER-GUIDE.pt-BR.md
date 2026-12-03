@@ -229,7 +229,8 @@ cartão Música conhece, e com um limite conhecido. A cada música nova o
 carro volta a mostrar o nome da música; o limite volta em até 5 segundos.
 Sem limite, ou no P, o nome da música volta. Depois de 10 segundos sem
 GPS (um túnel) o limite some. Se o Drive Assist for atualizado ou parar
-com o limite na tela, o limite fica até a próxima música.
+com o limite na tela, o limite fica até a próxima música ou até o Drive
+Assist voltar a rodar.
 
 - **Na tela da viagem**, cada pedágio é um pino no mapa e uma marca no
   gráfico de altura. Toque num pedágio para informar o preço. Deixe
