@@ -19,10 +19,6 @@ import com.geely.drivemem.util.Prefs;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -55,10 +51,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   and un-scanned trips are backfilled. */
 public final class TollTracker {
     private static final String TAG = "DriveMem";
-    private static final long TILE_TTL_MS = 30L * 24 * 60 * 60_000L; // 30 days
+    private static final long TILE_TTL_MS = com.geely.drivemem.net.Overpass.TILE_TTL_MS;
     private static final long OVERPASS_GAP_MS = 1_000L;
-    private static final String[] OVERPASS_URLS = com.geely.drivemem.net.Overpass.URLS;
-    private static volatile int lastGoodEndpoint = 0;
 
     private static volatile boolean subscribed;
     private static final Executor WORKER = AppExecutors.newSerialExecutor(AppExecutors.io());
@@ -378,46 +372,21 @@ public final class TollTracker {
     }
 
     private static String fetchOverpassTile(String tileKey) {
-        String ql = TollMatcher.overpassQueryForTile(tileKey);
-        int n = OVERPASS_URLS.length;
-        int start = lastGoodEndpoint % n;
-        for (int k = 0; k < n; k++) {
-            int idx = (start + k) % n;
-            String endpoint = OVERPASS_URLS[idx];
-            HttpURLConnection conn = null;
-            try {
-                byte[] body = ("data=" + URLEncoder.encode(ql, "UTF-8")).getBytes(StandardCharsets.UTF_8);
-                conn = (HttpURLConnection) new URL(endpoint).openConnection();
-                conn.setRequestMethod("POST");
-                conn.setConnectTimeout(8_000);
-                conn.setReadTimeout(20_000);
-                conn.setDoOutput(true);
-                conn.setRequestProperty("User-Agent", "DriveAssist/1.0 (+https://github.com/SuspiciousRepair/drive_assist)");
-                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
-                try (OutputStream os = conn.getOutputStream()) { os.write(body); }
-                int code = conn.getResponseCode();
-                if (code != 200) {
-                    lastError = "HTTP " + code;
-                    Log.w(TAG, "tolls: overpass " + endpoint + " HTTP " + code + " tile=" + tileKey);
-                    continue;
-                }
-                StringBuilder sb = new StringBuilder();
-                try (BufferedReader br = new BufferedReader(
-                        new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                }
-                lastGoodEndpoint = idx;
-                lastError = "";
-                return sb.toString();
-            } catch (Throwable t) {
-                lastError = t.getClass().getSimpleName();
-                Log.w(TAG, "tolls: overpass " + endpoint + " tile=" + tileKey + ": " + t);
-            } finally {
-                if (conn != null) conn.disconnect();
+        final StringBuilder sb = new StringBuilder();
+        String err = com.geely.drivemem.net.Overpass.post(TollMatcher.overpassQueryForTile(tileKey), 20_000, in -> {
+            sb.setLength(0);   // a server that failed half-way left a part
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
             }
+        });
+        if (err != null) {
+            lastError = err;
+            Log.w(TAG, "tolls: overpass tile=" + tileKey + ": " + err);
+            return null;
         }
-        return null;
+        lastError = "";
+        return sb.toString();
     }
 
     private static void upsertBoothsAndRegion(Context app, String tileKey,
@@ -901,12 +870,5 @@ public final class TollTracker {
         } catch (Throwable t) { return 0; }
     }
 
-    private static boolean hasNetwork(Context ctx) {
-        try {
-            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm == null) return false;
-            NetworkInfo ni = cm.getActiveNetworkInfo();
-            return ni != null && ni.isConnected();
-        } catch (Throwable t) { return false; }
-    }
+    private static boolean hasNetwork(Context ctx) { return com.geely.drivemem.net.Overpass.hasNetwork(ctx); }
 }

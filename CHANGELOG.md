@@ -9,9 +9,14 @@
   name where it shows the singer ("Rua", "Avenida" and the like left out). It needs **Detect
   tolls via OpenStreetMap** on (that switch downloads the limits). It shows
   only out of P, with music playing and a limit known; the song name comes
-  back otherwise. Off by default. The road is
-  looked up two seconds ahead of the car, so a turn shows the new street
-  sooner. Not car-tested on a drive.
+  back otherwise. Off by default, and shown in Config only while the toll
+  switch is on. The road is looked up two seconds ahead of the car, so a
+  turn shows the new street sooner; another road must win two GPS readings
+  in a row, so two roads side by side do not make the limit jump. The
+  limit goes after 10 seconds with no GPS (a tunnel). It shows only with a
+  song the Music card knows. Limits download only in Park, for the area
+  you are in and the areas of the trip you just drove. Not car-tested on a
+  drive.
 
 ### Changed
 - **Car Diary clips are never deleted by the dashcam.** In v0.13.2 the

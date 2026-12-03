@@ -209,15 +209,19 @@ across), never your route.
 The same switch also downloads the speed limits of the main roads in those
 areas, from OpenStreetMap, and the car works out the limit where it is.
 
-**Speed limit on the cluster** (same card, off by default) shows that
+**Speed limit on the cluster** (same card, off by default, shown only
+while the toll switch is on) shows that
 limit behind the wheel, in the place where the cluster shows the song
 name, for example **60 km/h**, with the road's name (or number) where
 the cluster shows the singer, without the kind of road in front ("Rua da
 Consolação" shows as "Consolação"). It shows only while you drive (not in P),
-while music plays (the cluster shows that place only then) and while a
-limit is known. At each new song the car puts the song name back; the
-limit returns within 5 seconds. With no limit, or in P, the song name
-comes back (an empty line when the app does not know the song).
+while music plays that the Music card knows (the cluster shows that place
+only with music, and the app must know the song to give it back) and
+while a limit is known. At each new song the car puts the song name back;
+the limit returns within 5 seconds. With no limit, or in P, the song name
+comes back. After 10 seconds with no GPS (a tunnel) the limit goes. If
+Drive Assist is updated or stops while the limit shows, the limit stays
+until the next song.
 
 - **On the trip screen**, each toll is a pin on the map and a mark on the
   height chart. Tap a toll to set its price. Keep **Remember price for this

@@ -109,7 +109,7 @@ public class CarAccess {
         catch (Throwable t) { Log.w(TAG, "setInt " + prop + " failed: " + t); return false; }
     }
 
-    // raw BYTES write (debug). The car-stubs jar has no generic setProperty,
+    // raw BYTES write (ClusterText, and WRITEBYTES in Diagnostics). The car-stubs jar has no generic setProperty,
     // so it is called by reflection: CarPropertyManager.setProperty(Class,
     // int, int, Object) with byte[].class. Used for MCU_CAN_PRIVATE
     // (0x2170a047), the property the OEM media app sends song text to the

@@ -9,7 +9,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /** The public OpenStreetMap Overpass servers, shared by every OSM lookup
- * (tolls, speed limits). Callers send only coarse 0.5 deg tiles. */
+ * (tolls, speed limits): one server list, one "last server that answered",
+ * one age for a saved tile. Callers send only coarse 0.5 deg tiles. */
 public final class Overpass {
     private Overpass() {}
 
@@ -20,6 +21,20 @@ public final class Overpass {
         "https://overpass.kumi.systems/api/interpreter",
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
     };
+    /** A saved tile (toll places, speed limits) is asked for again after this. */
+    public static final long TILE_TTL_MS = 30L * 24 * 60 * 60_000L;
+
+    /** Whether the car has a network now. */
+    public static boolean hasNetwork(android.content.Context ctx) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (Throwable t) { return false; }
+    }
+
     public static final String USER_AGENT = "DriveAssist/1.0 (+https://github.com/SuspiciousRepair/drive_assist)";
 
     /** Reads one answer as a stream. */

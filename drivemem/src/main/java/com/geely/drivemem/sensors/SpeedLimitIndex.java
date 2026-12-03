@@ -33,7 +33,7 @@ public final class SpeedLimitIndex {
     /** Grid cell for the lookup, about 550 m: much more than MAX_DIST_M, so
      * the cell and its 8 neighbours always hold every road within reach. */
     static final double CELL_DEG = 0.005;
-    private static final int MAGIC = 0x53504c32; // "SPL2": SPL1 had no road names (an old file is dropped and downloaded again)
+    private static final int MAGIC = 0x53504c32; // "SPL2"; a file with another magic is dropped and downloaded again
 
     private final int[] lat6, lon6;       // all points, 1e-6 deg
     private final int[] wayStart;         // first point of each way; wayStart[nWays] = nPoints
@@ -205,17 +205,27 @@ public final class SpeedLimitIndex {
      * limit is close enough and going the car's way. {@code bearingDeg} NaN
      * means the heading is not known: then any direction counts. */
     public int limitAt(double lat, double lon, double bearingDeg) {
-        long m = match(lat, lon, bearingDeg);
-        return m < 0 ? 0 : (int) (m & 0xffff);
+        return limitOf(match(lat, lon, bearingDeg));
+    }
+
+    /** One search for both answers: the match for {@link #limitOf} and
+     * {@link #nameOf}. */
+    public long matchAt(double lat, double lon, double bearingDeg) { return match(lat, lon, bearingDeg); }
+
+    /** The limit of a {@link #matchAt} result, or 0. */
+    public static int limitOf(long m) { return m < 0 ? 0 : (int) (m & 0xffff); }
+
+    /** The road name of a {@link #matchAt} result, or null. */
+    public String nameOf(long m) {
+        if (m < 0) return null;
+        int n = nameIdx[(int) (m >>> 16)];
+        return n < 0 ? null : names[n];
     }
 
     /** The name of the road {@link #limitAt} picks, or null (no road, or a
      * road with no name and no number). */
     public String nameAt(double lat, double lon, double bearingDeg) {
-        long m = match(lat, lon, bearingDeg);
-        if (m < 0) return null;
-        int n = nameIdx[(int) (m >>> 16)];
-        return n < 0 ? null : names[n];
+        return nameOf(match(lat, lon, bearingDeg));
     }
 
     /** The nearest road with a limit going the car's way, as (way << 16 |
@@ -300,7 +310,11 @@ public final class SpeedLimitIndex {
     public static SpeedLimitIndex read(DataInputStream in) throws IOException {
         if (in.readInt() != MAGIC) throw new IOException("not a speed limit file");
         int ways = in.readInt(), points = in.readInt();
-        if (ways < 0 || points < 0 || ways > 10_000_000 || points > 50_000_000) throw new IOException("bad sizes");
+        // Bounded by what the file can hold (13 bytes a way, 8 a point), so
+        // a broken header cannot ask for hundreds of MB of arrays.
+        int room = in.available();
+        if (ways < 0 || points < 0 || ways > 10_000_000 || points > 50_000_000
+                || (room > 0 && (ways * 13L > room || points * 8L > room))) throw new IOException("bad sizes");
         int[] ws = new int[ways + 1];
         for (int i = 0; i <= ways; i++) ws[i] = in.readInt();
         short[] f = new short[ways], b = new short[ways];

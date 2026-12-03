@@ -21,14 +21,19 @@ import java.nio.charset.StandardCharsets;
  * through MCU_CAN_PRIVATE, so the limit goes there.
  *
  * Shown only out of Park, while the switch and road.speed_limit have a
- * value. The car's media app sends the real song again at every song change
- * and at no other time, so the limit is sent again every REFRESH_MS while it
- * is shown. When the limit goes (Park, no road, switch off) the real song is
- * sent back from MusicState; with no song known (the music card hid it) an
- * empty song is sent, so the limit never stays behind.
+ * value, and while the app knows a song that plays (MusicState): the
+ * cluster's music area shows only with music, and the app must know the
+ * real song to give it back. The car's media app sends the real song again
+ * at every song change and at no other time, so the limit is sent again
+ * every REFRESH_MS while it is shown. When the limit goes (Park, no road,
+ * switch off) the real song is sent back from MusicState.
  *
- * The cluster's music area shows only while music plays: with no music,
- * there is no limit either.
+ * Writes are held apart by MIN_GAP_MS, and a change waits SETTLE_MS first:
+ * the limit and the road's name change together but arrive as two hub
+ * readings, and one write must carry both.
+ *
+ * Not covered: if the app's process dies while the limit is shown, nothing
+ * gives the song back; the limit stays until the next song change.
  */
 public final class ClusterText {
     private static final String TAG = "DriveMem";
@@ -36,6 +41,8 @@ public final class ClusterText {
     /** VHAL MCU_CAN_PRIVATE: bytes, the head unit's private channel to the cluster. */
     static final int MCU_CAN_PRIVATE = 0x2170a047;
     static final long REFRESH_MS = 5_000L;
+    static final long SETTLE_MS = 300L;
+    static final long MIN_GAP_MS = 2_000L;
     /** Most characters one line carries (5 bits of length). */
     static final int MAX_CHARS = 31;
 
@@ -44,6 +51,7 @@ public final class ClusterText {
     // Car thread only.
     private static String shown;   // our song line on the cluster now, null = not ours
     private static String shownName = " ";
+    private static long lastSendMs;
 
     private ClusterText() {}
 
@@ -51,24 +59,41 @@ public final class ClusterText {
         if (subscribed) return;
         subscribed = true;
         app = ctx.getApplicationContext();
-        EntityBus.subscribe(SpeedLimitHub.LIMIT, (key, reading) -> update());
-        EntityBus.subscribe(SpeedLimitHub.NAME, (key, reading) -> update());
-        CarState.addListener(parked -> CarActor.get(app).runOnCarThread(ClusterText::update));
+        EntityBus.subscribe(SpeedLimitHub.LIMIT, (key, reading) -> soon());
+        EntityBus.subscribe(SpeedLimitHub.NAME, (key, reading) -> soon());
+        CarState.addListener(parked -> soon());
+        MusicState.setChangeHook(ClusterText::soon);
     }
 
     /** The switch changed (Config). */
     public static void onSwitch(Context ctx) {
         if (app == null) app = ctx.getApplicationContext();
-        CarActor.get(app).runOnCarThread(ClusterText::update);
+        soon();
     }
 
     private static final Runnable refresh = ClusterText::refresh;
+    private static final Runnable updater = ClusterText::update;
+
+    /** One update a moment later, from any thread; many calls make one. */
+    private static void soon() {
+        CarActor a = CarActor.get(app);
+        a.cancelOnCarThread(updater);
+        a.runOnCarThreadDelayed(updater, SETTLE_MS);
+    }
 
     private static void update() {
+        long wait = lastSendMs + MIN_GAP_MS - android.os.SystemClock.elapsedRealtime();
+        if (lastSendMs > 0 && wait > 0) {
+            CarActor.get(app).cancelOnCarThread(updater);
+            CarActor.get(app).runOnCarThreadDelayed(updater, wait);
+            return;
+        }
         CarActor.Reading r = CarActor.get(app).get(SpeedLimitHub.LIMIT);
         Integer limit = r.status == CarActor.Reading.Status.OK && r.value instanceof Number
             ? ((Number) r.value).intValue() : null;
-        String want = wanted(Prefs.getClusterSpeedLimit(app), CarState.isParked(), limit);
+        boolean song = MusicState.playing() && MusicState.title() != null;
+        String want = wanted(Prefs.getClusterSpeedLimit(app) && Prefs.getTollsEnabled(app) && song,
+            CarState.isParked(), limit);
         CarActor.Reading n = CarActor.get(app).get(SpeedLimitHub.NAME);
         String name = singerLine(n.status == CarActor.Reading.Status.OK ? String.valueOf(n.value) : null);
         if (java.util.Objects.equals(want, shown) && (want == null || name.equals(shownName))) return;
@@ -80,13 +105,15 @@ public final class ClusterText {
             CarActor.get(app).runOnCarThreadDelayed(refresh, REFRESH_MS);
         } else {
             shown = null;
+            // No song known any more (the music stopped): the cluster's music
+            // area goes by itself, and a write would only blank the real song.
             if (MusicState.title() != null) send(MusicState.title(), MusicState.artist(), MusicState.album());
-            else send(" ", " ", " ");
         }
     }
 
     private static void refresh() {
         if (shown == null) return;
+        if (!MusicState.playing()) { update(); return; }
         send(shown, shownName, " ");
         CarActor.get(app).runOnCarThreadDelayed(refresh, REFRESH_MS);
     }
@@ -94,6 +121,7 @@ public final class ClusterText {
     private static void send(String title, String artist, String album) {
         CarAccess c = CarActor.get(app).rawAccess();
         if (c == null || !c.isReady()) return;
+        lastSendMs = android.os.SystemClock.elapsedRealtime();
         boolean ok = c.setBytesRaw(MCU_CAN_PRIVATE, 0, mediaMessage(title, artist, album));
         if (!ok) Log.w(TAG, "cluster text: write failed");
     }

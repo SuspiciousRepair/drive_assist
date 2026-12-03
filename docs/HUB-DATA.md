@@ -200,16 +200,14 @@ edited), `parking_cost.changed` (a parking price was saved or cleared).
 
 | Key | What | Update |
 |---|---|---|
-| `road.speed_limit` | the speed limit of the road the car is on, km/h (Integer), from OpenStreetMap `maxspeed` (also `maxspeed:forward` / `:backward`). The road is the nearest one within 30 m that goes the car's way (heading within 35°; one-way roads count one way only). `NOT_AVAILABLE` when no road with a limit is found, the tile is not downloaded yet, or the switch is off | on each `location.fix` change at 8 km/h or more with accuracy 35 m or better; slower or worse fixes keep the value. With no road found, the last limit stays for 150 m while the car keeps its heading; a turn of more than 45° clears it at once. A road whose end the car has passed by more than 8 m does not count. The road is looked up 2 s ahead of the fix (speed × 2 s along the heading), and at the fix itself when nothing is there, so a turn shows the new street sooner |
+| `road.speed_limit` | the speed limit of the road the car is on, km/h (Integer), from OpenStreetMap `maxspeed` (also `maxspeed:forward` / `:backward`). The road is the nearest one within 30 m that goes the car's way (heading within 35°; one-way roads count one way only). `NOT_AVAILABLE` when no road with a limit is found, the tile is not downloaded yet, or the switch is off | on each `location.fix` change at 8 km/h or more with accuracy 35 m or better; slower or worse fixes keep the value. With no road found, the last limit stays for 150 m while the car keeps its heading; a turn of more than 45° clears it at once. A road whose end the car has passed by more than 8 m does not count. The road is looked up 2 s ahead of the fix (speed × 2 s along the heading), and at the fix itself when nothing is there, so a turn shows the new street sooner. Another road must win two fixes in a row before it replaces the one shown (two carriageways side by side). With no fix (`location.fix` not available, 10 s without GPS) both keys go to not available; a poor fix more than 150 m from the last match clears them too |
 | `road.name` | the name of that road (String), OSM `name`, else its number `ref` (e.g. "SP-348"). Goes with `road.speed_limit`: kept and cleared with it. `NOT_AVAILABLE` when no limit is known or the road has neither | with `road.speed_limit` |
 
 The car itself gives no limit: its sign camera value
 (`DHU_ROAD_CAMERA_LIMIT_SPEED`) and both navigation values are empty on
 the owner's car. **Read by `ClusterText`**, which shows the limit on the
 cluster's song line and the road name on its singer line (Config switch
-"Speed limit on the cluster"). Tiles saved before road names were kept
-(file "SPL1") are dropped and downloaded again.
-
+"Speed limit on the cluster").
 The limits come from the same coarse 0.5° tiles (~55 km) as tolls, and
 behind the same switch: the route is never sent. Only motorway, trunk,
 primary, secondary and tertiary roads (and their ramps) that carry a limit

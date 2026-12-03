@@ -19,9 +19,9 @@ public class SpeedLimitHubTest {
         t.update(ROAD, -23.60, -46.6, 50, 0, 5);
         // Stopped at a light, far past the road's end: heading is noise, keep.
         assertEquals(60, t.update(ROAD, -23.50, -46.6, 2, 0, 5));
-        // A bad fix does not clear it either.
-        assertEquals(60, t.update(ROAD, -23.50, -46.6, 50, 0, 80));
-        assertEquals(60, t.update(ROAD, -23.50, -46.6, 50, 0, Double.NaN));
+        // A bad fix near the last match does not clear it either.
+        assertEquals(60, t.update(ROAD, -23.6005, -46.6, 50, 0, 80));
+        assertEquals(60, t.update(ROAD, -23.6005, -46.6, 50, 0, Double.NaN));
     }
 
     @Test public void shortGapKeepsTheLastLimitLongGapClearsIt() {
@@ -46,6 +46,8 @@ public class SpeedLimitHubTest {
     @Test public void newRoadReplacesTheOldLimit() {
         SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
         t.update(ROAD, -23.6, -46.6, 50, 0, 5);
+        // Another road must win two fixes in a row.
+        assertEquals(60, t.update((la, lo, b) -> 90, -23.6, -46.6, 50, 0, 5));
         assertEquals(90, t.update((la, lo, b) -> 90, -23.6, -46.6, 50, 0, 5));
     }
 
@@ -113,5 +115,24 @@ public class SpeedLimitHubTest {
         assertEquals(-46.6, p[1], 1e-9);
         double[] same = SpeedLimitHub.Tracker.ahead(-23.6, -46.6, 36, Double.NaN);
         assertEquals(-23.6, same[0], 0);
+    }
+
+    @Test public void twoRoadsSideBySideDoNotFlap() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        SpeedLimitHub.Lookup express = (la, lo, b) -> 90, local = (la, lo, b) -> 60;
+        t.update(express, -23.6, -46.6, 50, 0, 5);
+        // The other carriageway wins one fix now and then: nothing changes.
+        assertEquals(90, t.update(local, -23.6, -46.6, 50, 0, 5));
+        assertEquals(90, t.update(express, -23.6, -46.6, 50, 0, 5));
+        assertEquals(90, t.update(local, -23.6, -46.6, 50, 0, 5));
+        assertEquals(90, t.update(express, -23.6, -46.6, 50, 0, 5));
+    }
+
+    @Test public void aPoorFixFarFromTheLastMatchClearsTheLimit() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.6, -46.6, 50, 0, 5);
+        // Near: kept. ~1 km on with a poor fix (a tunnel's end): gone.
+        assertEquals(60, t.update(ROAD, -23.6005, -46.6, 50, 0, 80));
+        assertEquals(0, t.update(ROAD, -23.61, -46.6, 50, 0, 80));
     }
 }
