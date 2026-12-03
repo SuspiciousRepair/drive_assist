@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+- **Car Diary clips are never deleted by the dashcam.** In v0.13.2 the
+  short clip of a diary entry went with the oldest dashcam clips when the
+  storage was full. Now it stays until you delete its diary entry. It still
+  counts in the dashcam storage limit, like a held clip. Needs the updated
+  ModeHelper.
+
 ### Fixed
 - **Dashcam: Continuous records again with Sun and cameras picked.** With
   **Sun and cameras** on (Config → Appearance) and the dashcam on

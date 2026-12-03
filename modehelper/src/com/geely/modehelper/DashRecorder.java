@@ -853,8 +853,9 @@ public final class DashRecorder {
             int gb = ctx.getSharedPreferences("modehelper", Context.MODE_PRIVATE)
                 .getInt("dashcam_limit_gb", DEFAULT_BUDGET_GB);
             long budgetBytes = Math.max(1, gb) * 1024L * 1024 * 1024;
-            // The short Car Diary clips are in the same queue (DiaryClipTrimmer
-            // in Drive Assist writes them beside dashcam/).
+            // The short Car Diary clips count against the budget and are
+            // never dropped (DiaryClipTrimmer in Drive Assist writes them
+            // beside dashcam/, and deletes one with its diary entry).
             File diary = new File(dir().getParentFile(), "diary_clips");
             for (String name : SegmentFiles.evict(dir(), keepDir(), budgetBytes,
                                                   System.currentTimeMillis(), diary))

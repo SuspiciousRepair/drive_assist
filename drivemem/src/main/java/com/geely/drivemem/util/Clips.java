@@ -475,7 +475,7 @@ public final class Clips {
     }
 
     public static long usedBytes(Context c) {
-        // The short Car Diary clips are in the same ring buffer and budget.
+        // The short Car Diary clips count in the budget (and are never dropped).
         return sum(dir(c)) + sum(keepDir(c)) + sum(DiaryClipTrimmer.dir(c));
     }
 
