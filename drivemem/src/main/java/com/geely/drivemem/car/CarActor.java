@@ -267,6 +267,8 @@ public final class CarActor {
         TireWarning.register(this);
         // Auxiliary 12V rail voltage & low-battery warning flags (VHAL).
         Aux12vHub.register(this);
+        // The head unit's screen temperature, raw (VHAL), every 60 s.
+        ScreenTempHub.register(this);
         } catch (Throwable t) {
             Log.w(CarAccess.TAG, "car actor init failed: " + t, t);
             throw t;

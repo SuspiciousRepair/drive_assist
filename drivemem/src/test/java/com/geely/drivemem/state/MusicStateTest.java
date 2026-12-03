@@ -103,13 +103,16 @@ public class MusicStateTest {
     }
 
     @Test public void controlsGoToTheSessionShown() {
-        AtomicInteger next = new AtomicInteger(), play = new AtomicInteger();
+        AtomicInteger next = new AtomicInteger(), play = new AtomicInteger(), prev = new AtomicInteger();
         MusicState.setSession(track("Bt", true), new MusicState.Controls() {
             @Override public void playPause() { play.incrementAndGet(); }
             @Override public void next() { next.incrementAndGet(); }
+            @Override public void previous() { prev.incrementAndGet(); }
         });
         MusicState.next();
         MusicState.playPause();
+        MusicState.previous();
+        assertEquals(1, prev.get());
         assertEquals(1, next.get());
         assertEquals(1, play.get());
     }
@@ -119,10 +122,12 @@ public class MusicStateTest {
         MusicState.setSession(track("Bt", true), new MusicState.Controls() {
             @Override public void playPause() { n.incrementAndGet(); }
             @Override public void next() { n.incrementAndGet(); }
+            @Override public void previous() { n.incrementAndGet(); }
         });
         MusicState.setSession(null, null);
         MusicState.next();      // must not throw, must not reach the old session
         MusicState.playPause();
+        MusicState.previous();
         assertEquals(0, n.get());
     }
 }

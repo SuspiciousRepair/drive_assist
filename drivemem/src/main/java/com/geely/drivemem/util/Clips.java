@@ -200,7 +200,7 @@ public final class Clips {
     static String recorderMode(File dir, long nowMs) {
         Status s = recorderStatus(dir, nowMs);
         if (s == null) return null;
-        if ("stopped".equals(s.state)) {
+        if ("stopped".equals(s.state) || "light".equals(s.state)) {
             return "off".equals(s.mode) || s.mode.isEmpty() ? "off" : s.mode;
         }
         if (!s.fresh) return null;
@@ -218,7 +218,7 @@ public final class Clips {
     static Boolean recorderOn(File dir, long nowMs) {
         Status s = recorderStatus(dir, nowMs);
         if (s == null) return null;
-        if ("stopped".equals(s.state)) return Boolean.FALSE;
+        if ("stopped".equals(s.state) || "light".equals(s.state)) return Boolean.FALSE;
         if (!"recording".equals(s.state) && !"watching".equals(s.state)
                 && !"standby".equals(s.state) && !"paused_park".equals(s.state)
                 && !"manual".equals(s.state)) return null;
@@ -475,7 +475,8 @@ public final class Clips {
     }
 
     public static long usedBytes(Context c) {
-        return sum(dir(c)) + sum(keepDir(c));
+        // The short Car Diary clips are in the same ring buffer and budget.
+        return sum(dir(c)) + sum(keepDir(c)) + sum(DiaryClipTrimmer.dir(c));
     }
 
     public static long heldBytes(Context c) { return sum(keepDir(c)); }

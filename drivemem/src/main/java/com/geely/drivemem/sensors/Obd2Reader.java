@@ -413,6 +413,8 @@ public final class Obd2Reader {
         setConnected(true);
         silentSinceMs = 0;
         long sohAt = 0;
+        int slowAt = 0;
+        slowValues.clear();   // a new session starts with no old values
         while (enabledWanted && ch.isConnected()) {
             long now = System.currentTimeMillis();
             if (sohAt == 0 || now - sohAt >= SOH_EVERY_MS) {
@@ -424,6 +426,8 @@ public final class Obd2Reader {
             String currResp  = ch.command("224B22");
             String tempResp  = ch.command("224B48");
             String speedResp = ch.command("22DF01");
+            Slow slow = SLOW[slowAt++ % SLOW.length];
+            applySlow(slow, ch.command("22" + slow.did));
             boolean answered = applyReading(socResp, voltResp, currResp, tempResp, speedResp);
             String event = roundEvent(answered, System.currentTimeMillis(), socResp, tempResp);
             if (event != null) logEvent(event);
@@ -959,6 +963,68 @@ public final class Obd2Reader {
         boolean any = newSoc != null || newVolt != null || newCurr != null;
         if (any) { lastReadingAtMs = System.currentTimeMillis(); notifyReading(); }
         return any;
+    }
+
+    /** One slow battery value: a BMS DID, its size and its formula
+     * (raw x scale + offset), and the range a real value stays in. */
+    static final class Slow {
+        final String key, did; final int bytes; final double scale, offset, min, max;
+        Slow(String key, String did, int bytes, double scale, double offset, double min, double max) {
+            this.key = key; this.did = did; this.bytes = bytes;
+            this.scale = scale; this.offset = offset; this.min = min; this.max = max;
+        }
+    }
+
+    /** Battery details that change slowly. One of them is read in each
+     * poll round, in turn, so the round gets one command longer and each
+     * value is about half a minute old at most.
+     *
+     * DIDs and formulas are from the owner's Car Scanner log of 2026-12-02
+     * (its new "Geely EX2" profile): each raw answer was matched with the
+     * number on the app's screen. The cell temperatures are A - 40 like
+     * 4B48 (the profile's own A/2 - 40 showed -8 C on a 23 C battery).
+     * The DIDs for each cell's voltage (4B59...) answer 7F 22 31 on this
+     * car: it does not have them. */
+    static final Slow[] SLOW = {
+        new Slow(ObdHub.SOC_REAL,           "4B35", 2, 0.1,   0,   0, 100),
+        new Slow(ObdHub.CHARGE_LIMIT_KW,    "4B3C", 1, 1,     0,   0, 250),
+        new Slow(ObdHub.DISCHARGE_LIMIT_KW, "4B3A", 1, 1,     0,   0, 250),
+        new Slow(ObdHub.CELL_V_MAX,         "4B1D", 2, 0.001, 0,   2, 4.5),
+        new Slow(ObdHub.CELL_V_MIN,         "4B1F", 2, 0.001, 0,   2, 4.5),
+        new Slow(ObdHub.CELL_V_MAX_NO,      "4B1E", 1, 1,     0,   1, 250),
+        new Slow(ObdHub.CELL_V_MIN_NO,      "4B20", 1, 1,     0,   1, 250),
+        new Slow(ObdHub.CELL_TEMP_MAX_C,    "4B23", 1, 1,   -40, -40, 90),
+        new Slow(ObdHub.CELL_TEMP_MIN_C,    "4B25", 1, 1,   -40, -40, 90),
+        new Slow(ObdHub.SOCKET_TEMP_C,      "4BDA", 1, 1,   -40, -40, 150),
+        new Slow(ObdHub.AH_CHARGED,         "4B0C", 4, 1,     0,   0, 10_000_000),
+        new Slow(ObdHub.AH_DISCHARGED,      "4B0B", 4, 1,     0,   0, 10_000_000),
+    };
+
+    private static final java.util.Map<String, Double> slowValues =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Pure: the value in an answer, or null (no answer, or out of range). */
+    static Double decodeSlow(Slow d, String resp) {
+        int[] b = parseDataBytes(resp, d.did, d.bytes);
+        if (b == null) return null;
+        long raw = 0;
+        for (int x : b) raw = raw * 256 + x;
+        double v = raw * d.scale + d.offset;
+        return (v < d.min || v > d.max) ? null : v;
+    }
+
+    /** Keeps a slow value; an answer that does not decode leaves the last one. */
+    static boolean applySlow(Slow d, String resp) {
+        Double v = decodeSlow(d, resp);
+        if (v == null) return false;
+        slowValues.put(d.key, v);
+        return true;
+    }
+
+    /** The last slow value read for a hub key, while the dongle is connected; else null. */
+    static Float connectedSlow(String key) {
+        Double v = connected ? slowValues.get(key) : null;
+        return v != null ? v.floatValue() : null;
     }
 
     /** DID 4B37: state of health, two bytes, tenths of % (03E8 = 100.0).

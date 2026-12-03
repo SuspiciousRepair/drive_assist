@@ -101,9 +101,9 @@ car has confirmed what the values mean.
      - **Impact**, at 10 km/h or more, with its side in the car's frame: front, rear, left, right, or a bump from below (`ImuHub`, the same detector as the Car Diary's jolts).
      - **Emergency braking**, at 15 km/h or more with the brake pedal pressed: a hard deceleration on the accelerometer, or the ESC emergency-stop hazard signal on CAN (`ESC_HAZActive`). It has its own switch in Config → Dashcam (on by default).
      - **Parked motion**, only with **Park monitoring** on (below).
-     - The **camera button** (side rail or floating panel): a manual recording.
+     - **Record** (floating panel, or the "Dashcam clip" action on a Climate card button or a finger gesture): a manual recording.
      In Park with Park monitoring off, Events mode pauses EVS + encoder after 30 s (`state=paused_park`) and resumes automatically when leaving Park.
-   - **Manual recording** (the camera button, also in Park): records until you tap again, for at most 30 minutes, or until the car goes off (`state=manual`, `manual_since`). Its clip (`_manual`) is held in `keep/`. Clips from automatic events are not held: they stay in the ring buffer like any other clip.
+   - **Manual recording** (Record, also in Park): records until you tap again, for at most 30 minutes, or until the car goes off (`state=manual`, `manual_since`). Its clip (`_manual`) is held in `keep/`. Clips from automatic events are not held: they stay in the ring buffer like any other clip.
    - The CAN airbag crash output (`ACU_CrashOutputSts`) and the radar's AEB status and warning (`FRS_AEB_Status`, `FRS_AEB_WarningType`) are only logged (`CanSafetyMonitor`, logcat `can safety:`): nothing triggers on them yet.
    - Not car-tested: real impacts and real emergency braking.
    - **Park monitoring** (works **only while the car is awake** — car on, charging, or Parking Mode; cameras power off when the car sleeps): after 30 uninterrupted seconds in `PARK` the recorder writes nothing until something moves. The encoder keeps running; a hardware decoder turns one key frame a second back into a picture (`KeyframeMotion`), and `MotionGate` compares it with the scene it has learned. The last `N` s of video wait in memory (`PreRoll`).
@@ -113,7 +113,7 @@ car has confirmed what the values mean.
    - If the decoder cannot start, or analyses none of 15 key frames in a row (`MotionStall`), the watch is given up until the car leaves `PARK` and the recorder writes continuously. A dead detector must never mean no recording.
 3. **Close Before Sleep**: The unit suspends rather than shutting down. When the car goes off it first broadcasts `ACTION_SHUTDOWN_HU` (vendor) and the cameras stop at that moment; the screen goes off about three seconds later. On the first of these, or on CarPowerManager `SUSPEND_ENTER`, the open segment closes at once (a fragmented MP4 needs no key frame to end), and the next one starts at the first key frame when pictures return. `SHUTDOWN_ENTER` stops the recorder cleanly.
 4. **Self-Restart**: If the recording loop stops on its own (EVS not ready, a codec error), ModeHelper restarts it while recording is wanted: at once, then after 30 s, 1, 2, 4, 8 and at most 10 minutes. Turning the dashcam off is never undone.
-5. **Status File**: `dashcam/recorder.state` holds `state` (`recording`, `watching`, `standby`, `manual`, `paused_park` or `stopped`), the open segment's `stem`, a `beat` refreshed every 5 s, the last `error`, the recording `mode` (`off`, `events`, `continuous`), and `manual_since` (wall-clock ms) while a manual recording runs. Drive Assist reads it to show the live segment as recording and to refuse recovering it.
+5. **Status File**: `dashcam/recorder.state` holds `state` (`recording`, `watching`, `standby`, `manual`, `paused_park`, `light` or `stopped`; `light` = dashcam Off, cameras on only so **Sun and cameras** can read the light, nothing written), the open segment's `stem`, a `beat` refreshed every 5 s, the last `error`, the recording `mode` (`off`, `events`, `continuous`), and `manual_since` (wall-clock ms) while a manual recording runs. Drive Assist reads it to show the live segment as recording and to refuse recovering it.
 6. **Graceful Teardown**: Intercepts `Intent.ACTION_SHUTDOWN` to write the last fragment and the segment index before the process dies. `adb reboot` bypasses the framework shutdown, so it never sends this broadcast and always leaves the active segment as an orphan.
 
 ---
@@ -154,11 +154,13 @@ logic is `SegmentFiles.repair` then `SegmentFiles.evict`:
    older build's `.mp4.tmp` (no `moov`) is deleted once 10 minutes cold if a
    `.h264` beside it holds the same frames. Subtitles and thumbnails with no
    video left beside them are deleted once 10 minutes cold.
-2. Every file in `dashcam/` and `keep/` counts against the budget (default
+2. Every file in `dashcam/`, `keep/` and `diary_clips/` (the short Car Diary
+   clips, beside `dashcam/`) counts against the budget (default
    **10 GB**, about 85 minutes at 16 Mbit/s; set from the Recordings panel).
-3. Over budget, whole segments go oldest first: closed clips (`.mp4`) and
-   orphans (a `.h264`, or a `.mp4.tmp` that could not be repaired, untouched
-   for 10 minutes), each with all its sidecars.
+3. Over budget, whole segments go oldest first: closed clips (`.mp4`),
+   Car Diary clips, and orphans (a `.h264`, or a `.mp4.tmp` that could not
+   be repaired, untouched for 10 minutes), each with all its sidecars. The
+   diary entry stays; only its video goes.
 4. Never evicted: anything in `keep/`, and any clip with a `<stem>.hold`
    marker beside it. Held clips still count against the budget.
 
@@ -196,7 +198,7 @@ WEBVTT
 | **Power** | CAN or the OBD2 dongle, through Drive Assist | battery power in whole kW (the hub's `energy.power_kw`): `+12 kW` drawing, `-18 kW` regenerating. Only out of Park (`DashPower` to `PowerSignal`) |
 | **Brake pedal** | CAN, through Drive Assist | `BRAKE` while the pedal switch is pressed (the hub's `can.brake`, `ESC_BrakePedalSwitchStatus`). Only while the CAN reader is live |
 | **Speed limit** | VHAL | camera sign, then navigation limit, then navigation speed; only plausible values (5-200) |
-| **Event cue** | Drive Assist / the recorder | for about 2.5 s after an event, the line ends with the event: `IMPACT FRONT 1.2g` (`FRONT`, `REAR`, `LEFT`, `RIGHT`), `BUMP 0.9g`, `EMERGENCY BRAKE 0.6g`, `EMERGENCY BRAKE (ESC)`, or `MANUAL` when a manual recording starts |
+| **Event cue** | Drive Assist / the recorder | for about 2.5 s after an event, the line ends with the event: `IMPACT FRONT 1.2g` (`FRONT`, `REAR`, `LEFT`, `RIGHT`), `BUMP 0.9g`, `EMERGENCY BRAKE 0.6g`, `EMERGENCY BRAKE (ESC)`, or `MANUAL` when a manual recording starts. An impact, bump or emergency brake cue ends with `CRUISE ON` when cruise control was on (the hub's `car.cruise`, 3 to 7) |
 
 The arrow is the change of the speed, not a pedal. So `↓` also shows a
 lift-off that slows the car by regeneration. There is no accelerator signal.

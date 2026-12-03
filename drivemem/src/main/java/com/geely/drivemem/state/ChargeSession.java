@@ -884,6 +884,14 @@ public final class ChargeSession {
         return null;
     }
 
+    /** Sets one day's charge_cost (?, date ?) to the sum of its charges. Every charge
+     * counts: {@code dismissed} only means the driver closed the charge card. */
+    static final String DAY_CHARGE_COST_SQL =
+        "UPDATE daily_stat SET charge_cost = ("
+      + "  SELECT COALESCE(SUM(cost), 0) FROM charge_session "
+      + "  WHERE date(charge_session.start_ms/1000,'unixepoch','localtime') = daily_stat.date"
+      + "), updated_ms = ? WHERE date = ?";
+
     /** Updates the recorded monetary cost of a completed charge session. */
     public static void updateCost(Context ctx, long id, double cost) {
         if (id == currentSessionRowId) {
@@ -907,12 +915,7 @@ public final class ChargeSession {
                 return;
             }
             String dayDate = startDateForId(db, id);
-            db.execSQL(
-                "UPDATE daily_stat SET charge_cost = ("
-              + "  SELECT COALESCE(SUM(cost), 0) FROM charge_session "
-              + "  WHERE dismissed = 0 AND date(charge_session.start_ms/1000,'unixepoch','localtime') = daily_stat.date"
-              + "), updated_ms = ? WHERE date = ?",
-                new Object[]{now, dayDate});
+            db.execSQL(DAY_CHARGE_COST_SQL, new Object[]{now, dayDate});
             String uid = uidForId(db, id);
             SyncJournal.recordUpsert(db, SyncJournal.COL_CHARGE_SESSION, uid, now);
             if (dayDate != null) {

@@ -4,7 +4,9 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /** The place the sun times are worked out for, as kept between starts. */
 public class SunScheduleTest {
@@ -39,5 +41,33 @@ public class SunScheduleTest {
         assertNull(SunSchedule.parsePlace("abc,def"));
         assertNull(SunSchedule.parsePlace("95.0,10.0"));
         assertNull(SunSchedule.parsePlace("10.0,190.0"));
+    }
+
+    private static final int LIGHT = 0x20150101, DARK = SunSchedule.THEME_DARK, SCHED = SunSchedule.THEME_SCHEDULE;
+
+    @Test public void aDarkPlaceSetsTheCarToDarkAndLightSetsItBack() {
+        // Into the garage: the car is on its schedule.
+        assertEquals(Integer.valueOf(DARK), SunSchedule.themeWrite(true, false, SCHED));
+        assertTrue(SunSchedule.oursAfter(true, false, SCHED));
+        // Still in the garage: nothing more to write.
+        assertNull(SunSchedule.themeWrite(true, true, DARK));
+        assertTrue(SunSchedule.oursAfter(true, true, DARK));
+        // Out again: the schedule goes back.
+        assertEquals(Integer.valueOf(SCHED), SunSchedule.themeWrite(false, true, DARK));
+        assertFalse(SunSchedule.oursAfter(false, true, DARK));
+    }
+
+    @Test public void theDriversOwnLightOrDarkIsNeverChanged() {
+        // The car is on fixed Dark or fixed Light: a dark place writes nothing.
+        assertNull(SunSchedule.themeWrite(true, false, DARK));
+        assertFalse(SunSchedule.oursAfter(true, false, DARK));
+        assertNull(SunSchedule.themeWrite(true, false, LIGHT));
+        assertFalse(SunSchedule.oursAfter(true, false, LIGHT));
+        // Light comes back and the Dark is not ours: it stays.
+        assertNull(SunSchedule.themeWrite(false, false, DARK));
+        // The driver picked Light while our Dark was on: it stays, the mark goes.
+        assertNull(SunSchedule.themeWrite(false, true, LIGHT));
+        assertNull(SunSchedule.themeWrite(true, true, LIGHT));
+        assertFalse(SunSchedule.oursAfter(true, true, LIGHT));
     }
 }

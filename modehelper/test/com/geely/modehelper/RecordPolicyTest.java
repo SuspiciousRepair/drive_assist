@@ -43,13 +43,18 @@ public final class RecordPolicyTest {
         check(!RecordPolicy.autoHold(false, "jolt_front"), "jolt not auto-held");
 
         // Recorder run policy (Park pause in Events when Park monitoring off)
-        check(!RecordPolicy.shouldRunRecorder("off", false, false, false), "off stays stopped");
-        check(RecordPolicy.shouldRunRecorder("off", true, true, false), "manual overrides off & park");
-        check(RecordPolicy.shouldRunRecorder("events", false, false, false), "events runs while driving");
-        check(!RecordPolicy.shouldRunRecorder("events", false, true, false), "events pauses in park when monitor off");
-        check(RecordPolicy.shouldRunRecorder("events", false, true, true), "events stays up in park when monitor on");
-        check(RecordPolicy.shouldRunRecorder("events", true, true, false), "events manual overrides park pause");
-        check(RecordPolicy.shouldRunRecorder("continuous", false, true, false), "continuous runs in park");
+        check(!RecordPolicy.shouldRunRecorder("off", false, false, false, false), "off stays stopped");
+        check(RecordPolicy.shouldRunRecorder("off", true, true, false, false), "manual overrides off & park");
+        check(RecordPolicy.shouldRunRecorder("events", false, false, false, false), "events runs while driving");
+        check(!RecordPolicy.shouldRunRecorder("events", false, true, false, false), "events pauses in park when monitor off");
+        check(RecordPolicy.shouldRunRecorder("events", false, true, true, false), "events stays up in park when monitor on");
+        check(RecordPolicy.shouldRunRecorder("events", true, true, false, false), "events manual overrides park pause");
+        check(RecordPolicy.shouldRunRecorder("continuous", false, true, false, false), "continuous runs in park");
+        // "Sun and cameras": the cameras run in every mode, also Off and in Park.
+        check(RecordPolicy.shouldRunRecorder("off", false, false, false, true), "light runs with the dashcam off");
+        check(RecordPolicy.shouldRunRecorder("events", false, true, false, true), "light runs in park with monitor off");
+        check(!RecordPolicy.shouldWrite("off", false, true, false, false), "off writes nothing, also on an event");
+        check("light".equals(RecordPolicy.runningStateName("off", false, false, false)), "light state");
 
         // Encoder write gate
         check(!RecordPolicy.shouldWrite("events", false, false, false, false), "events idle -> RAM only");

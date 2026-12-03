@@ -464,7 +464,7 @@ public final class OverlayService extends Service {
         if (dashRecIcon == null) return;
         boolean active = com.geely.drivemem.sensors.DashEvents.isManualActive(this);
         dashRecIcon.setImageResource(active ? R.drawable.ic_stop_square : R.drawable.ic_dashcam);
-        dashRecIcon.setColorFilter(active ? Style.WARN : Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        dashRecIcon.setColorFilter(active ? Style.ACCENT : Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
         if (dashRecLabel != null) {
             dashRecLabel.setText(getString(active ? R.string.clips_manual_btn_stop : R.string.clips_manual_btn_title));
         }

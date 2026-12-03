@@ -143,6 +143,9 @@ public class MqttReporter {
     // toggle line (see GateState's header), and so does the HA automation on
     // the other end — same trigger, same cover.open_cover action, every time.
     static final String GATE_TOGGLE_TOPIC = BASE_TOPIC + "/gate/toggle";
+    // app -> HA, not retained: a gesture or a Climate card button set to
+    // "Home Assistant N" (state/HaAction). Payload "N", "N_up" or "N_down".
+    static final String HA_ACTION_TOPIC = BASE_TOPIC + "/ha_action";
     // What the gate is doing, pushed by HA from the cover entity. Rides with
     // availability, OUTSIDE the commands lock: it only draws a label.
     static final String GATE_STATE_TOPIC = BASE_TOPIC + "/gate/state";
@@ -200,6 +203,7 @@ public class MqttReporter {
     // Deleted; the gate has its own message and publishes non-retained at QoS 1.
     private static final int MSG_GATE_AVAIL  = 4;
     private static final int MSG_GATE_TOGGLE = 14;
+    private static final int MSG_HA_ACTION   = 22;
     private static final int MSG_CMD_LIMIT  = 5;  // no
     private static final int MSG_CMD_CHARGE = 6;  // no
     private static final int MSG_CMD_LIGHT  = 7;  // no
@@ -294,6 +298,8 @@ public class MqttReporter {
         // same rule the Paho callbacks follow (bugs 3 and 4 in the header).
         gateSender = () -> h.obtainMessage(MSG_GATE_TOGGLE).sendToTarget();
         GateState.setSender(gateSender);
+        haSender = payload -> h.obtainMessage(MSG_HA_ACTION, payload).sendToTarget();
+        com.geely.drivemem.state.HaAction.setSender(haSender);
         // Republish the instant the CAR changes charging/park state, not
         // just on the next tick — otherwise a change the car made on its
         // own (native menu, cable unplugged) reads stale in HA for up to a
@@ -315,6 +321,7 @@ public class MqttReporter {
     }
 
     private final GateState.Sender gateSender;
+    private final com.geely.drivemem.state.HaAction.Sender haSender;
     private final EntityBus.Listener chargingListener;
     private final EntityBus.Listener parkListener;
     private final EntityBus.Listener chargeCompletedListener;
@@ -469,6 +476,11 @@ public class MqttReporter {
                     break;
                 }
                 case MSG_GATE_TOGGLE: doGateToggle(); break;
+                case MSG_HA_ACTION:
+                    // Not retained: a retained press would fire again at every HA restart.
+                    if (ensureConnected(true)) pub(HA_ACTION_TOPIC, (String) m.obj, false, 1);
+                    else Log.w(TAG, "ha action " + m.obj + ": no broker");
+                    break;
                 case MSG_GATE_STATE:  GateState.setState((String) m.obj); break;
                 case MSG_CMD_LIMIT:   doCmdLimit((String) m.obj); break;
                 case MSG_CMD_CHARGE:  doCmdCharge((String) m.obj); break;
@@ -1380,6 +1392,7 @@ public class MqttReporter {
         GateState.setAvailable(false);
         GateState.setConnected(false);
         GateState.clearSender(gateSender);
+        com.geely.drivemem.state.HaAction.clearSender(haSender);
         EntityBus.unsubscribe("car.is_charging", chargingListener);
         EntityBus.unsubscribe("car.park_mode", parkListener);
         EntityBus.unsubscribe("charge.completed", chargeCompletedListener);
@@ -1627,6 +1640,24 @@ public class MqttReporter {
                 + "\"ic\":\"" + b[2] + "\"," + dev
                 + "}";
             pub("homeassistant/button/" + DEV_ID + "/act_" + b[0] + "/config", j, true);
+        }
+        // "Home Assistant 1..4" (state/HaAction), as device triggers: an
+        // automation starts from "Drive Assist: first button pressed", with
+        // no topic to type. Three per action: a press, and the two ways of a swipe.
+        for (int n = 1; n <= com.geely.drivemem.state.HaAction.SLOTS; n++) {
+            for (String[] t : new String[][]{
+                    {"press", "button_short_press", String.valueOf(n)},
+                    {"up",    "swipe up or right",  n + "_up"},
+                    {"down",  "swipe down or left", n + "_down"}}) {
+                String j = "{"
+                    + "\"atype\":\"trigger\","
+                    + "\"t\":\"" + HA_ACTION_TOPIC + "\","
+                    + "\"type\":\"" + t[1] + "\","
+                    + "\"stype\":\"button_" + n + "\","
+                    + "\"pl\":\"" + t[2] + "\"," + dev
+                    + "}";
+                pub("homeassistant/device_automation/" + DEV_ID + "/ha" + n + "_" + t[0] + "/config", j, true);
+            }
         }
         String cmf = "{"
             + "\"name\":\"Conforto\","

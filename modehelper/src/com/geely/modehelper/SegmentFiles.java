@@ -136,8 +136,12 @@ final class SegmentFiles {
      *
      * Held clips are never candidates: keep/ is not listed, and a clip
      * with a .hold beside it is waiting for keepIfHeld. They still count
-     * against the budget, so holding more leaves less room for recording. */
-    static List<String> evict(File dir, File keep, long budget, long nowMs) {
+     * against the budget, so holding more leaves less room for recording.
+     *
+     * `more` are other clip folders in the same queue (the short Car Diary
+     * clips). Their bytes count against the budget and their clips go oldest
+     * first with the segments. Before this they were never deleted. */
+    static List<String> evict(File dir, File keep, long budget, long nowMs, File... more) {
         List<String> dropped = new ArrayList<>();
         File[] all = dir.listFiles();
         if (all == null) return dropped;
@@ -163,8 +167,14 @@ final class SegmentFiles {
         all = dir.listFiles();
         if (all == null) return dropped;
         long used = size(all) + size(keep.listFiles());
+        for (File m : more) used += size(m.listFiles());
         if (used <= budget) return dropped;
         List<File> heads = new ArrayList<>();
+        for (File m : more) {
+            File[] fs = m.listFiles();
+            if (fs == null) continue;
+            for (File f : fs) if (f.isFile() && f.getName().endsWith(".mp4")) heads.add(f);
+        }
         for (File f : all) {
             String n = f.getName();
             if (!f.isFile()) continue;
@@ -182,7 +192,7 @@ final class SegmentFiles {
             if (!head.exists()) continue;
             String stem = stem(head.getName());
             for (String ext : SEGMENT_FILES) {
-                File f = new File(dir, stem + ext);
+                File f = new File(head.getParentFile(), stem + ext);
                 long len = Math.max(0, f.length());
                 if (f.exists() && f.delete()) used -= len;
             }

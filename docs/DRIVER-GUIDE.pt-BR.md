@@ -29,7 +29,8 @@ A tela inicial foi feita para uso rápido enquanto você dirige:
 - você também pode deslizar três dedos para ajustar o clima, sem procurar um
   botão. Veja [Gestos com os dedos](#gestos-com-os-dedos);
 - botões grandes fazem resfriar, aquecer, recirculação e abrir um vão nos vidros;
-- um botão do desembaçador traseiro pode ficar junto deles: ligue em Config → Elementos;
+- você escolhe o que fazem os botões abaixo de resfriar e aquecer, até três:
+  veja **Botões do cartão Clima** em [Gestos com os dedos](#gestos-com-os-dedos);
 - com o CarPlay ou o Android Auto conectado, um botão de celular aparece na
   barra esquerda. Toque nele para ir à tela do celular. Ele não aparece no
   Modo Valet;
@@ -113,6 +114,13 @@ para reduzir. **Piso** é o quanto o piso estava ruim. Uma linha abaixo conta os
 eventos, o mapa marca cada pancada forte e o **(i)** explica as notas. Viagens
 gravadas antes de as notas existirem, e viagens com menos de 20 segundos em
 movimento, não têm nota.
+
+**Cores da rota.** A rota e o gráfico de altura são coloridos pela velocidade.
+Numa viagem com dados do piso, toque na legenda de cores abaixo do gráfico de
+altura para colorir pela **nota de piso**; toque de novo para a velocidade. Com
+a nota de piso, cada trecho tem a cor da sua própria nota, do verde (liso) ao
+vermelho (ruim, ou uma pancada forte); cinza é um trecho que o sensor de
+movimento não mediu. A escolha vale para as próximas viagens que você abrir.
 
 Toque no mapa ao lado das sessões para ver **todas as rotas em uma imagem**,
 do dia, semana, mês ou ano que você está vendo. As rotas
@@ -278,18 +286,18 @@ página do celular no Wi-Fi de casa. Não testado no carro.
 
 Ligue **Config → Integrações → Música → Música do celular** e a tela inicial
 mostra o que o celular toca pelo carro (Bluetooth, Apple CarPlay ou Android
-Auto), de qualquer app, com Tocar e Avançar. Não é preciso entrar em nenhuma
+Auto), de qualquer app, com Anterior, Tocar/Pausar e Avançar. Não é preciso entrar em nenhuma
 conta. O Drive Assist lê isso dos próprios apps de música do carro; nenhuma
 permissão é pedida, e nada sai do carro. O pequeno equalizador (três controles deslizantes) no canto de cima,
 à direita, do cartão abre os ajustes de som do próprio carro, com o equalizador.
 **Cartão grande**, na mesma página, mostra a capa do álbum inteira e botões
-grandes de Tocar e Avançar.
+grandes de Anterior, Tocar/Pausar e Avançar.
 
 Ligue **Busca de letras**, na mesma página, para ver a letra da música. O botão
 **Letra** do cartão aumenta o cartão para duas colunas e a altura toda da tela.
 No alto ficam a capa, a música, o artista e o álbum. Embaixo vem a letra da música, no tempo dela: a
 linha cantada agora em letra grande, a linha anterior e as duas próximas. A
-barra embaixo tem Tocar, Avançar e **✕**, que fecha a letra. O cartão lembra a
+barra embaixo tem Anterior, Tocar/Pausar, Avançar e **✕**, que fecha a letra. O cartão lembra a
 sua última escolha, aberta ou fechada, de uma música para a outra e depois que
 o carro dorme. O cartão volta ao tamanho normal quando o painel do Home Assistant
 aparece, ou quando os outros cartões precisam de mais de uma coluna. Toque em
@@ -328,20 +336,24 @@ em **Config → Dashcam** (toque em **(i)** para ver o resumo):
   — impacto forte (com direção: Frente, Traseira, Esquerda, Direita ou
   Embaixo), frenagem de emergência, movimento estacionado ou gravação manual.
   Um impacto conta acima de 10 km/h. A frenagem de emergência precisa de
-  15 km/h e do pedal de freio. O movimento estacionado precisa do
+  15 km/h e do pedal de freio. Uma frenagem forte com o pedal
+  não é um impacto: impacto é um empurrão mais forte do que os pneus
+  conseguem dar, um empurrão para o lado ou para cima, ou um pico curto. O movimento estacionado precisa do
   Monitoramento em P. Com o Monitoramento em P desligado, o modo Eventos
   pausa 30 s depois que você engata o P.
 - **Contínua**: grava clipes de 5 minutos o tempo todo. Um evento só põe uma
   etiqueta nas legendas.
 
-Toque no **botão da câmera** na barra esquerda da tela inicial (ou no painel
-flutuante) para iniciar uma **gravação manual longa** a qualquer momento — por
+**Gravar** é um botão no painel flutuante, e uma ação que você escolhe em
+**Config → Gestos** para um botão do cartão Clima ou um gesto ("Clipe da
+dashcam"); o botão do cartão mostra o tempo enquanto grava. Toque em
+**Gravar** para iniciar uma **gravação manual longa** a qualquer momento — por
 exemplo, logo após uma batida, antes de sair do carro. Ela inclui o buffer da
 RAM, continua gravando em P (até 30 minutos) e protege todos os segmentos em
 **Protegidos**; toque de novo para parar. Ela também para quando o carro
 desliga. O botão não aparece no Modo Valet. Um pequeno ícone de câmera na área de
-status no topo da barra lateral indica quando a dashcam está armada ou gravando
-(vermelho); toque nele para abrir **Config → Dashcam**. O **Monitoramento em P**
+status no topo da barra lateral indica quando a dashcam está armada (pálido) ou gravando
+(cor cheia); toque nele para abrir **Config → Dashcam**. O **Monitoramento em P**
 grava movimento estacionado **apenas enquanto o carro está acordado** (as
 câmeras desligam quando o carro dorme).
 
@@ -357,16 +369,18 @@ Equipamento do carro** mostra os mesmos valores em qualquer carro.
 
 ## Gestos com os dedos
 
-Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um e dois dedos
-funcionam como sempre. Comece o gesto longe das bordas da tela.
+Três, quatro ou cinco dedos na tela fazem coisas sem botão. Um dedo
+funciona como sempre. Comece o gesto longe das bordas da tela.
+
+Você escolhe o que cada gesto faz. Deslizar tem dois sentidos: para cima ou
+para a direita é mais, para baixo ou para a esquerda é menos. No começo:
 
 | Gesto | O que faz |
 |---|---|
-| 3 dedos para cima / baixo | A temperatura do carro sobe / desce 1 °C |
-| 3 dedos para a direita / esquerda | O ventilador do carro sobe / desce um nível |
+| 3 dedos para cima / baixo | Temperatura: a temperatura do carro sobe / desce 1 °C |
+| 3 dedos para a direita / esquerda | Ventilador: o ventilador do carro sobe / desce um nível |
 | 4 dedos para o lado | Troca o Drive Assist e o CarPlay ou Android Auto |
-| Toque com 4 dedos | O que você escolher (nada no começo) |
-| Toque com 5 dedos | O que você escolher (nada no começo) |
+| Todos os outros gestos | Nada |
 
 Ajuste em **Config → Gestos**:
 
@@ -376,21 +390,43 @@ Ajuste em **Config → Gestos**:
   também move o mapa. Isso precisa de um leitor pequeno que o ModeHelper
   inicia como root (veja [Segurança do ADB e do root](ADB-ROOT-SAFETY.pt-BR.md)).
   Depois de ligar, pode levar um minuto para começar. Vem desligado.
-- **Deslizar ajusta** escolhe o que os 3 dedos mudam: **Clima do carro** (a
-  temperatura e o ventilador, como na tela de clima do próprio carro) ou
-  **Régua de conforto** (para cima é uma marca mais quente, para baixo uma
-  marca mais fria; direita e esquerda não fazem nada).
-- **Deslizar 4 dedos para o lado** liga ou desliga a troca com o CarPlay ou
-  o Android Auto (o que estiver conectado). No Drive Assist, o gesto abre a
-  tela do celular quando há um celular conectado. Na tela de outro app, ele
-  volta para o Drive Assist.
-- **Toque com 4 dedos** e **Toque com 5 dedos** fazem uma ação cada: o
-  desembaçador traseiro, a recirculação, abrir um vão nos vidros, desligar o
-  clima, Turbo, Regeneração, silenciar o AVAS, um clipe da dashcam, abrir o
-  CarPlay ou Android Auto, ou abrir o Drive Assist. O toque é rápido, com todos os dedos
-  juntos, sem mover. O Turbo só aparece com o Turbo ligado em Config. O clipe
-  da dashcam só aparece em carro com câmeras. Desligar o clima só desliga o
-  clima.
+- **3 dedos**, **4 dedos** e **5 dedos** têm três ajustes cada: **Deslizar
+  para cima / baixo**, **Deslizar para os lados** e **Toque**. O toque é
+  rápido, com todos os dedos juntos, sem mover.
+- Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
+  carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
+  fria), **Ventilador** (um nível por vez), **Volume**, **Música seguinte /
+  anterior** (para a direita ou para cima é a seguinte), trocar com o CarPlay
+  ou Android Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou
+  nada.
+- **Home Assistant 1** a **4** não fazem nada no carro. O carro avisa o Home
+  Assistant, e uma automação lá faz o trabalho (luzes, uma porta). Um toque,
+  uma pinça e um botão do cartão Clima também podem usar. Só aparecem com o
+  MQTT ligado. Veja o [guia de MQTT](MQTT-GUIDE.md), "Gestures and buttons
+  that start an automation".
+- **2 dedos** tem um toque, pinçar para dentro (os dedos se aproximam) e
+  pinçar para fora. Funcionam só nas telas do Drive Assist, porque outros
+  apps usam dois dedos. Enquanto um deles tiver uma ação, um toque com dois
+  dedos em uma tela do Drive Assist é um gesto e não chega aos botões
+  embaixo dele.
+- Um toque ou uma pinça faz uma ação: a recirculação, o desembaçador traseiro, abrir um vão nos
+  vidros, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
+  da dashcam, tocar / pausar, trocar com o CarPlay ou Android Auto, abrir o
+  CarPlay ou Android Auto, abrir o Drive Assist, Voltar, o portão da garagem,
+  Home Assistant 1 a 4, ou nada. Voltar volta uma tela nas telas do Drive
+  Assist, e não faz nada na página principal. O portão da garagem só funciona
+  enquanto o botão do portão aparece na página principal. O Turbo só aparece com o
+  Turbo ligado em Config. O clipe da dashcam só aparece em carro com
+  câmeras. Desligar o clima só desliga o clima. A troca abre a tela do
+  celular a partir do Drive Assist quando há um celular conectado, e volta
+  para o Drive Assist a partir da tela de outro app.
+- **Botões do cartão Clima** escolhe os botões abaixo de resfriar e aquecer
+  no cartão Clima: **Botão 1** (a recirculação no começo), **Botão 2**
+  (abrir um vão nos vidros no começo) e **Botão 3** (nada no começo). Um
+  botão pode ser a recirculação, abrir um vão nos vidros, o desembaçador
+  traseiro, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
+  da dashcam, abrir o CarPlay ou Android Auto, Home Assistant 1 a 4, ou nada. Um botão em "nada"
+  não aparece. No Modo Valet só aparecem os botões do clima.
 
 ## Mais coisas que dá para fazer
 
@@ -412,12 +448,19 @@ Ajuste em **Config → Gestos**:
   salvou. O PIN fica só no carro e não entra nos backups.
 - **Backup e restauração**: salva seus ajustes, viagens e certificados em um pen
   drive e no carro, com uma senha que você escolhe.
-- **Dia e noite** (Config → Aparência): o carro troca entre o visual claro e
-  o escuro em dois horários fixos, 06:30 e 18:00. Escolha **Seguir o sol** e
-  os dois horários seguem o nascer e o pôr do sol de onde o carro está; cada
-  botão mostra os seus dois horários. A escolha do próprio carro continua
-  valendo: um carro ajustado para sempre Claro ou sempre Escuro fica assim.
-  Escolha **Seguir o carro** e os horários do carro voltam.
+- **Dia e noite** (Config → Aparência), em dois grupos.
+  **O carro escurece** vale para todas as telas do carro. **Horário do
+  carro**: o carro troca entre o visual claro e o escuro nos seus dois
+  horários (06:30 e 18:00 de fábrica). **Sol**: os dois horários seguem o
+  nascer e o pôr do sol de onde o carro está. **Sol e câmeras**, só em carro
+  com câmeras 360: os horários do sol, e também o visual escuro onde as
+  câmeras veem pouca luz por um minuto (uma garagem, um túnel, uma
+  tempestade). As câmeras ficam ligadas enquanto o carro está ligado, mesmo
+  com a dashcam **Desligada**; nada é gravado por isso. Cada botão mostra os seus dois horários. A escolha do próprio
+  carro continua valendo: um carro ajustado para sempre Claro ou sempre
+  Escuro fica assim. **O Drive Assist fica** vale só para as telas do Drive
+  Assist: **Claro**, **Escuro** ou **Igual ao carro**. Um tema com um visual
+  só não mostra este grupo.
 - **Modo mais escuro**: à noite, após um minuto dirigindo sem tocar na tela, a
   tela vai para a luz mínima e uma camada escura cobre o Painel. Um toque ou uma
   troca de marcha traz a luz de volta. Funciona só no próprio horário (21:00 às

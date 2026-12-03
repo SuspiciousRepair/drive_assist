@@ -28,7 +28,8 @@ The home screen is made for quick use while you drive:
 - You can also swipe with three fingers to set the climate, without looking
   for a button. See [Finger gestures](#finger-gestures).
 - Large buttons do cooling, heating, recirculation and a window clear.
-- A rear defroster button can join them: turn it on in Config → Elements.
+- You pick what the buttons under cooling and heating do, up to three of
+  them: see **Climate card buttons** in [Finger gestures](#finger-gestures).
 - While CarPlay or Android Auto is connected, a phone button shows on the left
   bar. Touch it to go to the phone screen. It does not show in Valet Mode.
 - While the car charges, a charging card takes the place of the Parked card. It
@@ -108,6 +109,13 @@ rough the surface was. A line under them counts the events, the map marks each
 hard bump, and **(i)** explains the scores. Trips recorded before the scores
 existed, and trips with less than 20 seconds of movement, have none.
 
+**Colours of the route.** The route and the height chart are coloured by
+speed. On a trip that has road data, touch the colour key under the height
+chart to colour them by **road score**; touch it again for speed. With the road
+score, each stretch has the colour of its own score, from green (smooth) to red
+(rough, or a hard bump); grey is a stretch the motion sensor did not measure.
+The choice stays for the next trips you open.
+
 Tap the map next to the sessions to open **all routes in one picture**, for the
 day, week, month or year you are looking at. Routes are recorded
 from **Config → System** (on by default) and stay in the car. You can export
@@ -159,7 +167,7 @@ the car and what it costs:
   changed.
 - **Cost of ownership**: what the car cost in the chosen period, split in four
   groups. Tap the card to see it as money, per km, or in percent.
-- **Battery health**: the main battery (state of health needs an OBD2 dongle)
+- **Battery health**: the main battery (state of health comes from the car, no dongle needed)
   and a 60-day chart of the 12 V battery at rest. Readings taken while the car
   wakes or just after a recharge are shown in other colours and do not count
   against the battery.
@@ -188,8 +196,8 @@ entered. To change the currency symbol (R$ by default), go to Config → Element
 of the places where you charge.
 
 A **battery health** card shows kWh per charge, the hours the battery spent below
-10% and 20%, and — with an OBD2 dongle — the battery's state of health. Without a
-dongle, the charge screen still shows the outside temperature during the charge.
+10% and 20%, and the battery's state of health (from the car, no dongle
+needed). Without a dongle, the charge screen still shows the outside temperature during the charge.
 
 ## Tolls and parking
 
@@ -262,17 +270,17 @@ phone page on home Wi-Fi. Not car-tested.
 
 Turn on **Config → Integrations → Music → Phone music** and the home screen
 shows what your phone plays through the car (Bluetooth, Apple CarPlay or
-Android Auto), from any app, with Play and Skip. There is no sign-in. Drive
+Android Auto), from any app, with Previous, Play/Pause and Skip. There is no sign-in. Drive
 Assist reads this from the car's own music apps; no permission is asked, and
 nothing leaves the car. The small equalizer (three sliders) in the card's top-right corner opens the
 car's own sound settings, with the equalizer. **Large card** on the same page
-gives the card full album art and big Play and Skip buttons.
+gives the card full album art and big Previous, Play/Pause and Skip buttons.
 
 Turn on **Lyrics search** on the same page to see the words of the song. The
 **Lyrics** button on the card grows it to two columns and the full height of
 the screen. At the top are the art, the song, the artist and the album. Under them are the words of the song,
 in time with it: the line sung now in large type, the line before it, and the
-next two. The bar at the bottom has Play, Skip and **✕**, which closes the
+next two. The bar at the bottom has Previous, Play/Pause, Skip and **✕**, which closes the
 lyrics. The card remembers your last choice, open or closed, from song to song
 and after the car sleeps. The card goes back to its normal size when the
 Home Assistant panel comes up, or when the other cards need more than one
@@ -309,20 +317,24 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
   writes a clip (before and after) only when an event triggers — hard impact
   (tagged with Front, Rear, Left, Right, or Underbody direction), emergency
   braking, parked motion, or a manual recording. An impact counts above
-  10 km/h. Emergency braking needs 15 km/h and the brake pedal. Parked motion
+  10 km/h. Emergency braking needs 15 km/h and the brake pedal. Hard braking
+  with the pedal is not an impact: an impact is a push stronger than the
+  tyres can give, a push to the side or up, or one short spike. Parked motion
   needs Park monitoring. With Park monitoring off, Events pauses 30 s after
   you shift to P.
 - **Continuous**: records 5-minute rolling clips all the time. An event only
   adds a tag to the subtitles.
 
-Tap the **camera button** on the home screen's left rail (or in the floating
-panel) to start a **manual long recording** at any time — including after a
+Tap **Record** to start a **manual long recording** at any time — including after a
 bump before stepping out of the car. It pulls in the RAM buffer, stays
 recording in Park (up to 30 minutes), and holds every segment in **Held** so
 the rolling quota cannot overwrite it; tap again to stop. It also stops when
-the car goes off. The button does not show in Valet Mode. A small camera status
+the car goes off. **Record** is a button on the floating panel, and an action
+you pick in **Config → Gestures** for a Climate card button or a finger gesture
+("Dashcam clip"); the card button shows the time while it records. It does not
+show in Valet Mode. A small camera status
 icon in the top status area of the left sidebar shows when the dashcam is armed
-or actively recording (red); tap it to jump straight to **Config → Dashcam**.
+(pale) or writing a clip (full colour); tap it to jump straight to **Config → Dashcam**.
 **Park monitoring** records motion while parked, **only while the car is awake**
 (cameras power off when the car sleeps).
 
@@ -339,15 +351,17 @@ same values on every car.
 ## Finger gestures
 
 Three, four or five fingers on the screen do things without a button. One
-and two fingers work as always. Start a gesture away from the screen edges.
+finger works as always. Start a gesture away from the screen edges.
+
+You pick what each gesture does. A swipe has two ways: up or right is more,
+down or left is less. At first:
 
 | Gesture | What it does |
 |---|---|
-| 3 fingers up / down | The car's temperature 1 °C up / down |
-| 3 fingers right / left | The car's fan one level up / down |
+| 3 fingers up / down | Temperature: the car's temperature 1 °C up / down |
+| 3 fingers right / left | Fan: the car's fan one level up / down |
 | 4 fingers sideways | Drive Assist and CarPlay or Android Auto swap places |
-| 4-finger tap | What you pick (nothing at first) |
-| 5-finger tap | What you pick (nothing at first) |
+| All other gestures | Nothing |
 
 Set them in **Config → Gestures**:
 
@@ -357,20 +371,41 @@ Set them in **Config → Gestures**:
   moves the map. This needs a small reader that ModeHelper starts as root
   (see [ADB and root safety](ADB-ROOT-SAFETY.md)). After you turn it on, it
   can take a minute to start. It is off at first.
-- **Swipes set** picks what 3-finger swipes change: **Car climate** (the
-  temperature and the fan, as on the car's own climate screen) or **Comfort
-  ruler** (up is one mark warmer, down is one mark cooler; right and left do
-  nothing).
-- **4-finger sideways swipe** turns the swap with CarPlay or Android Auto
-  (whichever is connected) on or off. On Drive Assist, the swipe opens the
-  phone screen when a phone is connected. On another app's screen, it brings
-  Drive Assist back.
-- **4-finger tap** and **5-finger tap** each run one action: the rear
-  defroster, recirculation, the window purge, climate off, Turbo, Regen,
-  AVAS mute, a dashcam clip, open CarPlay or Android Auto, or open Drive Assist. A tap is
-  quick, with all fingers at once, without moving. Turbo shows only when
-  Turbo is on in Config. Dashcam clip shows only on a car with cameras.
-  Climate off only turns the climate off.
+- **3 fingers**, **4 fingers** and **5 fingers** each have three settings:
+  **Swipe up / down**, **Swipe left / right** and **Tap**. A tap is quick,
+  with all fingers at once, without moving.
+- A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
+  swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
+  a swipe), **Volume**, **Next / previous song** (right or up is the next
+  song), the swap with CarPlay or Android Auto (the same both ways),
+  **Home Assistant 1** to **4**, or nothing.
+- **Home Assistant 1** to **4** do nothing in the car. The car tells Home
+  Assistant, and an automation there does the work (lights, a door). A tap,
+  a pinch and a Climate card button can use them too. They show only with
+  MQTT on. See [MQTT guide](MQTT-GUIDE.md), "Gestures and buttons that
+  start an automation".
+- **2 fingers** has a tap, pinch in (the fingers come together) and pinch
+  out. They work only on Drive Assist screens, because other apps use two
+  fingers themselves. While one of them has an action, a touch with two
+  fingers on a Drive Assist screen is a gesture and does not reach the
+  buttons under it.
+- A tap or a pinch runs one action: recirculation, the rear defroster, the window purge, climate off, Turbo,
+  Regen, AVAS mute, a dashcam clip, play / pause, swap with CarPlay or
+  Android Auto, open CarPlay or Android Auto, open Drive Assist, Back, the
+  garage gate, Home Assistant 1 to 4, or nothing. Back goes one screen back
+  on Drive Assist screens, and does nothing on the main page. The garage
+  gate works only while the gate button shows on the main page. Turbo shows only
+  when Turbo is on in Config. Dashcam clip shows only on a car with cameras.
+  Climate off only turns the climate off. The swap opens the phone screen
+  from Drive Assist when a phone is connected, and brings Drive Assist back
+  from another app's screen.
+- **Climate card buttons** picks the buttons under cooling and heating on
+  the Climate card: **Button 1** (recirculation at first), **Button 2** (the
+  window purge at first) and **Button 3** (nothing at first). A button can
+  be recirculation, the window purge, the rear defroster, climate off,
+  Turbo, Regen, AVAS mute, a dashcam clip, open CarPlay or Android Auto, or
+  Home Assistant 1 to 4, or nothing. A button set to nothing does not show.
+  In Valet Mode only the climate buttons show.
 
 ## More you can do
 
@@ -394,12 +429,18 @@ Set them in **Config → Gestures**:
   the car and is not in backups.
 - **Backup and restore**: save your settings, trips and certificates to a USB
   stick and to the car, locked with a password you choose.
-- **Day and night** (Config → Appearance): the car changes between its light
-  and dark look at two fixed times, 06:30 and 18:00. Pick **Follow the sun**
-  and the two times follow sunrise and sunset where the car is; each tile
-  shows its two times. The car's own choice still rules: a car set to always
-  Light or always Dark stays there. Pick **Follow the car** and the car's
-  own times come back.
+- **Day and night** (Config → Appearance), in two groups.
+  **The car goes dark** rules every screen of the car. **Car's times**: the
+  car changes between its light and dark look at its own two times (06:30
+  and 18:00 as shipped). **Sun**: the two times follow sunrise and sunset
+  where the car is. **Sun and cameras**, only on a car with 360 cameras: the
+  sun's times, and the dark look too where the cameras see little light for
+  a minute (a garage, a tunnel, a storm). The cameras then stay on while the
+  car is on, also with the dashcam **Off**; nothing is recorded for it. Each
+  tile shows its two times. The car's own choice still rules: a car set to always Light or always Dark stays there.
+  **Drive Assist stays** rules only Drive Assist's own screens: **Light**,
+  **Dark**, or **Same as the car**. A theme with one look only does not
+  show this group.
 - **Darkest mode**: at night, after a minute of driving with no touch, the
   screen goes to its lowest light and a dark layer covers the Dashboard. A
   touch or a gear change brings it back. It runs only in its own hours

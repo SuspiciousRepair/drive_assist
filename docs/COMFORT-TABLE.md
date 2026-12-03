@@ -77,8 +77,8 @@ and lower cools, 26 and higher heats.
 
 ## 4. A tap when the car is not on a mark
 
-A change on the car's own climate screen (or a 3-finger swipe in "Car climate"
-mode) can leave the car between marks. The ruler then draws a hollow mark at the
+A change on the car's own climate screen (or a swipe set to **Temperature** or
+**Fan**) can leave the car between marks. The ruler then draws a hollow mark at the
 mark of nearest **effort** (`EffortTable.shown()`): one point per fan step, one
 per degree past the side's own setpoints (below 24 °C cooling, above 26 °C
 heating, only while the machine runs), 2 for the A/C machine on the cool side,
@@ -132,13 +132,13 @@ mark.
 * The first tap after a quiet minute reads the car first, so a car that woke
   with its own climate is not treated as "off".
 * Every 30 s the ruler reads the car and follows a hand change.
-* A three-finger swipe (`ComfortRuler.nudge`, with **Swipes set: Car
-  climate** in Config > Gestures) writes one step of the car's own setting,
+* A swipe set to **Temperature** or **Fan** in Config > Gestures
+  (`ComfortRuler.nudge`; at first the three-finger swipes) writes one step of the car's own setting,
   not a mark: up or down sets the temperature by 1 °C, in whole degrees from
   17 to 32 °C; right or left sets the fan one level. A quick second swipe
   starts from the value just asked for. The ruler reads the car back 1.5 s
   later, so the mark follows (an outline when the car is not on a mark).
-  With **Swipes set: Comfort ruler**, a swipe up is a tap on **Warmer** and
+  A swipe set to **Comfort ruler** is a tap: a swipe up is a tap on **Warmer** and
   a swipe down a tap on **Cooler**.
 * The ruler never changes the car by itself. Only a tap, a touch on the bar,
   or a three-finger swipe writes to the car.

@@ -1,11 +1,15 @@
-- New: CarPlay night fix. The car's lamps no longer make CarPlay go dark under a bridge or in a garage. Turn it on in Config, Integrations.
-- New: dashcam clips show on the trip map. Touch a mark to play the clip.
-- New: the dashcam subtitle shows the battery power in kW.
-- New: day and night can follow the sun where the car is. Pick it in Config, Appearance.
-- Changed: straighter pictures in the clip player.
-- Changed: less work for the head unit while the car is off.
-- Fixed: the motion sensor is woken after the car sleeps, so trips get their scores again.
-- Fixed: the PIN for Config is a page of its own.
-- Fixed: a trusted Wi-Fi with more than one router is known again.
-- Fixed: the trusted Bluetooth phone counts when it is near, not only when it is connected.
-- Fixed: the trusted iPhone on the cable stays known after the app restarts.
+- New: pick what each finger gesture and each Climate card button does. Set them in Config, Gestures.
+- New: gestures and buttons can send an action to Home Assistant.
+- New: day and night can follow the sun and the 360 cameras. The car goes dark in a garage or a tunnel. Pick it in Config, Appearance.
+- New: the Music card has a Previous button, and the lyrics glide from line to line.
+- New: colour a trip's route by road score. Touch the colour key under the height chart.
+- New: battery health comes from the car itself, with no dongle.
+- New: more battery values from the OBD2 dongle.
+- Changed: the Record button left the left bar. Pick Dashcam clip for a Climate card button or a gesture.
+- Changed: the camera icon on the left bar is pale while armed and full colour while it records.
+- Changed: a copy of the database is kept before each upgrade.
+- Fixed: hard braking is no longer saved as an impact.
+- Fixed: daily charge totals count every charge again.
+- Fixed: Car Diary clips no longer fill the storage.
+- Fixed: lyrics for YouTube Music over Bluetooth.
+- Fixed: an old CarPlay title no longer stays on the Music card after the phone leaves.

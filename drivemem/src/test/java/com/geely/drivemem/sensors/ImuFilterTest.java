@@ -236,4 +236,104 @@ public class ImuFilterTest {
         assertFalse(ImuHub.shouldTriggerEmergencyBrake(normal, 50f, 1));   // normal brake
         assertFalse(ImuHub.shouldTriggerEmergencyBrake(uncal, 50f, 1));    // horizontal uncalibrated
     }
+
+    @Test public void hardBrakeWithThePedalIsNotAnImpact() {
+        float g = ImuFilter.G;
+        // 0.85 g backward, held (mean 0.6 g), pedal pressed, little else.
+        ImuFilter.Summary brake = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.6f * g, -0.85f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(brake, 50f, ImuHub.JOLT_MEDIUM));          // the old answer
+        assertFalse(ImuHub.shouldTriggerJolt(brake, 50f, ImuHub.JOLT_MEDIUM, 1));
+        assertFalse(ImuHub.shouldTriggerJolt(brake, 50f, ImuHub.JOLT_HIGH, 1));
+        // The same second is still an emergency brake for the dashcam.
+        assertTrue(ImuHub.shouldTriggerEmergencyBrake(brake, 50f, 1));
+
+        // Same push, pedal not pressed or not known: stays an impact.
+        assertTrue(ImuHub.shouldTriggerJolt(brake, 50f, ImuHub.JOLT_MEDIUM, 0));
+        assertTrue(ImuHub.shouldTriggerJolt(brake, 50f, ImuHub.JOLT_MEDIUM, null));
+    }
+
+    /** The owner's hard stop of 2026-12-02 10:06:33 (42 km/h, wet road),
+     * numbers from imu-summary.tsv in m/s2. The braking started in the
+     * middle of the first second, so that second alone looked like a hit. */
+    @Test public void brakingThatStartsMidSecondIsNotAnImpact() {
+        ImuFilter.Summary first = new ImuFilter.Summary(16, true, true,
+            1.666f, -4.304f, -4.374f, -9.726f, -0.409f, -6.118f, 58.772f, 0f, 0f, 0f, 0f);
+        ImuFilter.Summary second = new ImuFilter.Summary(16, true, true,
+            1.172f, 2.711f, -6.020f, -8.301f, -0.193f, -2.777f, 43.572f, 0f, 0f, 0f, 0f);
+        String m = ImuHub.JOLT_MEDIUM;
+        // Alone, the first second is a jolt (this is what the car recorded).
+        assertTrue(ImuHub.shouldTriggerJolt(first, 31.3f, m, 1));
+        // Now it is held, and the second second (braking goes on) drops it.
+        assertEquals(ImuHub.HOLD_NOW, ImuHub.joltDecision(false, first, 31.3f, m, 1));
+        assertEquals(0, ImuHub.joltDecision(true, second, 10.2f, m, 1));
+        // The dashcam still gets its emergency brake in the first second.
+        assertTrue(ImuHub.shouldTriggerEmergencyBrake(first, 31.3f, 1));
+    }
+
+    @Test public void aHeldSecondWithNoBrakingAfterIsAnImpact() {
+        float g = ImuFilter.G;
+        ImuFilter.Summary hit = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.25f * g, -0.9f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        ImuFilter.Summary still = new ImuFilter.Summary(16, true, true,
+            0.02f, 0.05f * g, -0.02f * g, -0.05f * g, 0f, 0.03f * g, 0f, 0f, 0f, 0f, 0f);
+        ImuFilter.Summary pothole = new ImuFilter.Summary(16, true, true,
+            0.3f, 0.95f * g, 0f, 0.1f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        String m = ImuHub.JOLT_MEDIUM;
+        assertEquals(ImuHub.HOLD_NOW, ImuHub.joltDecision(false, hit, 50f, m, 1));
+        // The car stands still after it, pedal pressed: it was a hit, recorded late.
+        assertEquals(ImuHub.FIRE_HELD, ImuHub.joltDecision(true, still, 0f, m, 1));
+        // Pedal let go in the next second: also a hit.
+        assertEquals(ImuHub.FIRE_HELD, ImuHub.joltDecision(true, still, 20f, m, 0));
+        // A jolt by itself in the next second: one record, not two.
+        assertEquals(ImuHub.FIRE_NOW, ImuHub.joltDecision(true, pothole, 40f, m, 1));
+        // No pedal: never held, recorded at once.
+        assertEquals(ImuHub.FIRE_NOW, ImuHub.joltDecision(false, hit, 50f, m, 0));
+        // A side push with the braking: recorded at once.
+        ImuFilter.Summary side = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.25f * g, -0.9f * g, 0.2f * g, 0.8f * g, 0f, 0f, 0f, 0f, 0f);
+        assertEquals(ImuHub.FIRE_NOW, ImuHub.joltDecision(false, side, 50f, m, 1));
+    }
+
+    @Test public void aHitWhileBrakingIsStillAnImpact() {
+        float g = ImuFilter.G;
+        // More than the tyres can give.
+        ImuFilter.Summary overGrip = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.8f * g, -1.4f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(overGrip, 50f, ImuHub.JOLT_MEDIUM, 1));
+
+        // One short spike on top of light braking: the mean stays low.
+        ImuFilter.Summary spike = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.25f * g, -0.9f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(spike, 50f, ImuHub.JOLT_MEDIUM, 1));
+
+        // A side push at the same time.
+        ImuFilter.Summary side = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, -0.6f * g, -0.85f * g, 0.2f * g, 0.8f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(side, 50f, ImuHub.JOLT_MEDIUM, 1));
+
+        // An up/down hit at the same time.
+        ImuFilter.Summary up = new ImuFilter.Summary(16, true, true,
+            0.3f, 0.95f * g, -0.6f * g, -0.85f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(up, 50f, ImuHub.JOLT_MEDIUM, 1));
+
+        // A push from behind (forward) with the pedal pressed.
+        ImuFilter.Summary rear = new ImuFilter.Summary(16, true, true,
+            0.1f, 0.2f * g, 0.5f * g, 0.9f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(rear, 50f, ImuHub.JOLT_MEDIUM, 1));
+
+        // Forward axis not calibrated: the direction is not known, stays a jolt.
+        ImuFilter.Summary uncal = new ImuFilter.Summary(16, true, false,
+            0.1f, 0.2f * g, -0.6f * g, -0.85f * g, 0f, 0.1f * g, 0f, 0f, 0f, 0f, 0f);
+        assertTrue(ImuHub.shouldTriggerJolt(uncal, 50f, ImuHub.JOLT_MEDIUM, 1));
+    }
+
+    @Test public void cueSaysCruiseOnlyWhenOn() {
+        for (int on = 3; on <= 7; on++) assertEquals(" CRUISE ON", ImuHub.cruiseCue(on));
+        assertEquals("", ImuHub.cruiseCue(0));   // off
+        assertEquals("", ImuHub.cruiseCue(1));   // armed
+        assertEquals("", ImuHub.cruiseCue(2));   // armed, car stopped
+        assertEquals("", ImuHub.cruiseCue(8));
+        assertEquals("", ImuHub.cruiseCue(null));
+    }
 }

@@ -119,6 +119,7 @@ Status Key:
 | `287310603` | `boolean` | 0 | R | AOSP `EV_CHARGE_PORT_CONNECTED`. Unwired (returns `false` during active charging) | 🔴 |
 | `606098432` | `float` | 0 | R | `CHARGE_FUNC_BATTERY_CHARGING_CURRENT_POWER`. Dead (returns `0.0` at 50A DCFC) | 🔴 |
 | `606109184` | `float` | 0 | R | `DRIVE_MAXIMUM_ELECTIC_POWER_LIMIT`. Dead (returns `0.0` during active power taper) | 🔴 |
+| `557885544` | `int` | 0 | R | `BMSH_BAT_SOH`: battery state of health, raw × 0.1 %. 999 when the OBD2 DID 4B37 gave 99.9 % (2026-12-01). `0` = no value | ✅ |
 
 ### Fast Charging (DCFC) Detection Logic
 
@@ -144,8 +145,9 @@ To distinguish DC fast charging from AC charging reliably across power tapering 
 
 | Property ID | Type | Area | Access | Values / Semantics | Status |
 |---|---|---|---|---|---|
-| `557884450` | `float` | 0 | R | Cruise control state: `0.0` = OFF, `1.0` = ARMED, `7.0` = ACTIVE | 🟢 |
-| `557887630` | `int` | 0 | R | Cruise control state (integer alias, tracks identical enum values) | 🟢 |
+| `557884450` | `float` | 0 | R | Cruise control state: `0` = off; `1`, `2` = armed, not on (what tells them apart is not known); `3` = on, the car sets the speed; `6` = on, stopped behind traffic, moves off by itself (first 10 s); `7` = on, stopped longer, waits for the driver; `5` = on, short, meaning not known; `4` not seen. The hub's `car.cruise` | 🟢 |
+| `557887630` | `int` | 0 | R | Cruise control state (integer form, same value: read side by side on 2026-12-01) | 🟢 |
+| `557885075` | `int` | 0 | R | Head unit screen temperature, raw (`MCU_DISPLAY_TEMP_VAL`). 2249 to 2051 on one evening drive (2026-12-01), falling slowly. Unit not known; 0.01 °C is a guess. Logged in `screen-temp.tsv` to find out | 🟡 |
 | `289408009` | `int` | 0 | R | Standard ACC status (`0x11400409`). Constant `4` (unwired) | 🔴 |
 | `557875204` | `float` | 0 | R | Radar target distance: drops to `-1.0` when no lead vehicle detected | 🟡 |
 | `557884437` | `int` | 0 | RW | Lane Departure Warning: `1` = ON, `2` = OFF (requires modal confirmation on disable) | ✅ |
@@ -302,8 +304,12 @@ the head unit's mode within a second on the car (2026-11-30). CarService
 also has a sunrise/sunset schedule (`control_board_rise_time`,
 `control_board_sunset_time`, fed by `557885035`), but it is never used: its
 "manual" check always answers yes, and both keys are empty on the car. A
-plain app cannot write these keys; ModeHelper does, for **Follow the sun**
-(`NightSchedule`).
+plain app cannot write these keys; ModeHelper does, for the **Sun** choice
+(`NightSchedule`). **Sun and cameras** does not change the two keys for a
+dark place: while the 360 cameras see little light, Drive Assist writes
+`557875221` = Dark, and writes the schedule value back when they see light
+again (`SunSchedule.darkPlace`). It does this only over the schedule value,
+so a fixed Light or Dark that the driver picked stays.
 
 ---
 
@@ -377,12 +383,18 @@ ATSH7E2      # Set target ECU address to 0x7E2 (BMS ECU)
 | **Pack Voltage** | `22 4B 21` | 2 bytes | `(A * 256 + B) / 10.0` | 200.0 to 500.0 V |
 | **Pack Current** | `22 4B 22` | 2 bytes | `((A * 256 + B) - 5000) / 10.0` | Amperes (+ discharge, - charge) |
 | **Battery Avg Temp** | `22 4B 48` | 1 byte | `A - 40` | °C (observed 17--22 °C) |
-| Battery Max Cell Temp | `22 4B 23` | 1 byte | `A - 40` | °C (not read by the app) |
-| Battery Min Cell Temp | `22 4B 25` | 1 byte | `A - 40` | °C (not read by the app) |
+| Battery Max Cell Temp | `22 4B 23` | 1 byte | `A - 40` | °C (`obd.cell_temp_max_c`) |
+| Battery Min Cell Temp | `22 4B 25` | 1 byte | `A - 40` | °C (`obd.cell_temp_min_c`) |
 | Cell # of Max / Min Temp | `22 4B 24` / `22 4B 26` | 1 byte | `A` | index (not read by the app) |
 | Coolant Inlet Temp (probably) | `22 4B C2` | 1 byte | `A - 40` | °C (not read by the app) |
-| Charging Socket Temp | `22 4B DA` | 1 byte | `A - 40` | °C (not read by the app) |
-| ~~`4B3C`~~ | `22 4B 3C` | 1 byte | **not a temperature** | do not use |
+| Charging Socket Temp | `22 4B DA` | 1 byte | `A - 40` | °C (`obd.socket_temp_c`) |
+| Allowed charge power | `22 4B 3C` | 1 byte | `A` | kW (`obd.charge_limit_kw`); **not a temperature** |
+| Allowed discharge power | `22 4B 3A` | 1 byte | `A` | kW (`obd.discharge_limit_kw`) |
+| Battery's own SoC | `22 4B 35` | 2 bytes | `(A * 256 + B) / 10.0` | % (`obd.soc_real`); `4B36` is the number the car shows |
+| Max / Min cell voltage | `22 4B 1D` / `22 4B 1F` | 2 bytes | `(A * 256 + B) / 1000.0` | V (`obd.cell_v_max`, `obd.cell_v_min`) |
+| Cell # of Max / Min voltage | `22 4B 1E` / `22 4B 20` | 1 byte | `A` | 1 to 120 (`obd.cell_v_max_no`, `obd.cell_v_min_no`) |
+| Lifetime charge / discharge | `22 4B 0C` / `22 4B 0B` | 4 bytes | whole number | Ah (`obd.ah_charged`, `obd.ah_discharged`) |
+| Each cell's voltage, module temperatures | `22 4B 59`... | - | answer `7F 22 31` | this car does not have them |
 | **Vehicle Speed** | `22 DF 01` | 1 byte | `A` | 0 to 255 km/h |
 | **Instantaneous Power** | *(Calculated)* | - | `(Voltage * Current) / 1000.0` | Kilowatts (kW) |
 

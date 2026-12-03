@@ -6,6 +6,7 @@ import android.widget.TextView;
 
 import com.geely.drivemem.R;
 import com.geely.drivemem.controls.HelperSync;
+import com.geely.drivemem.gesture.FingerGestures;
 import com.geely.drivemem.gesture.GestureActions;
 import com.geely.drivemem.util.Prefs;
 import com.geely.drivemem.util.Style;
@@ -16,13 +17,22 @@ import java.util.List;
  *
  * - on / off;
  * - also on other apps' screens (the root touch reader, started by modehelper);
- * - what 3-finger swipes set: the car's own temperature and fan, or the ruler;
- * - the 4-finger sideways swipe to CarPlay;
- * - the actions of a 4- and a 5-finger tap.
+ * - 3, 4 and 5 fingers: what the swipes up / down set, what the swipes left /
+ *   right set, and the action of a tap;
+ * - 2 fingers (our own screens only): the action of a tap and of each pinch;
+ * - the action of each switch tile of the Climate card.
  *
  * A change that decides whether the root reader runs goes to modehelper at
  * once (HelperSync.push), not at the next watchdog tick. */
 public final class TelemetryGesturesSection extends LinearLayout {
+
+    private static final int[] FINGER_CARDS = {R.string.cfg_gestures_card3, R.string.cfg_gestures_card4,
+        R.string.cfg_gestures_card5};
+    private static final int[] BUTTON_LABELS = {R.string.cfg_gestures_button1, R.string.cfg_gestures_button2,
+        R.string.cfg_gestures_button3};
+
+    /** Reads and saves one row's action. */
+    private interface Slot { String get(); void set(String action); }
 
     public TelemetryGesturesSection(Activity activity) {
         super(activity);
@@ -49,60 +59,90 @@ public final class TelemetryGesturesSection extends LinearLayout {
         final String phone = com.geely.drivemem.state.CarplayState.phoneName(activity);
         main.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_any_screen_hint, phone)));
 
-        // 3 fingers: the car's own climate, or the ruler.
-        final String[] modes = {Prefs.GESTURES_CLIMATE_CAR, Prefs.GESTURES_CLIMATE_RULER};
-        final String[] modeNames = {activity.getString(R.string.cfg_gestures_climate_car),
-                                    activity.getString(R.string.cfg_gestures_climate_ruler)};
-        LinearLayout climate = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_swipe3_card));
-        ConfigCards.add(col, climate);
-        TextView modeVal = ConfigCards.valueBox(activity, "", false);
-        Runnable showMode = () -> ConfigCards.styleValue(modeVal,
-            modeNames[indexOf(modes, Prefs.getGesturesClimate(activity))], false);
-        showMode.run();
-        Runnable flip = () -> {
-            int i = indexOf(modes, Prefs.getGesturesClimate(activity));
-            Prefs.setGesturesClimate(activity, modes[(i + 1) % modes.length]);
-            showMode.run();
-        };
-        climate.addView(ConfigCards.stepRow(activity, activity.getString(R.string.cfg_gestures_climate),
-            modeVal, flip, flip));
-        climate.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_climate_hint)));
+        // The cards go in finger order: 2 and 3 on the left, 4 and 5 on the right.
+        final List<String> choices = GestureActions.choices(activity);
+        final List<String> axes = GestureActions.axisChoices(activity);
 
-        // 4 and 5 fingers.
-        LinearLayout more = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_more_card));
-        ConfigCards.add(col2, more);
-        more.addView(Style.toggleRow(activity, activity.getString(R.string.cfg_gestures_carplay, phone),
-            Prefs.getGesturesCarplaySwipe(activity), on -> Prefs.setGesturesCarplaySwipe(activity, on)));
-        more.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_carplay_hint, phone)));
-        more.addView(tapRow(activity, 4, R.string.cfg_gestures_tap4));
-        more.addView(tapRow(activity, 5, R.string.cfg_gestures_tap5));
-        more.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_tap_hint)));
+        // 2 fingers: our own screens only.
+        LinearLayout two = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_card2));
+        ConfigCards.add(col, two);
+        two.addView(gestureRow(activity, FingerGestures.TAP2, R.string.cfg_gestures_tap, choices));
+        two.addView(gestureRow(activity, FingerGestures.PINCH_IN, R.string.cfg_gestures_pinch_in, choices));
+        two.addView(gestureRow(activity, FingerGestures.PINCH_OUT, R.string.cfg_gestures_pinch_out, choices));
+        two.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_card2_hint)));
+
+        // 3, 4 and 5 fingers: two swipe axes and a tap each.
+        for (int fingers = 3; fingers <= 5; fingers++) {
+            LinearLayout card = ConfigCards.card(activity, activity.getString(FINGER_CARDS[fingers - 3]));
+            ConfigCards.add(fingers == 3 ? col : col2, card);
+            card.addView(axisRow(activity, fingers, false, R.string.cfg_gestures_swipe_v, axes));
+            card.addView(axisRow(activity, fingers, true, R.string.cfg_gestures_swipe_h, axes));
+            card.addView(gestureRow(activity, FingerGestures.tap(fingers), R.string.cfg_gestures_tap, choices));
+            if (fingers == 3) card.addView(ConfigCards.hint(activity, activity.getString(R.string.cfg_gestures_tap_hint)));
+        }
+
+        // The Climate card's switch tiles.
+        final List<String> buttonChoices = GestureActions.buttonChoices(activity);
+        LinearLayout buttons = ConfigCards.card(activity, activity.getString(R.string.cfg_gestures_buttons_card));
+        ConfigCards.add(col2, buttons);
+        for (int n = 1; n <= GestureActions.BUTTON_SLOTS; n++) {
+            final int slot = n;
+            buttons.addView(row(activity, BUTTON_LABELS[n - 1], buttonChoices, new Slot() {
+                @Override public String get() { return GestureActions.buttonAction(activity, slot); }
+                @Override public void set(String a) { Prefs.setClimateButton(activity, slot, a); }
+            }));
+        }
     }
 
-    /** ‹ action › for an N-finger tap, over the actions this car can run. */
-    private static LinearLayout tapRow(Activity a, int fingers, int label) {
-        final List<String> choices = GestureActions.tapChoices(a);
+    private static LinearLayout axisRow(Activity a, int fingers, boolean horizontal, int label, List<String> axes) {
+        return row(a, label, axes, new Slot() {
+            @Override public String get() { return GestureActions.axisFor(a, fingers, horizontal); }
+            @Override public void set(String axis) { GestureActions.setAxisFor(a, fingers, horizontal, axis); }
+        });
+    }
+
+    private static LinearLayout gestureRow(Activity a, int gesture, int label, List<String> choices) {
+        return row(a, label, choices, new Slot() {
+            @Override public String get() { return GestureActions.actionFor(a, gesture); }
+            @Override public void set(String action) { GestureActions.setActionFor(a, gesture, action); }
+        });
+    }
+
+    /** ‹ action › for one gesture or button, over the actions this car can run. */
+    private static LinearLayout row(Activity a, int label, List<String> choices, Slot slot) {
         TextView val = ConfigCards.valueBox(a, "", false);
         Runnable show = () -> {
-            String cur = Prefs.getGestureTap(a, fingers);
+            String cur = slot.get();
             ConfigCards.styleValue(val, actionName(a, cur), GestureActions.NONE.equals(cur));
         };
         show.run();
-        Runnable down = () -> step(a, fingers, choices, -1, show);
-        Runnable up = () -> step(a, fingers, choices, +1, show);
+        Runnable down = () -> step(choices, -1, slot, show);
+        Runnable up = () -> step(choices, +1, slot, show);
         return ConfigCards.stepRow(a, a.getString(label), val, down, up);
     }
 
-    private static void step(Activity a, int fingers, List<String> choices, int dir, Runnable show) {
-        int i = choices.indexOf(Prefs.getGestureTap(a, fingers));
+    private static void step(List<String> choices, int dir, Slot slot, Runnable show) {
+        int i = choices.indexOf(slot.get());
         if (i < 0) i = 0;
         i = (i + dir + choices.size()) % choices.size();
-        Prefs.setGestureTap(a, fingers, choices.get(i));
+        slot.set(choices.get(i));
         show.run();
     }
 
-    static String actionName(Activity a, String id) {
+    /** The name of an action, as Config and the floating panel show it. */
+    public static String actionName(android.content.Context a, String id) {
+        if (GestureActions.haSlot(id) > 0) return a.getString(R.string.gesture_act_ha, GestureActions.haSlot(id));
         switch (id) {
+            case GestureActions.TEMP: return a.getString(R.string.gesture_act_temp);
+            case GestureActions.RULER: return a.getString(R.string.cfg_gestures_climate_ruler);
+            case GestureActions.FAN: return a.getString(R.string.gesture_act_fan);
+            case GestureActions.VOLUME: return a.getString(R.string.gesture_act_volume);
+            case GestureActions.TRACK: return a.getString(R.string.gesture_act_track);
+            case GestureActions.PLAY_PAUSE: return a.getString(R.string.gesture_act_play_pause);
+            case GestureActions.GATE: return a.getString(R.string.gesture_act_gate);
+            case GestureActions.BACK: return a.getString(R.string.gesture_act_back);
+            case GestureActions.SWAP: return a.getString(R.string.gesture_act_swap,
+                com.geely.drivemem.state.CarplayState.phoneName(a));
             case GestureActions.REAR_DEFROST: return a.getString(R.string.gesture_act_rear_defrost);
             case GestureActions.RECIRC: return a.getString(R.string.gesture_act_recirc);
             case GestureActions.PURGE: return a.getString(R.string.gesture_act_purge);
@@ -116,10 +156,5 @@ public final class TelemetryGesturesSection extends LinearLayout {
             case GestureActions.HOME: return a.getString(R.string.gesture_act_home);
             default: return a.getString(R.string.gesture_act_none);
         }
-    }
-
-    private static int indexOf(String[] a, String v) {
-        for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
-        return 0;
     }
 }

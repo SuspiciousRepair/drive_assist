@@ -93,7 +93,11 @@ public class ComfortActivity extends Activity {
     private boolean recircOn = false;
     private android.widget.ImageView windDirIcon;
     private android.widget.ImageView rearDefrostIcon;
-    private android.widget.ImageView rearDefrostBtn;   // the optional third switch tile
+    private android.widget.ImageView rearDefrostBtn;   // a switch tile, when a button slot has it
+    /** The Climate card's switch tiles: what Config > Gestures picked for its
+     * buttons (GestureActions.buttonSlots), and that list as built. */
+    private LinearLayout switchRow;
+    private String switchSlotsAtBuild;
     private int currentWindDir = 0;
     private boolean rearDefrostOn = false;
     // Status sidebar (left edge): connection state only, no
@@ -106,9 +110,10 @@ public class ComfortActivity extends Activity {
     private android.widget.ImageView haStatusIcon, abrpStatusIcon, obd2StatusIcon, dashStatusIcon;
     private LinearLayout statusCluster;
     private android.widget.ImageView cardsDockIcon, statsDockIcon, diaryDockIcon, phoneDockIcon;
-    private android.widget.ImageView dashRecIcon;
-    private TextView dashRecTimer;
-    private View dashRecWrap, dashRecDivider;
+    /** The Climate card's Record tile (the "Dashcam clip" action), when picked. */
+    private LinearLayout dashClipTile;
+    private android.widget.ImageView dashClipIcon;
+    private TextView dashClipTimer;
     private volatile Boolean cachedHas360;
     private volatile com.geely.drivemem.util.Clips.Status cachedDashStatus;
     private volatile String cachedDashMode;
@@ -181,7 +186,11 @@ public class ComfortActivity extends Activity {
     private LinearLayout jumboBar, jumboHeader;
     private android.widget.ImageView jumboArtView;
     private TextView jumboTitleView, jumboArtistView, jumboAlbumView;
-    private final java.util.List<View> lyricsOpenButtons = new java.util.ArrayList<>();   // on the condensed card
+    private final java.util.List<View> lyricsOpenButtons = new java.util.ArrayList<>();
+    // The Play/Pause buttons of the three music cards: each shows what a
+    // touch does now (pause while it plays, play while it does not).
+    private final java.util.List<android.widget.ImageView> playPauseIcons = new java.util.ArrayList<>();
+    private TextView playPauseLabel;   // the large card's word under the icon   // on the condensed card
     // Open or closed: the driver's last choice (shrink or the Lyrics button),
     // kept across tracks and restarts (Prefs.getLyricsOpen).
     private boolean lyricsOpen;
@@ -218,6 +227,7 @@ public class ComfortActivity extends Activity {
     // eye needs a beat.
     private static final long LYRICS_LEAD_MS = 400;
     private static final long LYRICS_TICK_MS = 250;
+    private static final long LYRICS_SLIDE_MS = 350;   // a line moving to the next slot
 
     // Charge card: active session progress or retained completed charge with cost input.
     private LinearLayout chargeCard;
@@ -644,9 +654,12 @@ public class ComfortActivity extends Activity {
         c.addView(askRow);
         Style.gap(c, this, 18);
 
-        // Switch row: recirculation and the window purge, now living with the
-        // climate conversation instead of a separate commands column.
-        LinearLayout switchRow = new LinearLayout(this);
+        // Switch row: at first recirculation and the window purge, living with
+        // the climate conversation instead of a separate commands column. The
+        // owner picks what each tile is (Config > Gestures): the three tiles
+        // with a state are built here in any case, and fillSwitchRow() puts
+        // the picked ones in the row.
+        switchRow = new LinearLayout(this);
         switchRow.setOrientation(LinearLayout.HORIZONTAL);
         recircBtn = iconSwitchTile(R.drawable.ic_hvac_cycle_on, 10);
         recircBtn.setOnClickListener(v -> {
@@ -661,7 +674,6 @@ public class ComfortActivity extends Activity {
                 });
             });
         });
-        switchRow.addView(recircBtn, tileLp(96, 0));
         purgeBtn = iconSwitchTile(R.drawable.ic_window_lower, 7);
         purgeBtn.setOnClickListener(v -> {
             purgeBtn.setEnabled(false);      // the glass takes seconds; one press is one move
@@ -688,10 +700,8 @@ public class ComfortActivity extends Activity {
                 });
             });
         });
-        switchRow.addView(purgeBtn, tileLp(96, 14));
-        // Third tile, only when Config > Elements asks for it: the rear
-        // defroster. Without it the footer icon below shows the state, but
-        // can only turn the defroster off.
+        // The rear defroster. Without its tile the footer icon below shows the
+        // state, but can only turn the defroster off.
         rearDefrostBtn = iconSwitchTile(R.drawable.ic_hvac_rear_defrost, 10);
         rearDefrostBtn.setOnClickListener(v -> {
             final boolean want = !rearDefrostOn;
@@ -705,7 +715,7 @@ public class ComfortActivity extends Activity {
                 });
             });
         });
-        switchRow.addView(rearDefrostBtn, tileLp(96, 14));
+        fillSwitchRow();
         c.addView(switchRow);
         Style.gap(c, this, 18);
 
@@ -842,54 +852,11 @@ public class ComfortActivity extends Activity {
         View spacerBottom = new View(this);
         bar.addView(spacerBottom, new LinearLayout.LayoutParams(0, 0, 1f));
 
-        // Dedicated Camera Record / Stop button (manual long recording, auto-held in keep/).
-        LinearLayout camCol = new LinearLayout(this);
-        camCol.setOrientation(LinearLayout.VERTICAL);
-        camCol.setGravity(Gravity.CENTER_HORIZONTAL);
-        dashRecIcon = new android.widget.ImageView(this);
-        dashRecIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        int camPad = Style.dp(this, 18);
-        dashRecIcon.setPadding(camPad, camPad, camPad, camPad);
-        int camSize = Style.dp(this, 72);
-        dashRecIcon.setLayoutParams(new LinearLayout.LayoutParams(camSize, camSize));
-        dashRecIcon.setOnClickListener(v -> {
-            boolean started = com.geely.drivemem.sensors.DashEvents.toggleManual(this);
-            android.widget.Toast.makeText(this,
-                getString(started ? R.string.clips_manual_started : R.string.clips_manual_stopped),
-                android.widget.Toast.LENGTH_SHORT).show();
-            refreshDashRecButton();
-            refreshDashStatusIcon();
-            ui.removeCallbacks(dashRecTick);
-            ui.postDelayed(dashRecTick, 1000);
-        });
-        camCol.addView(dashRecIcon);
-        dashRecTimer = new TextView(this);
-        dashRecTimer.setTextColor(Style.WARN);
-        dashRecTimer.setTextSize(14f);
-        dashRecTimer.setTypeface(null, android.graphics.Typeface.BOLD);
-        dashRecTimer.setGravity(Gravity.CENTER);
-        dashRecTimer.setVisibility(View.GONE);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tLp.topMargin = Style.dp(this, 4);
-        camCol.addView(dashRecTimer, tLp);
-        dashRecWrap = camCol;
-        bar.addView(camCol, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        dashRecDivider = new View(this);
-        dashRecDivider.setBackgroundColor(Style.TEXT_DIM);
-        dashRecDivider.getBackground().setAlpha(55);
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(Style.dp(this, 44), Style.dp(this, 1));
-        dLp.topMargin = Style.dp(this, 14);
-        dLp.bottomMargin = Style.dp(this, 12);
-        bar.addView(dashRecDivider, dLp);
-
         // Config asks for the PIN itself when it opens (TelemetryActivity.checkGate).
         bar.addView(Style.cogButton(this,
             () -> startActivity(new Intent(this, TelemetryActivity.class))));
 
-        refreshDashRecButton();
+        refreshDashClipTile();
         refreshStatusSidebar();
         return bar;
     }
@@ -960,7 +927,7 @@ public class ComfortActivity extends Activity {
             diaryDockIcon.setBackground(Style.card(mainViewMode == MODE_DIARY ? Style.CARD_ON : 0x00000000, this, 22));
             diaryDockIcon.setColorFilter(mainViewMode == MODE_DIARY ? Style.onFill(Style.CARD_ON) : Style.TEXT_DIM);
         }
-        refreshDashRecButton();
+        refreshDashClipTile();
     }
 
     private boolean isManualCached() {
@@ -999,41 +966,74 @@ public class ComfortActivity extends Activity {
                 dashReadBusy.set(false);
             }
             ui.post(() -> {
-                refreshDashRecButton();
+                refreshDashClipTile();
                 refreshStatusSidebar();
             });
         }, "dash-ui-state").start();
     }
 
-    private void refreshDashRecButton() {
-        if (dashRecWrap == null || dashRecIcon == null) return;
-        boolean show = Boolean.TRUE.equals(cachedHas360)
-            && Prefs.getDashcamManualBtn(this)
-            && !ValetSession.isActive(this);
-        dashRecWrap.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (dashRecDivider != null) dashRecDivider.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (!show) return;
+    /** The Record tile: a manual long recording, held in keep/. One tap
+     * starts it, the next stops it; while it runs the tile shows the stop
+     * square and the time. */
+    private View dashClipTile() {
+        if (dashClipTile == null) {
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(Style.tile(this));
+            dashClipIcon = new android.widget.ImageView(this);
+            dashClipIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            t.addView(dashClipIcon, new LinearLayout.LayoutParams(Style.dp(this, 48), Style.dp(this, 48)));
+            dashClipTimer = new TextView(this);
+            dashClipTimer.setTextColor(Style.ACCENT);
+            dashClipTimer.setTextSize(20f);
+            dashClipTimer.setTypeface(null, android.graphics.Typeface.BOLD);
+            dashClipTimer.setGravity(Gravity.CENTER);
+            dashClipTimer.setVisibility(View.GONE);
+            t.addView(dashClipTimer);
+            t.setOnClickListener(v -> {
+                boolean started = com.geely.drivemem.sensors.DashEvents.toggleManual(this);
+                android.widget.Toast.makeText(this,
+                    getString(started ? R.string.clips_manual_started : R.string.clips_manual_stopped),
+                    android.widget.Toast.LENGTH_SHORT).show();
+                refreshDashClipTile();
+                refreshDashStatusIcon();
+                ui.removeCallbacks(dashRecTick);
+                ui.postDelayed(dashRecTick, 1000);
+            });
+            dashClipTile = t;
+        }
+        refreshDashClipTile();
+        return dashClipTile;
+    }
 
+    private void refreshDashClipTile() {
+        if (dashClipIcon == null) return;
         boolean active = isManualCached();
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dashClipIcon.setImageResource(active ? R.drawable.ic_stop_square : R.drawable.ic_dashcam);
+        // The accent, as on the status camera: no red for recording.
+        dashClipIcon.setColorFilter(active ? Style.ACCENT : Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        ViewGroup.LayoutParams lp = dashClipIcon.getLayoutParams();
+        lp.width = lp.height = Style.dp(this, active ? 30 : 48);
+        dashClipIcon.setLayoutParams(lp);
         if (active) {
-            bg.setColor((Style.WARN & 0x00FFFFFF) | 0x35000000);
-            bg.setStroke(Style.dp(this, 2), Style.WARN);
-            dashRecIcon.setImageResource(R.drawable.ic_stop_square);
-            dashRecIcon.setColorFilter(Style.WARN);
             long since = manualSinceCached();
             long sec = since > 0 ? Math.max(0L, (System.currentTimeMillis() - since) / 1000L) : 0L;
-            dashRecTimer.setText(com.geely.drivemem.services.DashcamStatusIcon.formatTimer(sec));
-            dashRecTimer.setVisibility(View.VISIBLE);
+            dashClipTimer.setText(com.geely.drivemem.services.DashcamStatusIcon.formatTimer(sec));
+            dashClipTimer.setVisibility(View.VISIBLE);
         } else {
-            bg.setColor(Style.CARD_HI);
-            bg.setStroke(Style.dp(this, 1), Style.tileStrokeColor());
-            dashRecIcon.setImageResource(R.drawable.ic_dashcam);
-            dashRecIcon.setColorFilter(Style.TEXT);
-            dashRecTimer.setVisibility(View.GONE);
+            dashClipTimer.setVisibility(View.GONE);
         }
-        dashRecIcon.setBackground(bg);
+    }
+
+    /** Pure: the status camera's colour, one hue and no red. The full
+     * accent while a clip is written; a washed-out accent while the
+     * cameras are on and nothing is written (armed), like the empty part
+     * of the battery; dim when the cameras are paused in Park. */
+    static int dashStatusTint(boolean writing, boolean paused, int accent, int dim) {
+        if (writing) return accent;
+        if (paused) return dim;
+        return (accent & 0x00FFFFFF) | 0x73000000;   // 45 % of the accent
     }
 
     private boolean refreshDashStatusIcon() {
@@ -1054,8 +1054,7 @@ public class ComfortActivity extends Activity {
         dashStatusIcon.setVisibility(View.VISIBLE);
         boolean writing = manual || (st != null && st.isWriting());
         boolean paused = !writing && st != null && st.isPausedPark();
-        int tint = writing ? 0xFFE53935 : (paused ? Style.TEXT_DIM : Style.ACCENT);
-        dashStatusIcon.setColorFilter(tint);
+        dashStatusIcon.setColorFilter(dashStatusTint(writing, paused, Style.ACCENT, Style.TEXT_DIM));
         return true;
     }
 
@@ -1429,9 +1428,9 @@ public class ComfortActivity extends Activity {
 
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        // "⏯"/"⏭" are icons, not prose — same convention as ❄/☀/⚡.
-        btnRow.addView(mediaTile("⏯", MusicState::playPause), tileLp(76, 0));
-        btnRow.addView(mediaTile("⏭", MusicState::next), tileLp(76, 14));
+        btnRow.addView(iconTile(R.drawable.ic_media_prev, MusicState::previous), tileLp(76, 0));
+        btnRow.addView(playPauseTile(), tileLp(76, 14));
+        btnRow.addView(iconTile(R.drawable.ic_media_next, MusicState::next), tileLp(76, 14));
         android.widget.ImageView lyr = new android.widget.ImageView(this);
         lyr.setImageResource(R.drawable.ic_lyrics);
         lyr.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
@@ -1614,28 +1613,21 @@ public class ComfortActivity extends Activity {
 
         LinearLayout btnBand = new LinearLayout(this);
         btnBand.setOrientation(LinearLayout.HORIZONTAL);
-        btnBand.addView(turboStyleHalf(getString(R.string.music_play_label), "⏯", MusicState::playPause),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        View divider = new View(this);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(Style.dp(this, 1), ViewGroup.LayoutParams.MATCH_PARENT);
         divLp.topMargin = Style.dp(this, 14); divLp.bottomMargin = Style.dp(this, 14);
-        divider.setBackgroundColor(Style.TEXT_DIM);
-        divider.getBackground().setAlpha(60);
-        btnBand.addView(divider, divLp);
-        btnBand.addView(turboStyleHalf(getString(R.string.music_skip_label), "⏭", MusicState::next),
+        btnBand.addView(iconHalf(getString(R.string.music_prev_label), R.drawable.ic_media_prev, MusicState::previous),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        View divider2 = new View(this);
-        divider2.setBackgroundColor(Style.TEXT_DIM);
-        divider2.getBackground().setAlpha(60);
+        btnBand.addView(bandDivider(), new LinearLayout.LayoutParams(divLp));
+        LinearLayout playHalf = iconHalf(getString(R.string.music_play_label), R.drawable.ic_media_play, MusicState::playPause);
+        playPauseIcons.add((android.widget.ImageView) playHalf.getChildAt(0));
+        playPauseLabel = (TextView) playHalf.getChildAt(1);
+        btnBand.addView(playHalf, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        btnBand.addView(bandDivider(), new LinearLayout.LayoutParams(divLp));
+        btnBand.addView(iconHalf(getString(R.string.music_skip_label), R.drawable.ic_media_next, MusicState::next),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View divider2 = bandDivider();
         btnBand.addView(divider2, new LinearLayout.LayoutParams(divLp));
-        LinearLayout lyrHalf = turboStyleHalf(getString(R.string.music_lyrics_label), "", this::openLyrics);
-        // An icon, not a glyph: there is no lyrics character.
-        TextView glyphSlot = (TextView) lyrHalf.getChildAt(0);
-        lyrHalf.removeView(glyphSlot);
-        android.widget.ImageView lyrIcon = new android.widget.ImageView(this);
-        lyrIcon.setImageResource(R.drawable.ic_lyrics);
-        lyrIcon.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
-        lyrHalf.addView(lyrIcon, 0, new LinearLayout.LayoutParams(Style.dp(this, 40), Style.dp(this, 40)));
+        LinearLayout lyrHalf = iconHalf(getString(R.string.music_lyrics_label), R.drawable.ic_lyrics, this::openLyrics);
         lyricsOpenButtons.add(lyrHalf);
         lyricsOpenButtons.add(divider2);
         btnBand.addView(lyrHalf, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1731,15 +1723,13 @@ public class ComfortActivity extends Activity {
         slots.setPadding(padH, 0, padH, 0);
         for (int i = 0; i < lyricSlots.length; i++) {
             TextView t = new TextView(this);
-            boolean now = i == LYRIC_NOW_SLOT;
-            t.setTextSize(now ? 44 : 32);
+            t.setTextSize(lyricSlotSp(i));
             t.setTextColor(Style.TEXT);
             t.setTypeface(null, android.graphics.Typeface.BOLD);
             t.setLines(2);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            // Sung: faint. Now: full. Coming: half.
-            t.setAlpha(i < LYRIC_NOW_SLOT ? 0.35f : now ? 1f : 0.6f);
+            t.setAlpha(lyricSlotAlpha(i));
             t.setPadding(0, Style.dp(this, 8), 0, Style.dp(this, 8));
             lyricSlots[i] = t;
             slots.addView(t);
@@ -1772,11 +1762,12 @@ public class ComfortActivity extends Activity {
         jumboBar.setOrientation(LinearLayout.HORIZONTAL);
         int pad = Style.dp(this, 26);
         jumboBar.setPadding(pad, Style.dp(this, 8), pad, pad);
-        // "⏯"/"⏭" are icons, not prose -- same tiles as the small card.
+        // The same tiles as the small card.
         // Closing shrinks the card back, so it wears the "make it small"
         // sign (two arrows pointing in), not a close ✕.
-        jumboBar.addView(mediaTile("⏯", MusicState::playPause), tileLp(88, 0));
-        jumboBar.addView(mediaTile("⏭", MusicState::next), tileLp(88, 14));
+        jumboBar.addView(iconTile(R.drawable.ic_media_prev, MusicState::previous), tileLp(88, 0));
+        jumboBar.addView(playPauseTile(), tileLp(88, 14));
+        jumboBar.addView(iconTile(R.drawable.ic_media_next, MusicState::next), tileLp(88, 14));
         jumboBar.addView(iconTile(R.drawable.ic_lyrics_collapse, () -> setLyricsOpen(false)), tileLp(88, 14));
         outer.addView(jumboBar);
         paintJumbo();
@@ -1845,7 +1836,43 @@ public class ComfortActivity extends Activity {
         return g;
     }
 
-    // An icon tile with the same shell as mediaTile().
+    // The Play/Pause tile: its icon follows the player (refreshPlayPause).
+    private android.widget.ImageView playPauseTile() {
+        android.widget.ImageView v = iconTile(
+            MusicState.playing() ? R.drawable.ic_media_pause : R.drawable.ic_media_play, MusicState::playPause);
+        playPauseIcons.add(v);
+        return v;
+    }
+
+    // Pause while it plays, Play while it does not: what a touch does now.
+    private void refreshPlayPause() {
+        boolean playing = MusicState.playing();
+        for (android.widget.ImageView v : playPauseIcons)
+            v.setImageResource(playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play);
+        if (playPauseLabel != null)
+            playPauseLabel.setText(playing ? R.string.music_pause_label : R.string.music_play_label);
+    }
+
+    // One button of the large card's band: an icon over a small word.
+    private LinearLayout iconHalf(String label, int drawableRes, Runnable onClick) {
+        LinearLayout half = turboStyleHalf(label, "", onClick);
+        half.removeViewAt(0);   // the glyph slot: these are drawn icons
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(drawableRes);
+        icon.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        half.addView(icon, 0, new LinearLayout.LayoutParams(Style.dp(this, 40), Style.dp(this, 40)));
+        return half;
+    }
+
+    private View bandDivider() {
+        View d = new View(this);
+        d.setBackgroundColor(Style.TEXT_DIM);
+        d.getBackground().setAlpha(60);
+        return d;
+    }
+
+    // An icon tile with the same shell as the ask/switch tiles, and a plain
+    // Runnable: these buttons do not belong to the ruler.
     private android.widget.ImageView iconTile(int drawableRes, Runnable onClick) {
         android.widget.ImageView v = new android.widget.ImageView(this);
         v.setImageResource(drawableRes);
@@ -2012,12 +2039,51 @@ public class ComfortActivity extends Activity {
     // The line sung now (-1: none yet) in the second slot, the one before it
     // above, the next two below. Before the first line the now-slot holds a
     // note, so the first two lines show as coming.
-    private void showLyricLines(Lrc lines, int now) {
+    // `step` is how far the song moved since the last draw. One line up or
+    // down: each line glides from the slot it was in to its new one, growing
+    // or fading on the way. Anything else (a new song, a seek): no motion.
+    private void showLyricLines(Lrc lines, int now, int step) {
         for (int s = 0; s < lyricSlots.length; s++) {
             int i = now - LYRIC_NOW_SLOT + s;
             String text = (s == LYRIC_NOW_SLOT && now < 0) ? "\u266A" : lines == null ? "" : lines.display(i);
             lyricSlots[s].setText(text);
         }
+        boolean slide = (step == 1 || step == -1) && lyricSlots[0].getHeight() > 0;
+        for (int s = 0; s < lyricSlots.length; s++) {
+            TextView t = lyricSlots[s];
+            t.animate().cancel();
+            int from = s + step;   // the slot this line was in
+            boolean inside = slide && from >= 0 && from < lyricSlots.length;
+            float dy = 0, scale = 1, alpha = lyricSlotAlpha(s);
+            if (inside) {
+                TextView f = lyricSlots[from];
+                dy = (f.getTop() + f.getHeight() / 2f) - (t.getTop() + t.getHeight() / 2f);
+                scale = lyricSlotSp(from) / lyricSlotSp(s);
+                alpha = lyricSlotAlpha(from);
+            } else if (slide) {   // a new line: it comes in from outside the slots
+                dy = step * t.getHeight();
+                alpha = 0;
+            }
+            t.setPivotX(0);
+            t.setPivotY(t.getHeight() / 2f);
+            t.setTranslationY(dy);
+            t.setScaleX(scale);
+            t.setScaleY(scale);
+            t.setAlpha(alpha);
+            if (slide)
+                t.animate().translationY(0).scaleX(1).scaleY(1).alpha(lyricSlotAlpha(s))
+                    .setDuration(LYRICS_SLIDE_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    // Sung: faint. Now: full. Coming: half.
+    private static float lyricSlotAlpha(int slot) {
+        return slot < LYRIC_NOW_SLOT ? 0.35f : slot == LYRIC_NOW_SLOT ? 1f : 0.6f;
+    }
+
+    private static float lyricSlotSp(int slot) {
+        return slot == LYRIC_NOW_SLOT ? 44 : 32;
     }
 
     private boolean lyricsWanted() {
@@ -2078,7 +2144,7 @@ public class ComfortActivity extends Activity {
                 lyricsResetIcon.setVisibility(lyricsSyncing && !syncNow.isEmpty() ? View.VISIBLE : View.GONE);
             if (lines == null && lyricsTickLines != null) {   // a new track, lines on the way
                 lyricsTickLines = null;
-                showLyricLines(null, 0);   // blank slots
+                showLyricLines(null, 0, 0);   // blank slots
             }
             if (lines != null) {
                 if (lines != lyricsTickLines) plainIndex = 0;   // a new song starts at its first line
@@ -2092,9 +2158,10 @@ public class ComfortActivity extends Activity {
                     i = plainIndex;   // plain lyrics: where the driver's taps left them
                 }
                 if (lines != lyricsTickLines || i != lyricIndex) {
+                    int step = lines == lyricsTickLines && lyricIndex != Integer.MIN_VALUE ? i - lyricIndex : 0;
                     lyricsTickLines = lines;
                     lyricIndex = i;
-                    if (lyricsSyncing) showSyncList(lines, i); else showLyricLines(lines, i);
+                    if (lyricsSyncing) showSyncList(lines, i); else showLyricLines(lines, i, step);
                 }
             }
             ui.postDelayed(this, LYRICS_TICK_MS);
@@ -2621,18 +2688,6 @@ public class ComfortActivity extends Activity {
         return new java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(new java.util.Date(ms));
     }
 
-    // Generic glyph tile — same shell as the ask/switch tiles, but a plain
-    // Runnable instead of iconTile()'s hardcoded comfortRuler.tap(), since
-    // these two buttons don't belong to the ruler.
-    private TextView mediaTile(String glyph, Runnable onClick) {
-        TextView t = new TextView(this);
-        t.setText(glyph); t.setTextColor(Style.TEXT); t.setTextSize(30);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(Style.tile(this));
-        t.setOnClickListener(v -> onClick.run());
-        return t;
-    }
-
     // Fetches album art on a background thread (java.net — HA's own signed
     // URL, same trusted host the OTA apk comes from, no library needed for
     // one occasional small image) and swaps it in on the UI thread. Skipped
@@ -2813,6 +2868,34 @@ public class ComfortActivity extends Activity {
         int pad = Style.dp(this, padDp);
         v.setPadding(pad, pad, pad, pad);
         v.setBackground(Style.tile(this));
+        return v;
+    }
+
+    /** Puts the picked tiles in the Climate card's switch row, in order. */
+    private void fillSwitchRow() {
+        java.util.List<String> slots = com.geely.drivemem.gesture.GestureActions.buttonSlots(this);
+        switchSlotsAtBuild = slots.toString();
+        switchRow.removeAllViews();
+        for (String action : slots) {
+            switchRow.addView(actionTile(action), tileLp(96, switchRow.getChildCount() == 0 ? 0 : 14));
+        }
+        switchRow.setVisibility(slots.isEmpty() ? View.GONE : View.VISIBLE);
+        setRearDefrost(rearDefrostOn);   // its footer icon shows only while its tile is not in the row
+    }
+
+    /** The tile of one action: the four with a state of their own, else a
+     * plain tile that runs the action (the same code as a finger gesture). */
+    private View actionTile(String action) {
+        switch (action) {
+            case com.geely.drivemem.gesture.GestureActions.RECIRC: return recircBtn;
+            case com.geely.drivemem.gesture.GestureActions.PURGE: return purgeBtn;
+            case com.geely.drivemem.gesture.GestureActions.REAR_DEFROST: return rearDefrostBtn;
+            case com.geely.drivemem.gesture.GestureActions.DASHCAM_CLIP: return dashClipTile();
+            default: break;
+        }
+        android.widget.ImageView v = iconSwitchTile(com.geely.drivemem.gesture.GestureActions.icon(action), 24);
+        v.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+        v.setOnClickListener(view -> com.geely.drivemem.gesture.GestureActions.runAction(this, action));
         return v;
     }
 
@@ -3033,6 +3116,7 @@ public class ComfortActivity extends Activity {
         ui.post(() -> {
             boolean available = ComfortCardVisibility.showMusicCard(title, ValetSession.isActive(this));
             if (musicCard != null) musicCard.setVisibility(available ? View.VISIBLE : View.GONE);
+            refreshPlayPause();
             if (available) {
                 showMusicText(title, artist);
                 showMusicArt();
@@ -3652,6 +3736,11 @@ public class ComfortActivity extends Activity {
         // build of this screen, same as a theme change
         if (Prefs.getTurboEnabled(this) != turboEnabledAtBuild) { recreate(); return; }
         if (!turboSlotsFromPrefs().equals(turboSlotsAtBuild)) { recreate(); return; }
+        // The Climate card's buttons changed in Config (or Valet Mode did): the row only.
+        if (switchRow != null
+                && !com.geely.drivemem.gesture.GestureActions.buttonSlots(this).toString().equals(switchSlotsAtBuild)) {
+            fillSwitchRow();
+        }
         if (Prefs.getDriveCardEnabled(this) != driveCardEnabledAtBuild) { recreate(); return; }
         setRearDefrost(rearDefrostOn);   // the tile's Config switch may have changed
         // Same mistake as the skyline comment above describes, made fresh:
@@ -3709,6 +3798,7 @@ public class ComfortActivity extends Activity {
         // (QuickButtons); the hub does not replay, so show its values now.
         quickButtons.refresh();
         MusicState.setListener(musicListener);
+        refreshPlayPause();
         // Same "changed while paused" re-check as the gate, and the same
         // reason: a track can start or end while the screen is off.
         boolean nowMusicAvailable = ComfortCardVisibility.showMusicCard(MusicState.title(), ValetSession.isActive(this));
@@ -3962,11 +4052,10 @@ public class ComfortActivity extends Activity {
     private void setRearDefrost(boolean on) {
         rearDefrostOn = on;
         if (rearDefrostIcon == null || rearDefrostBtn == null) return;
-        // One place shows it: the tile when Config > Elements turned it on,
-        // else the small footer icon, which is there only while it is on.
-        // Read here, not cached: onResume calls this after a Config change.
-        boolean tile = Prefs.getRearDefrostTile(this);
-        rearDefrostBtn.setVisibility(tile ? View.VISIBLE : View.GONE);
+        // One place shows it: the tile when a button slot has it (Config >
+        // Gestures), else the small footer icon, which is there only while it
+        // is on.
+        boolean tile = rearDefrostBtn.getParent() != null;
         rearDefrostIcon.setVisibility(!tile && on ? View.VISIBLE : View.GONE);
         int accent = Style.FOLLOW_AMBIENT ? lastAmbient : Style.ACCENT;
         if (accent == 0) accent = Style.ACCENT;

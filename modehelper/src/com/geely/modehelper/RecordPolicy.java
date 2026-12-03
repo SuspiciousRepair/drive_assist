@@ -108,10 +108,15 @@ final class RecordPolicy {
 
     /** True when DashRecorder should be running (EVS attached + encoder active).
      * In Events mode with Park monitoring OFF, pauses after 30 s in Park to save CPU/heat,
-     * unless a manual long recording is active. */
+     * unless a manual long recording is active.
+     * `lightWanted` ("Sun and cameras" is picked): the cameras run in every
+     * mode, also Off and in Park, so the light level can be read. What is
+     * written does not change ({@link #shouldWrite}): with the dashcam Off
+     * nothing is written. */
     static boolean shouldRunRecorder(String mode, boolean manualActive,
-                                     boolean parkSettled, boolean parkedMonitoring) {
-        if (manualActive) return true;
+                                     boolean parkSettled, boolean parkedMonitoring,
+                                     boolean lightWanted) {
+        if (manualActive || lightWanted) return true;
         if (MODE_OFF.equals(mode)) return false;
         if (MODE_EVENTS.equals(mode) && parkSettled && !parkedMonitoring) return false;
         return true;
@@ -133,6 +138,8 @@ final class RecordPolicy {
         if (segOpen) return "recording";
         if (motionWanted) return "watching";
         if (MODE_EVENTS.equals(mode)) return "standby";
+        // Off, and still running: the cameras are on only to read the light.
+        if (MODE_OFF.equals(mode)) return "light";
         return "stopped";
     }
 }

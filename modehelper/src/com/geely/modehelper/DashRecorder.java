@@ -254,12 +254,68 @@ public final class DashRecorder {
      * park-state update. The encoder thread acts on it at the next key frame. */
     public void setMotionWatch(boolean on) { motionWanted = on; }
 
+    // The light level of the cameras' picture, for Drive Assist's "Follow
+    // the light" (LightMeter). It rides on the same key frame decoder: with
+    // a parked motion watch each analysed frame gives it for free; with
+    // none, a decoder of its own takes one key frame every
+    // LightMeter.EVERY_MS. A decoder that fails is given up until the watch
+    // is switched off and on again: the light is a nicety, the clips are not.
+    private volatile KeyframeMotion.LightSink lightSink;
+    private boolean lightOnly;                    // encoder thread only: `motion` reads light, no motion
+    private boolean lightBroken;                  // encoder thread only
+    private long lightOfferedMs;                  // encoder thread only
+    private volatile long lightSentMs;            // decoder thread
+
+    /** Light readings on (a sink) or off (null); ModeHelperService calls
+     * this on every SET_MODE that names the day/night schedule. */
+    public void setLightWatch(KeyframeMotion.LightSink sink) { lightSink = sink; }
+
+    // Decoder thread: at most one reading every LightMeter.EVERY_MS.
+    private void lightLevel(int level) {
+        KeyframeMotion.LightSink sink = lightSink;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (sink == null || !LightMeter.due(lightSentMs, now)) return;
+        lightSentMs = now;
+        sink.onLight(level);
+    }
+
     // Encoder thread, for each key frame.
     private void motionFrame(MediaFormat outFmt, ByteBuffer buf, MediaCodec.BufferInfo info) {
         if (!motionWanted) motionBroken = false;       // a new Park stay tries again
-        if (motionWanted && !motionBroken && motion == null && outFmt != null) {
+        boolean wantMotion = motionWanted && !motionBroken;
+        boolean wantLight = lightSink != null;
+        if (!wantLight) lightBroken = false;
+        // The decoder that is open is of the other kind: close it, the
+        // right one opens below.
+        if (motion != null && lightOnly == wantMotion) stopMotion();
+        if (!wantMotion && wantLight && !lightBroken && motion == null && outFmt != null) {
+            try {
+                motion = new KeyframeMotion(outFmt, W, H, null, this::lightLevel);
+                lightOnly = true;
+                lightOfferedMs = 0;
+                Log.i(TAG, "light: reading the cameras' light level");
+            } catch (Throwable t) {
+                Log.w(TAG, "light: could not start: " + t);
+                lightBroken = true;
+            }
+        }
+        if (lightOnly && motion != null) {
+            if (!wantLight) { stopMotion(); return; }
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (!LightMeter.due(lightOfferedMs, now)) return;
+            lightOfferedMs = now;
+            motion.offer(buf, info.offset, info.size, info.presentationTimeUs);
+            if (motion.stalled()) {
+                Log.w(TAG, "light: " + MotionStall.LIMIT + " key frames with no picture, giving up");
+                lightBroken = true;
+                stopMotion();
+            }
+            return;
+        }
+        if (wantMotion && motion == null && outFmt != null) {
             try {
                 motionEvent = false;
+                lightOnly = false;
                 motion = new KeyframeMotion(outFmt, W, H, new KeyframeMotion.Listener() {
                     @Override public void onEventStarted(int changed) {
                         motionEvent = true;
@@ -270,7 +326,7 @@ public final class DashRecorder {
                         motionEvent = false;
                         Log.i(TAG, "motion: event ended");
                     }
-                });
+                }, this::lightLevel);
                 Log.i(TAG, "motion: watching, recording only on motion");
             } catch (Throwable t) {
                 Log.w(TAG, "motion: could not start, recording all the time until Park is left: " + t);
@@ -295,7 +351,8 @@ public final class DashRecorder {
         motion.close();
         motion = null;
         motionEvent = false;
-        Log.i(TAG, "motion: stopped watching");
+        Log.i(TAG, lightOnly ? "light: stopped reading" : "motion: stopped watching");
+        lightOnly = false;
     }
 
     /** Close the open segment NOW, without waiting for a key frame, and
@@ -793,8 +850,11 @@ public final class DashRecorder {
             int gb = ctx.getSharedPreferences("modehelper", Context.MODE_PRIVATE)
                 .getInt("dashcam_limit_gb", DEFAULT_BUDGET_GB);
             long budgetBytes = Math.max(1, gb) * 1024L * 1024 * 1024;
+            // The short Car Diary clips are in the same queue (DiaryClipTrimmer
+            // in Drive Assist writes them beside dashcam/).
+            File diary = new File(dir().getParentFile(), "diary_clips");
             for (String name : SegmentFiles.evict(dir(), keepDir(), budgetBytes,
-                                                  System.currentTimeMillis()))
+                                                  System.currentTimeMillis(), diary))
                 Log.i(TAG, "dashcam: budget dropped " + name);
         } catch (Throwable t) { Log.w(TAG, "dashcam: budget: " + t); }
     }

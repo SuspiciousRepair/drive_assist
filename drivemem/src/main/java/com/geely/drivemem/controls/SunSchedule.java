@@ -11,13 +11,17 @@ import com.geely.drivemem.util.Prefs;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** "Follow the car" / "Follow the sun" (Config > Appearance > Day and night).
+/** "Follow the car" / "Follow the sun" / "Follow the light" (Config >
+ * Appearance > Day and night).
  *
  * The car has its own day/night choice: Light, Dark, or a schedule with two
  * clock times (06:30 and 18:00 as shipped). This switch does not touch that
  * choice. It only decides which two times the schedule uses:
  *  - follow the car: the car's own times;
- *  - follow the sun: sunrise and sunset where the car is.
+ *  - follow the sun: sunrise and sunset where the car is;
+ *  - follow the light: the sun's times, and dark too while the 360 cameras
+ *    see little light around the car (a garage, a tunnel, a storm, a late
+ *    dawn). The cameras never make a night light. See {@link #darkPlace}.
  * A car set to fixed Light or Dark ignores the times either way.
  *
  * Nothing is timed here. The car does the switching itself, from the two
@@ -36,8 +40,34 @@ public final class SunSchedule {
     static final String KEY_LIGHT = "control_board_manu_holo_start_time";
     static final String KEY_DARK = "control_board_manu_dark_start_time";
 
+    /** The three choices of the screen. */
+    public static final int CAR = 0, SUN = 1, LIGHT = 2;
+
+    /** The choice in use. A saved "light" on a car that does not say it
+     * has the 360 cameras (a backup from another car) counts as "sun". */
+    public static int choice(Context ctx) {
+        return !Prefs.getSunSchedule(ctx) ? CAR : cameraOn(ctx) ? LIGHT : SUN;
+    }
+
+    /** Whether the car can follow the light at all: it must say it has the
+     * 360 cameras (util/CarCaps). The tile is shown only then. */
+    public static boolean canFollowLight(Context ctx) {
+        try { return com.geely.drivemem.util.CarCaps.hasCameras(com.geely.drivemem.util.CarCaps.read(ctx)); }
+        catch (Throwable t) { return false; }
+    }
+
+    /** Whether the cameras' light is used: picked, and the car has them. */
+    public static boolean cameraOn(Context ctx) {
+        return Prefs.getSunCamera(ctx) && canFollowLight(ctx);
+    }
+
     /** Saves the choice and applies it at once. */
-    public static void set(Context ctx, boolean sun) {
+    public static void set(Context ctx, int choice) {
+        Prefs.setSunCamera(ctx, choice == LIGHT);
+        set(ctx, choice != CAR);
+    }
+
+    private static void set(Context ctx, boolean sun) {
         // Going to the sun: the settings still hold the car's own times.
         // Remember them, to show on the "Follow the car" tile.
         if (sun && !Prefs.getSunSchedule(ctx)) {
@@ -92,12 +122,57 @@ public final class SunSchedule {
      * and cheap: modehelper writes a time only when it changed. */
     public static void sync(Context ctx) {
         try {
-            if (!Prefs.getSunSchedule(ctx)) { HelperSync.nightFollowCar(ctx); return; }
+            if (!Prefs.getSunSchedule(ctx)) {
+                HelperSync.nightFollowCar(ctx);
+                darkPlace(ctx, false);
+                return;
+            }
             // No place yet, or no sunrise or sunset here now (polar): the
             // times stay as they are.
             String[] t = sunTimes(ctx);
-            if (t != null) HelperSync.nightSchedule(ctx, t[0], t[1]);
+            boolean camera = cameraOn(ctx);
+            com.geely.drivemem.car.CameraLight.expire(ctx);
+            if (t != null) HelperSync.nightSchedule(ctx, t[0], t[1], camera);
+            darkPlace(ctx, camera && com.geely.drivemem.car.CameraLight.dark());
         } catch (Throwable t) { Log.w(CarAccess.TAG, "sun schedule: " + t); }
+    }
+
+    /** The car's own choice of look (car property, read and write): fixed
+     * Light, fixed Dark, or its schedule. See docs/field-catalog.md. */
+    static final int THEME_MODE = 557875221;
+    static final int THEME_DARK = 0x20150102, THEME_SCHEDULE = 0x20150105;
+
+    /** A dark place by day: the car is set to its Dark look, and back to
+     * its schedule when the cameras see light again. The schedule's two
+     * times are not touched. A pref remembers that the Dark is ours, so a
+     * Dark that the driver picked in the car is never taken away. */
+    private static void darkPlace(Context ctx, boolean dark) {
+        boolean ours = Prefs.getSunCameraDark(ctx);
+        if (!dark && !ours) return;                      // the usual case: nothing to read
+        final CarAccess car = com.geely.drivemem.car.CarActor.get(ctx).rawAccess();
+        if (car == null) return;
+        Integer now = car.readIntRaw(THEME_MODE, 0);
+        if (now == null) return;                         // no answer: again at the next sync
+        Integer write = themeWrite(dark, ours, now);
+        if (write != null && !car.setIntRaw(THEME_MODE, 0, write)) return;
+        boolean oursNow = oursAfter(dark, ours, now);
+        if (oursNow != ours) Prefs.setSunCameraDark(ctx, oursNow);
+    }
+
+    /** Pure: the value to write to {@link #THEME_MODE}, or null for no
+     * write. Dark only over the schedule; the schedule back only over a
+     * Dark that is ours. */
+    static Integer themeWrite(boolean dark, boolean ours, int now) {
+        if (dark) return now == THEME_SCHEDULE ? Integer.valueOf(THEME_DARK) : null;
+        return ours && now == THEME_DARK ? Integer.valueOf(THEME_SCHEDULE) : null;
+    }
+
+    /** Pure: whether the car's Dark is ours after {@link #themeWrite}. A
+     * Dark found with no mark is the driver's; a mark with the car no
+     * longer on Dark means the driver picked something else. */
+    static boolean oursAfter(boolean dark, boolean ours, int now) {
+        if (!dark) return false;
+        return now == THEME_SCHEDULE || (ours && now == THEME_DARK);
     }
 
     /** {lat, lon}: the hub's fix, else the last place the sun was worked out

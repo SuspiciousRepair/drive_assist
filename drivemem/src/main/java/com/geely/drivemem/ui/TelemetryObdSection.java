@@ -104,6 +104,16 @@ public final class TelemetryObdSection extends LinearLayout {
         obdLines.add(fieldLine("Current", ObdHub.get(ObdHub.PACK_A), "A"));
         obdLines.add(fieldLine("Power", ObdHub.get(ObdHub.POWER_KW), "kW"));
         obdLines.add(fieldLine("Battery temp", ObdHub.get(ObdHub.BATT_TEMP_C), "°C"));
+        obdLines.add(fieldLine("Battery SOC (BMS)", ObdHub.get(ObdHub.SOC_REAL), "%"));
+        obdLines.add(fieldLine("Cell max", ObdHub.get(ObdHub.CELL_V_MAX), "V"));
+        obdLines.add(fieldLine("Cell min", ObdHub.get(ObdHub.CELL_V_MIN), "V"));
+        obdLines.add(fieldLine("Cell temp max", ObdHub.get(ObdHub.CELL_TEMP_MAX_C), "°C"));
+        obdLines.add(fieldLine("Cell temp min", ObdHub.get(ObdHub.CELL_TEMP_MIN_C), "°C"));
+        obdLines.add(fieldLine("Charge limit", ObdHub.get(ObdHub.CHARGE_LIMIT_KW), "kW"));
+        obdLines.add(fieldLine("Discharge limit", ObdHub.get(ObdHub.DISCHARGE_LIMIT_KW), "kW"));
+        obdLines.add(fieldLine("Charge socket temp", ObdHub.get(ObdHub.SOCKET_TEMP_C), "°C"));
+        obdLines.add(fieldLine("Lifetime charged", ObdHub.get(ObdHub.AH_CHARGED), "Ah"));
+        obdLines.add(fieldLine("Lifetime discharged", ObdHub.get(ObdHub.AH_DISCHARGED), "Ah"));
         Object src = hub != null ? hub.get(EnergyHub.SOURCE).value : null;
         obdLines.add("Energy source: " + (src != null ? src : "estimate (SoC)"));
         setDebugLines(obdFields, obdLines);

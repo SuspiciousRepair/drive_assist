@@ -37,6 +37,7 @@ not from any Settings UI) write a plain-text file to
 | `abrp-attempt.log` | `AbrpUploader` | Capped at 5 MB, same self-rotation. |
 | `can-events.log` | `CanEventLog` — Car data (CAN): the app's connection to the CAN reader, modehelper's reports on it (started and why, failed), and each trip that ended with no split, and why | Capped at 1 MB, same self-rotation. Only changes are written. |
 | `car-events.log` | `LockEventLog` — when the car was locked and unlocked; `HelperEvents` — ModeHelper's lines: the car's own day/night message to the cluster, and what ModeHelper sent the cluster after each car start (`cluster: …`) | Capped at 1 MB, same self-rotation. Lock lines: only changes are written. Cluster lines: two at every car start (15 s and 90 s), even when nothing changed, and one each time the car sends its day/night message. |
+| `screen-temp.tsv` | `ScreenTempHub` — the head unit screen's temperature as the car gives it (raw number, unit not known yet), with the outside temperature | Capped at 1 MB, then it moves to `screen-temp.prev.tsv`. Only changes are written, at most one line a minute. |
 
 All are read with `adb pull` after reproducing whatever is being diagnosed;
 neither uploads anywhere.

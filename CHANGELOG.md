@@ -2,6 +2,128 @@
 
 ## [Unreleased]
 
+## [v0.13.2] — 2026-12-02
+
+### Changed
+- **Record is no longer on the left bar.** The button that starts a long
+  recording by hand moved out of the bar. Pick **Dashcam clip** for a
+  Climate card button or a finger gesture in **Config → Gestures**; the
+  card button shows the time while it records. The floating panel keeps
+  its Record button. If you used the bar button, pick the action once.
+- **Camera icon on the left bar: pale when armed, full colour when
+  recording.** It was solid blue when armed and solid red when recording.
+  Now it has one colour and no red: washed-out while the cameras are on and
+  nothing is written, full while a clip is written. **Record** uses the
+  same colour while it records.
+- **Sun and cameras: a dark place no longer changes the car's times.** In
+  a garage or a tunnel the app now sets the car to its Dark look, and back
+  to its schedule when the cameras see light again. Before, it moved the
+  car's dark time. The two times now always show the sun's times.
+- **Day and night card, clearer (Config → Appearance).** Two named groups.
+  **The car goes dark**: **Car's times**, **Sun**, **Sun and cameras** (were
+  "Follow the car", "Follow the sun"). **Drive Assist stays**: **Light**,
+  **Dark**, **Same as the car** (was "Auto"). The note under the tiles is
+  gone; a theme with one look only does not show the second group.
+- **A copy of the database before each upgrade.** When a new version
+  changes how the app stores its data, the app first keeps a copy of the
+  old database in its own folder (the newest upgrade only). The daily
+  backup is still there too.
+
+### Fixed
+- **Car Diary clips no longer fill the storage.** The short clip saved
+  with a diary entry was never deleted. Now it counts in the dashcam
+  storage limit, and the oldest clips go first, the same as other clips.
+  The diary entry stays. Needs the updated ModeHelper.
+- **Daily charge totals count every charge again.** A day's charge count,
+  kWh and cost left out each charge whose card you had closed. That
+  happened when you typed a price, or when the app recounted the day. The
+  update recounts every day that has a charge. The cost of ownership was
+  not affected.
+- **Hard braking is no longer an impact.** A hard stop with the brake pedal
+  went to the diary and the dashcam as a front impact. Now it is braking
+  when the pedal is pressed, the push is backward and holds, stays under
+  what the tyres can give (1.1 g), and nothing pushes to the side or up.
+  When the braking starts in the middle of a second, the app waits one
+  second: if the braking goes on, it was braking. A hit while you brake
+  still counts; with the pedal pressed it can show one second later.
+  Checked with a real hard stop in the car's own record.
+- **Theme tiles: the picture has round corners.** Its square corners came
+  too near the tile's round outline.
+- **Music card: lyrics for YouTube Music over Bluetooth.** The player adds
+  a note after the artist ("Video available"), and the lyrics search found
+  nothing with it. The note is now cut off.
+- **Music card: no old CarPlay video after the phone leaves.** CarPlay
+  kept its last title after it disconnected, and the card showed it for ten
+  minutes. A stopped CarPlay or Android Auto title now goes with the phone.
+
+### Added
+- **More battery values from the OBD2 dongle (Config → Integrations →
+  OBD2).** The battery's own state of charge, the highest and lowest cell
+  voltage and temperature, the power the battery allows in and out, the
+  charge socket temperature, and the Ah charged and discharged in the
+  battery's life. Read one at a time, so the dongle is not slower.
+- **Cruise control state is recorded while you drive.** Off, armed or
+  active goes into the motion log (`imu-summary.tsv`, new last column), and
+  an impact, bump or emergency brake line in a dashcam clip ends with
+  `CRUISE ON` when cruise control was on. The car does not give the set
+  speed. Needs the motion sensor and the CAN reader.
+- **Battery health with no dongle.** The car gives its battery's state of
+  health itself (999 on the car when the dongle read 99.9 %). The battery
+  health card and ABRP now use the car's value. The dongle's value is used
+  only when the car gives none.
+- **The screen's temperature is recorded.** The head unit gives the
+  temperature of its own screen, which follows the cabin's. The app writes
+  the car's raw number and the outside temperature to `screen-temp.tsv`,
+  at most once a minute. The unit is not known yet, so nothing is shown.
+- **Every finger gesture has an action you pick (Config → Gestures).**
+  Three, four and five fingers each have three settings: swipe up / down,
+  swipe left / right, and a tap. A swipe sets the temperature, the comfort
+  ruler, the fan or the volume (up or right is more), goes to the next or
+  previous song, or swaps with CarPlay or Android Auto. New one-shot
+  actions: play / pause, Back and the garage gate. Two fingers have a tap, pinch in and pinch out, on Drive Assist
+  screens only (other apps use two fingers themselves). A tap or a pinch
+  runs one action from a list. Nothing changes until you pick: the 3-finger swipes and the 4-finger sideways
+  swipe do what they did, and the new gestures do nothing. Not car-tested.
+- **Gestures and buttons for Home Assistant.** A gesture or a Climate card
+  button can be set to Home Assistant 1, 2, 3 or 4. The car then sends one
+  MQTT message, and an automation in Home Assistant does the work (lights,
+  a door). A swipe also says its way, for "more" and "less". They show as
+  triggers of the Drive Assist device, and only with MQTT on. See
+  docs/MQTT-GUIDE.md. Not car-tested.
+- **Climate card buttons you pick (Config → Gestures).** The buttons under
+  cooling and heating can each be recirculation, the window purge, the rear
+  defroster, climate off, Turbo, Regen, AVAS mute, a dashcam clip, or open
+  CarPlay or Android Auto. There are three; one set to nothing does not
+  show. This takes the place of "Rear defroster button on the Climate card"
+  in Config → Elements: if you had it on, it is Button 3. Not car-tested.
+- **Music card: Previous button, and Play/Pause shows one icon.** The
+  three music cards now have Previous, Play/Pause, Next and Lyrics. The
+  Play/Pause button shows Pause while a song plays and Play while it does
+  not. Not car-tested.
+- **Lyrics: the lines glide.** When the song goes to the next line, each
+  line slides up to its new place and grows or fades on the way.
+- **Day and night: sun and cameras (Config → Appearance).** A third tile,
+  only on cars that report the 360 cameras. It is **Sun**, and the car also
+  goes to its dark look where the cameras see little light: a garage, a
+  tunnel, a storm, a dawn that is still dark. The dark look comes after a
+  minute of little light, so a bridge changes nothing. It goes after 20
+  seconds of light. The cameras never make a night light. Every screen
+  follows, because the car itself does the change; CarPlay follows too when
+  the CarPlay night fix is on. The light is read from the cameras' picture,
+  one frame every 5 seconds. The cameras stay on for it while the car is
+  on, also with the dashcam **Off** and in Park; nothing is recorded for
+  it, and the left bar shows no camera icon for it. Each change
+  writes a line in `car-events.log`. The two light limits come from one
+  evening of parked clips; noon and driving are not measured yet. In Park
+  the reading rides on the parked motion watch (about 2 % of one processor
+  core, as before); the cost while driving is not measured yet.
+- **Trip page: colour the route by road score.** Touch the colour key under
+  the height chart to colour the route and the height chart by road score;
+  touch it again for speed. Each stretch has the colour of its own road
+  score: green is smooth, red is rough or a hard bump, grey has no
+  motion-sensor data. The touch works only on a trip that has road data.
+  Not car-tested.
+
 ## [v0.13.1] — 2026-11-30
 
 ### Added

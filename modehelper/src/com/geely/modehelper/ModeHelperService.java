@@ -151,14 +151,39 @@ public class ModeHelperService extends Service {
     private void carEvent(String line) {
         Log.i(TAG, line);
         try {
-            if (eventProof == null) {
-                eventProof = android.app.PendingIntent.getBroadcast(this, 7,
-                    new Intent(CAR_EVENT + ".FROM").setPackage(getPackageName()),
-                    android.app.PendingIntent.FLAG_IMMUTABLE);
-            }
             sendBroadcast(new Intent(CAR_EVENT).setPackage(CanReader.DRIVEMEM)
-                .putExtra("line", line).putExtra(BrakeSignal.EXTRA_FROM, eventProof));
+                .putExtra("line", line).putExtra(BrakeSignal.EXTRA_FROM, eventProof()));
         } catch (Throwable t) { Log.w(TAG, "car event: " + t); }
+    }
+
+    /** Drive Assist's CameraLight takes the cameras' light level here. */
+    static final String CAR_LIGHT = "com.geely.drivemem.CAR_LIGHT";
+    /** SET_MODE extra: "Follow the light" is picked, light levels are wanted. */
+    static final String EXTRA_NIGHT_CAMERA = "night_camera";
+    private volatile boolean lightWanted;
+
+    // One light level (LightMeter, 0..255) for Drive Assist, with the same
+    // proof of the sender as a car event. Decoder thread.
+    private void carLight(int level) {
+        try {
+            sendBroadcast(new Intent(CAR_LIGHT).setPackage(CanReader.DRIVEMEM)
+                .putExtra("level", level).putExtra(BrakeSignal.EXTRA_FROM, eventProof()));
+        } catch (Throwable t) { Log.w(TAG, "car light: " + t); }
+    }
+
+    // The recorder may not exist yet, or be a new one after a restart.
+    private void syncLightWatch() {
+        DashRecorder d = dash;
+        if (d != null) d.setLightWatch(lightWanted ? this::carLight : null);
+    }
+
+    private synchronized android.app.PendingIntent eventProof() {
+        if (eventProof == null) {
+            eventProof = android.app.PendingIntent.getBroadcast(this, 7,
+                new Intent(CAR_EVENT + ".FROM").setPackage(getPackageName()),
+                android.app.PendingIntent.FLAG_IMMUTABLE);
+        }
+        return eventProof;
     }
 
     // The car's on/off signal (#130, #201). The screen can wake long before
@@ -295,6 +320,15 @@ public class ModeHelperService extends Service {
                             String night = NightSchedule.onSetMode(getApplicationContext(), it);
                             if (night != null) carEvent(night);
                         } catch (Throwable t) { Log.w(TAG, "night schedule: " + t); }
+                        // "Follow the light": the cameras' light level goes
+                        // to Drive Assist while it is picked. Every message
+                        // about the schedule says whether it is.
+                        if (it.hasExtra(NightSchedule.EXTRA_LIGHT) || it.hasExtra(NightSchedule.EXTRA_CAR)) {
+                            // Only on a car that says it has the cameras.
+                            lightWanted = it.getBooleanExtra(EXTRA_NIGHT_CAMERA, false)
+                                && cameras() == CarCaps.Cameras.YES;
+                            syncLightWatch();
+                        }
                         if (it.hasExtra("dashcam_limit_gb")) {
                             int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
                             e.putInt("dashcam_limit_gb", gb);
@@ -627,14 +661,18 @@ public class ModeHelperService extends Service {
             if (dash != null) {
                 dash.setRecordMode(mode);
                 dash.stopManual();
-                dash.stopAndWait(5_000, "stopped");
-            } else {
-                RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
             }
-            Log.i(TAG, "dashcam: mode=off, stopped");
-            return;
+            // Off, but "Sun and cameras" needs the cameras: they stay on
+            // below and nothing is written.
+            if (!lightWanted) {
+                if (dash != null) dash.stopAndWait(5_000, "stopped");
+                else RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
+                Log.i(TAG, "dashcam: mode=off, stopped");
+                return;
+            }
         }
-        boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled, parkedMonitoringEnabled());
+        boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled,
+            parkedMonitoringEnabled(), lightWanted);
         if (!shouldRun) {
             if (dash != null) {
                 dash.setRecordMode(mode);
@@ -646,6 +684,7 @@ public class ModeHelperService extends Service {
             return;
         }
         if (dash == null) dash = new DashRecorder(getApplicationContext(), car);
+        syncLightWatch();
         dash.setRecordMode(mode);
         dash.setBufferSec(dashcamBufferSec());
         dash.setMotionWatch(motionArmed);
@@ -661,6 +700,7 @@ public class ModeHelperService extends Service {
             }
             manualRequested = true;
             if (dash == null) dash = new DashRecorder(getApplicationContext(), car);
+            syncLightWatch();
             dash.setRecordMode(dashcamMode());
             dash.setBufferSec(dashcamBufferSec());
             dash.setMotionWatch(false);
@@ -684,7 +724,8 @@ public class ModeHelperService extends Service {
         if (!dashAutoStarted || shuttingDown) return;
         String mode = dashcamMode();
         boolean manual = manualRequested || (dash != null && dash.isManualActive());
-        boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled, parkedMonitoringEnabled());
+        boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled,
+            parkedMonitoringEnabled(), lightWanted);
         long now = SystemClock.uptimeMillis();
         if (dash != null) {
             dash.setRecordMode(mode);
@@ -709,6 +750,7 @@ public class ModeHelperService extends Service {
         if (!dashBackoff.due(now)) return;
         Log.w(TAG, "dashcam: recorder not running (mode=" + mode + ") — starting");
         dash = new DashRecorder(getApplicationContext(), car);
+        syncLightWatch();
         dash.setRecordMode(mode);
         dash.setBufferSec(dashcamBufferSec());
         dash.setMotionWatch(motionArmed);
@@ -831,7 +873,7 @@ public class ModeHelperService extends Service {
         dashAutoStarted = true;
         if (cam == CarCaps.Cameras.NO) { Log.i(TAG, "dashcam: this car reports no 360 cameras, not starting"); return; }
         String mode = dashcamMode();
-        if (RecordPolicy.MODE_OFF.equals(mode)) {
+        if (RecordPolicy.MODE_OFF.equals(mode) && !lightWanted) {
             Log.i(TAG, "dashcam: system up — recording turned off, not starting");
             RecorderState.write(DashRecorder.dir(), "stopped", "", System.currentTimeMillis(), null, mode, 0L);
             return;

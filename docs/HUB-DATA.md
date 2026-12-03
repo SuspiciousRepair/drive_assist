@@ -52,6 +52,9 @@ Property IDs and scales of the car's own (VHAL) properties are in
 | `car.tire_warn` | 1 when any wheel warns, else 0 (derived) | when a wheel changes |
 | `car.aux_12v_v` | auxiliary 12V battery rail voltage, V (`BODY_BATTERY_U_BATT_INFO`, `557875206`, `raw × 0.1 V`, 0.1 V steps). Works without OBD2 or CAN (`Aux12vHub`) | every 10 s |
 | `car.aux_12v_low` | factory low-12V battery flag (`VPOWERINFO_BATTERY_LOW`, `557883432`), 1 when active else 0 (`Aux12vHub`; `PEPS_WARNING_BATTERY_SAVING` `557887632` excluded because it fires during normal 13.9 V operation) | every 15 s |
+| `car.screen_temp_raw` | the head unit screen's own temperature, the car's raw number (`MCU_DISPLAY_TEMP_VAL`, `557885075`; `ScreenTempHub`). The unit is not known yet: 0.01 °C is a guess (2249 to 2051 seen on one evening drive). It follows the cabin temperature. Not shown and not sent anywhere | every 60 s |
+| `car.soh` | battery state of health from the car itself, %, one decimal (`BMSH_BAT_SOH`, `557885544`, raw × 0.1 %; `SohHub`). No dongle needed. 999 on the car when the dongle gave 99.9 % (2026-12-01). Read every 60 s; a raw 0 is "no value" |
+| `battery.soh` | **the SoH key to read**: `car.soh` when the car has a value, else `obd.soh`, else `NOT_AVAILABLE` (`SohHub`, derived in the hub). Kept once a day in `battery_health_reading` with its source, `car` or `obd2` (`BatteryHealth`); sent to ABRP |
 
 ### `telemetry.tick`: the 30-second snapshot
 
@@ -109,7 +112,16 @@ plugged in. Updated every 2 s; a value older than 15 s becomes
 | `obd.soc` | SoC with one decimal |
 | `obd.pack_v`, `obd.pack_a`, `obd.power_kw` | pack voltage, current, power |
 | `obd.batt_temp_c` | battery temperature, °C. **Only the dongle has it** |
-| `obd.soh` | battery state of health, %, one decimal (BMS DID 4B37). Read once per connection, then every 10 min; valid while the dongle is connected. **Only the dongle has it**: the head unit's CAN carries no SoH. Kept once a day in `battery_health_reading` (`BatteryHealth`) |
+| `obd.soh` | battery state of health, %, one decimal (BMS DID 4B37). Read once per connection, then every 10 min; valid while the dongle is connected. The car gives the same number with no dongle (`car.soh`); consumers read `battery.soh` |
+| `obd.soc_real` | the battery computer's own SoC, %, one decimal (DID 4B35). `obd.soc` is the number the car shows; this one is a little higher |
+| `obd.charge_limit_kw`, `obd.discharge_limit_kw` | power the battery allows in and out now, kW (DIDs 4B3C, 4B3A) |
+| `obd.cell_v_max`, `obd.cell_v_min` | highest and lowest cell voltage, V, three decimals (DIDs 4B1D, 4B1F) |
+| `obd.cell_v_max_no`, `obd.cell_v_min_no` | which cell has it, 1 to 120 (DIDs 4B1E, 4B20) |
+| `obd.cell_temp_max_c`, `obd.cell_temp_min_c` | hottest and coldest cell sensor, °C (DIDs 4B23, 4B25) |
+| `obd.socket_temp_c` | charge socket temperature, °C (DID 4BDA) |
+| `obd.ah_charged`, `obd.ah_discharged` | Ah into and out of the battery in its life (DIDs 4B0C, 4B0B) |
+
+The twelve keys from `obd.soc_real` down are read in turn, one per poll round (about every 2 s), so each is about half a minute old at most. They are valid while the dongle is connected and start empty at each new connection. Shown in Config → Integrations → OBD2; no other consumer yet.
 
 ### Best measured source (`EnergyHub`), derived in the hub
 
@@ -147,6 +159,21 @@ fix; a network fix never replaces one.
 It needs the CAN speed (`CanEnergyReader`), so it is off while the CAN
 reader is not live: the car's own speed can be 30 s old, and the bump detection for the
 diary would take a door slam at a stop light for a bump.
+
+| Key | What it is | Update |
+|---|---|---|
+| `car.cruise` | cruise control state, the car's own number: 0 off, 1 and 2 armed, 3 to 7 on (3 the car sets the speed, 6 and 7 stopped behind traffic, 5 not known; `docs/field-catalog.md`) (VHAL `557887630`, else `557884450`; `CruiseHub`). The car does not give the set speed. `ImuHub` adds the poll when the motion stream starts and takes it off when it stops, so it exists only then. Written in `imu-summary.tsv` (column `cruise`) and at the end of an event cue | every 2 s |
+
+### Camera light (`CameraLight`), only with "Sun and cameras" picked and the dashcam running
+
+| Key | What it is | Update |
+|---|---|---|
+| `light.camera` | light around the car, 0 (black) to 255 (white), in steps of 4: the mean grey of the four-camera picture (ModeHelper `LightMeter`). About 100 outdoors before sunset, 53 at sunset, 30 to 50 at night, 64 in a lit garage by day | every 5 s, on change |
+| `light.dark` | 1 when it is dark around the car, else 0 (`LightGate`: under 68 for 60 s makes it dark, over 82 for 20 s makes it light) | on change |
+
+ModeHelper owns the cameras and sends the level; with the dashcam off, the
+car off, or no 360 cameras there is no level, and both keys say "not
+available" (set on the next watchdog tick, up to 10 minutes later).
 
 ### Sessions (built on the hub thread from `telemetry.tick`)
 
@@ -218,5 +245,6 @@ except the SoC-based driving energy, which is marked "estimated".
 | `files/abrp-attempt.log` | every ABRP send and its payload | while ABRP is on (5 MB, then restarts) |
 | `files/can-events.log` | Car data (CAN): the app's link to the CAN reader, modehelper's reports (started and why, failed), and each trip with no split and why (for example "app restarted 18 min into the trip") | on each change; the same line at most once per 10 min (1 MB, then restarts) |
 | `files/car-events.log` | when the car was locked and unlocked (`LockEventLog`), from `car.door_lock`; ModeHelper's cluster lines (`HelperEvents`): the car's own day/night message, and the head unit's mode sent to the cluster after a car start | lock lines: one line per change of the whole car. Cluster lines: two at every start, at 15 s and 90 s, even when nothing changed, and one each time the car sends its day/night message (1 MB, then restarts) |
+| `files/screen-temp.tsv` | `car.screen_temp_raw` with the outside temperature beside it (`ScreenTempHub`), to learn its unit and range | one line per change, at most one a minute (1 MB, then the file moves to `screen-temp.prev.tsv`) |
 
 `files/` is `Android/data/com.geely.drivemem/files/` on the car's storage.
