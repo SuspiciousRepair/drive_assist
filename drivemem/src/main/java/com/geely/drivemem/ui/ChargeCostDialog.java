@@ -139,7 +139,7 @@ public final class ChargeCostDialog {
                 double cost = centsFromText(input.getText().toString()) / 100.0;
                 saveCost(context, dialog, sessionId, cost, onUpdated);
             } catch (NumberFormatException e) {
-                Toast.makeText(context, context.getString(R.string.charge_cost_invalid), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(context, context.getString(R.string.charge_cost_invalid), Toast.LENGTH_SHORT).show();
             }
         });
         btnRow.addView(btnSave);

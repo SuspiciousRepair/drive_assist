@@ -992,7 +992,7 @@ public class TripRouteActivity extends Activity {
         if (hasPoints && tripId > 0 && TripRouteStats.fillGaps(d.alt) != null) {
             actionRow(R.string.toll_add, () -> {
                 if (markedIndex < 0 || markedIndex >= d.lat.length) {
-                    android.widget.Toast.makeText(this, R.string.toll_add_pick_first,
+                    com.geely.drivemem.util.BigToast.makeText(this, R.string.toll_add_pick_first,
                         android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }

@@ -79,7 +79,7 @@ public final class TelemetrySecuritySection extends LinearLayout {
             TextView rm = Style.cardButton(activity, activity.getString(R.string.sec_pin_remove_btn), false, () -> {
                 if (trustedPresent) {
                     SecurityLock.clearPin(activity);
-                    Toast.makeText(activity, R.string.sec_pin_removed, Toast.LENGTH_SHORT).show();
+                    com.geely.drivemem.util.BigToast.makeText(activity, R.string.sec_pin_removed, Toast.LENGTH_SHORT).show();
                     rebuild();
                 } else {
                     PinDialog.showRemovePin(activity, this::rebuild);
@@ -130,10 +130,10 @@ public final class TelemetrySecuritySection extends LinearLayout {
         sblp.topMargin = Style.dp(activity, 10);
         safeBtns.addView(Style.cardButton(activity, activity.getString(R.string.sec_safe_loc_set_btn), false, () -> {
             if (SecurityLock.setSafeLocationFromCurrentFix(activity)) {
-                Toast.makeText(activity, R.string.sec_safe_loc_saved, Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, R.string.sec_safe_loc_saved, Toast.LENGTH_SHORT).show();
                 rebuild();
             } else {
-                Toast.makeText(activity, R.string.sec_safe_loc_no_gps, Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, R.string.sec_safe_loc_no_gps, Toast.LENGTH_SHORT).show();
             }
         }));
         if (hasSafe) {
@@ -219,7 +219,7 @@ public final class TelemetrySecuritySection extends LinearLayout {
                     // Remember THIS iPhone: any other Apple device on the cable must not unlock.
                     java.util.Set<String> serials = com.geely.drivemem.state.CarplayState.cableIphones(activity);
                     if (serials.size() != 1) {
-                        Toast.makeText(activity, R.string.sec_carplay_plug_first, Toast.LENGTH_LONG).show();
+                        com.geely.drivemem.util.BigToast.makeText(activity, R.string.sec_carplay_plug_first, Toast.LENGTH_LONG).show();
                         rebuild();
                         return;
                     }
@@ -259,15 +259,15 @@ public final class TelemetrySecuritySection extends LinearLayout {
         wlp.topMargin = Style.dp(activity, 8);
         wifiRow.addView(Style.cardButton(activity, activity.getString(R.string.sec_wifi_trust_current_btn), false, () -> {
             if (AdbGate.getCurrentSsid(activity).isEmpty()) {
-                Toast.makeText(activity, R.string.sec_wifi_not_connected, Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, R.string.sec_wifi_not_connected, Toast.LENGTH_SHORT).show();
                 return;
             }
             String added = SecurityLock.addTrustedWifi(activity);
             if (added.isEmpty()) {
-                Toast.makeText(activity, R.string.sec_wifi_no_bssid, Toast.LENGTH_LONG).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, R.string.sec_wifi_no_bssid, Toast.LENGTH_LONG).show();
                 return;
             }
-            Toast.makeText(activity, activity.getString(R.string.sec_wifi_added, added), Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.sec_wifi_added, added), Toast.LENGTH_SHORT).show();
             rebuild();
         }));
         if (!Prefs.getSecurityWifiSsidsRaw(activity).isEmpty()) {

@@ -352,7 +352,7 @@ public final class TelemetryClipsSection extends LinearLayout {
             List<Clips.Clip> held = new ArrayList<>();
             for (Clips.Clip x : Clips.list(activity)) if (x.held && x.playable()) held.add(x);
             if (held.isEmpty()) {
-                Toast.makeText(activity, activity.getString(R.string.clips_usb_no_held), Toast.LENGTH_LONG).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.clips_usb_no_held), Toast.LENGTH_LONG).show();
                 return;
             }
             exportToUsb(activity, held);
@@ -410,7 +410,7 @@ public final class TelemetryClipsSection extends LinearLayout {
             dialog.dismiss();
             if (gb >= 1) {
                 applyLimitGb(gb);
-                Toast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
             }
         }));
         root.addView(foot);
@@ -629,7 +629,7 @@ public final class TelemetryClipsSection extends LinearLayout {
     static void exportToUsb(Activity activity, List<Clips.Clip> clips) {
         long bytes = 0;
         for (Clips.Clip c : clips) bytes += c.bytes;
-        Toast.makeText(activity, activity.getString(R.string.clips_usb_copying, clips.size(), Clips.mb(bytes)),
+        com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.clips_usb_copying, clips.size(), Clips.mb(bytes)),
             Toast.LENGTH_LONG).show();
         ClipExport.toUsb(activity, clips, (r, n) -> activity.runOnUiThread(() -> {
             String text;
@@ -639,7 +639,7 @@ public final class TelemetryClipsSection extends LinearLayout {
                 case NO_SPACE: text = activity.getString(R.string.clips_usb_no_space); break;
                 default:       text = activity.getString(R.string.clips_usb_failed); break;
             }
-            Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(activity, text, Toast.LENGTH_LONG).show();
         }));
     }
 
@@ -754,9 +754,9 @@ public final class TelemetryClipsSection extends LinearLayout {
                 }));
         } else if (c.kind == Clips.Kind.ORPHAN) {
             card.addView(Style.cardButton(activity, activity.getString(R.string.clips_recover), false, () -> {
-                Toast.makeText(activity, activity.getString(R.string.clips_recovering), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.clips_recovering), Toast.LENGTH_SHORT).show();
                 ClipRecovery.recover(activity, c.mp4, (ok, message) -> {
-                    Toast.makeText(activity, ok
+                    com.geely.drivemem.util.BigToast.makeText(activity, ok
                         ? activity.getString(R.string.clips_recover_ok)
                         : activity.getString(R.string.clips_recover_failed, message), Toast.LENGTH_LONG).show();
                     refresh();

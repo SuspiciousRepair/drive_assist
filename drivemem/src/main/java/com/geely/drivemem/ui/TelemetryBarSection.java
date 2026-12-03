@@ -133,7 +133,7 @@ public final class TelemetryBarSection extends LinearLayout {
             com.geely.drivemem.util.Prefs.setCurrency(activity, val);
             customCurrency.setText(val);
             syncPresetSelection.run();
-            android.widget.Toast.makeText(activity, activity.getString(R.string.cfg_saved),
+            com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved),
                 android.widget.Toast.LENGTH_SHORT).show();
         }));
         loc.addView(saveRow);

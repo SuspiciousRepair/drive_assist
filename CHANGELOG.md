@@ -18,6 +18,10 @@
   lowest cell.
 
 ### Fixed
+- **Short messages are big enough to read.** The small pop-up messages
+  ("no lyrics for this song", "recording started", and the like) used
+  Android's own size, about 2 mm tall on this screen. They are now twice
+  as large, on a card, at the bottom of the screen.
 - **Climate card buttons show their state.** A button set to Regen or AVAS
   shows the same icon and colour as on the Turbo card, and a Turbo button
   is in the accent colour while a boost runs. They were plain icons.
