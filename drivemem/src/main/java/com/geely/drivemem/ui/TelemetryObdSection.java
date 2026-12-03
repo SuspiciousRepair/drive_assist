@@ -96,7 +96,8 @@ public final class TelemetryObdSection extends LinearLayout {
         // which handles runOnUiThread().
         // Render OBD data display
         List<String> obdLines = new ArrayList<>();
-        // All from the hub (CLAUDE.md rule 7).
+        // All from the hub (CLAUDE.md rule 7). This list is a debug console
+        // for the dongle: raw names and plain units, in English, on purpose.
         com.geely.drivemem.car.CarActor hub = com.geely.drivemem.car.CarActor.get();
         obdLines.add("Connected: " + (ObdHub.connected(hub) ? "Yes" : "No"));
         obdLines.add(fieldLine("SOC", ObdHub.get(ObdHub.SOC), "%"));
@@ -107,6 +108,8 @@ public final class TelemetryObdSection extends LinearLayout {
         obdLines.add(fieldLine("Battery SOC (BMS)", ObdHub.get(ObdHub.SOC_REAL), "%"));
         obdLines.add(fieldLine("Cell max", ObdHub.get(ObdHub.CELL_V_MAX), "V"));
         obdLines.add(fieldLine("Cell min", ObdHub.get(ObdHub.CELL_V_MIN), "V"));
+        obdLines.add(fieldLine("Cell max number", ObdHub.get(ObdHub.CELL_V_MAX_NO), ""));
+        obdLines.add(fieldLine("Cell min number", ObdHub.get(ObdHub.CELL_V_MIN_NO), ""));
         obdLines.add(fieldLine("Cell temp max", ObdHub.get(ObdHub.CELL_TEMP_MAX_C), "°C"));
         obdLines.add(fieldLine("Cell temp min", ObdHub.get(ObdHub.CELL_TEMP_MIN_C), "°C"));
         obdLines.add(fieldLine("Charge limit", ObdHub.get(ObdHub.CHARGE_LIMIT_KW), "kW"));

@@ -93,7 +93,7 @@ public final class GestureActions {
             SWAP, CARPLAY, HOME, BACK, GATE, "ha1", "ha2", "ha3", "ha4"};
     /** What a Climate card button can be. Not the rest: the card is already
      * Drive Assist's screen. */
-    private static final String[] BUTTONS = {NONE, RECIRC, PURGE, REAR_DEFROST, CLIMATE_OFF,
+    static final String[] BUTTONS = {NONE, RECIRC, PURGE, REAR_DEFROST, CLIMATE_OFF,
             TURBO, REGEN, AVAS, DASHCAM_CLIP, CARPLAY, "ha1", "ha2", "ha3", "ha4"};
     /** The Climate card has this many switch tiles. */
     public static final int BUTTON_SLOTS = 3;
@@ -230,6 +230,18 @@ public final class GestureActions {
     }
 
     /** The icon of an action on a Climate card button. */
+    private static volatile boolean dashcamKnown;
+
+    /** The car's capability file is read from storage. This runs on the UI
+     * thread at each resume, so a "yes" is kept for the process: a car does
+     * not lose its cameras. A "no" or "not read yet" is asked again. */
+    private static boolean hasDashcam(Context ctx) {
+        if (dashcamKnown) return true;
+        boolean has = !CarCaps.blocksDashcam(CarCaps.read(ctx));
+        if (has) dashcamKnown = true;
+        return has;
+    }
+
     public static int icon(String a) {
         if (haSlot(a) > 0) return R.drawable.ic_home_assistant;
         switch (a) {
@@ -249,7 +261,7 @@ public final class GestureActions {
         if (TURBO.equals(a)) return Prefs.getTurboEnabled(ctx);
         // Nothing to tell without the MQTT link.
         if (haSlot(a) > 0 || GATE.equals(a)) return Prefs.getTeleEnabled(ctx);
-        if (DASHCAM_CLIP.equals(a)) return !CarCaps.blocksDashcam(CarCaps.read(ctx));
+        if (DASHCAM_CLIP.equals(a)) return hasDashcam(ctx);
         return true;
     }
 

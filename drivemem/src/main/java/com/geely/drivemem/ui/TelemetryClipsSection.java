@@ -52,7 +52,7 @@ public final class TelemetryClipsSection extends LinearLayout {
         ImuHub.JOLT_OFF, ImuHub.JOLT_LOW, ImuHub.JOLT_MEDIUM, ImuHub.JOLT_HIGH
     };
 
-    private static final int FILTER_ALL = 0, FILTER_EVENTS = 1, FILTER_PARKED = 2, FILTER_HELD = 3;
+    private static final int FILTER_ALL = 0, FILTER_EVENTS = 1, FILTER_PARKED = 2, FILTER_HELD = 3, FILTER_DIARY = 4;
     private static int activeFilter = FILTER_ALL;
 
     private final Activity activity;
@@ -69,7 +69,7 @@ public final class TelemetryClipsSection extends LinearLayout {
         LinearLayout leftCol = ConfigCards.column(activity);
         LinearLayout rightCol = ConfigCards.column(activity);
         addView(ConfigCards.columns(activity, leftCol, rightCol));
-        List<Clips.Clip> clips = Clips.list(activity);
+        List<Clips.Clip> clips = Clips.listWithDiary(activity);
 
         CarCaps caps = CarCaps.read(activity);
         if (CarCaps.blocksDashcam(caps)) {
@@ -435,8 +435,9 @@ public final class TelemetryClipsSection extends LinearLayout {
         listHeader.setPadding(0, 0, 0, Style.dp(c, 6));
         rightCol.addView(listHeader);
 
-        int nAll = clips.size(), nEvents = 0, nParked = 0, nHeld = 0;
+        int nAll = clips.size(), nEvents = 0, nParked = 0, nHeld = 0, nDiary = 0;
         for (Clips.Clip x : clips) {
+            if (x.type == Clips.ClipType.DIARY) nDiary++;
             if (x.isEvent()) nEvents++;
             if (x.type == Clips.ClipType.PARKED) nParked++;
             if (x.held) nHeld++;
@@ -448,6 +449,9 @@ public final class TelemetryClipsSection extends LinearLayout {
         filterRow.addView(filterChip(c.getString(R.string.clips_filter_events, nEvents), FILTER_EVENTS));
         filterRow.addView(filterChip(c.getString(R.string.clips_filter_parked, nParked), FILTER_PARKED));
         filterRow.addView(filterChip(c.getString(R.string.clips_filter_held, nHeld), FILTER_HELD));
+        // Only when there is one: a trim with no motion sensor has no diary clips.
+        if (nDiary > 0) filterRow.addView(filterChip(c.getString(R.string.clips_filter_diary, nDiary), FILTER_DIARY));
+        else if (activeFilter == FILTER_DIARY) activeFilter = FILTER_ALL;
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         flp.bottomMargin = Style.dp(c, 8);
@@ -458,6 +462,7 @@ public final class TelemetryClipsSection extends LinearLayout {
             if (activeFilter == FILTER_EVENTS && !x.isEvent()) continue;
             if (activeFilter == FILTER_PARKED && x.type != Clips.ClipType.PARKED) continue;
             if (activeFilter == FILTER_HELD && !x.held) continue;
+            if (activeFilter == FILTER_DIARY && x.type != Clips.ClipType.DIARY) continue;
             filtered.add(x);
         }
         if (filtered.isEmpty()) {
@@ -535,6 +540,7 @@ public final class TelemetryClipsSection extends LinearLayout {
             case MANUAL:          return c.getString(R.string.clips_badge_manual);
             case PARKED:          return c.getString(R.string.clips_badge_parked);
             case VALET:           return c.getString(R.string.clips_badge_valet);
+            case DIARY:           return c.getString(R.string.clips_badge_diary);
             case IMPACT:
                 if (clip.direction == Clips.Direction.BUMP) return c.getString(R.string.clips_badge_bump);
                 String dir = directionLabel(c, clip.direction);
@@ -726,11 +732,14 @@ public final class TelemetryClipsSection extends LinearLayout {
         text.addView(sub);
         card.addView(text);
 
+        // A Car Diary clip is kept and deleted with its diary entry: no
+        // Hold and no Delete here.
+        final boolean diary = c.type == Clips.ClipType.DIARY;
         if (c.playable()) {
             card.addView(Style.cardButton(activity, activity.getString(R.string.clips_play), false,
                 () -> activity.startActivity(new Intent(activity, ClipPlayerActivity.class)
                         .putExtra(ClipPlayerActivity.EXTRA_PATH, c.mp4.getAbsolutePath()))));
-            card.addView(Style.cardButton(activity,
+            if (!diary) card.addView(Style.cardButton(activity,
                 activity.getString(c.held ? R.string.clips_release : R.string.clips_hold), c.held,
                 () -> { Clips.hold(activity, c, !c.held); refresh(); }));
             card.addView(Style.cardButton(activity, activity.getString(R.string.clips_usb), false,
@@ -754,7 +763,7 @@ public final class TelemetryClipsSection extends LinearLayout {
                 });
             }));
         }
-        if (c.kind != Clips.Kind.RECORDING) {
+        if (c.kind != Clips.Kind.RECORDING && !diary) {
             card.addView(Style.cardButton(activity, activity.getString(R.string.clips_delete), false, () ->
                 new AlertDialog.Builder(activity)
                     .setTitle(activity.getString(R.string.clips_delete_q, c.title()))

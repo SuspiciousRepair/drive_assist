@@ -401,6 +401,8 @@
     <string name="clips_filter_events">เหตุการณ์ (%1$d)</string>
     <string name="clips_filter_parked">ขณะจอด (%1$d)</string>
     <string name="clips_filter_held">ล็อกไว้ (%1$d)</string>
+    <string name="clips_filter_diary">สมุดบันทึก (%1$d)</string>
+    <string name="clips_badge_diary">สมุดบันทึก</string>
     <string name="clips_badge_drive">ขับขี่</string>
     <string name="clips_badge_parked">ขณะจอด · เคลื่อนไหว</string>
     <string name="clips_badge_valet">วาเลต์</string>

@@ -123,7 +123,8 @@ public class ComfortActivity extends Activity {
     private final Runnable dashRecTick = new Runnable() {
         @Override public void run() {
             pollDashStatusAsync();
-            if (isManualCached()) {
+            // The seconds are only for the Record tile's timer.
+            if (isManualCached() && dashClipTile != null && dashClipTile.isAttachedToWindow()) {
                 ui.postDelayed(this, 1000);
             }
         }

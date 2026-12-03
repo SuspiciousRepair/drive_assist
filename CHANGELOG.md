@@ -8,6 +8,14 @@
   storage was full. Now it stays until you delete its diary entry. It still
   counts in the dashcam storage limit, like a held clip. Needs the updated
   ModeHelper.
+- **Car Diary clips are in the clip list (Config → Dashcam).** A new
+  **Diary** chip shows them, when there is one. A diary clip has Play and
+  USB; it has no Hold and no Delete, because it goes with its diary entry.
+- **OBD2: an old battery value is not shown as live.** A value from the
+  dongle that gets no answer three times in a row goes empty, where it
+  stayed for as long as the dongle was connected. The list in Config →
+  Integrations → OBD2 also shows the number of the highest and of the
+  lowest cell.
 
 ### Fixed
 - **Two-finger gestures: a touch is not taken for nothing.** With a

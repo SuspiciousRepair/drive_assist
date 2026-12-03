@@ -165,6 +165,9 @@ logic is `SegmentFiles.repair` then `SegmentFiles.evict`:
    clip goes only when you delete its diary entry). All of them still
    count against the budget.
 
+The clip list in Config shows the Car Diary clips too, under a **Diary**
+chip, with Play and USB only.
+
 A segment marked for keeping (Hold on a clip that is still recording; parked
 motion never holds a clip) leaves a `<stem>.hold` marker. The recorder moves
 that clip into `keep/` the moment the segment closes

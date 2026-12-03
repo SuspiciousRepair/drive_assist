@@ -121,7 +121,7 @@ plugged in. Updated every 2 s; a value older than 15 s becomes
 | `obd.socket_temp_c` | charge socket temperature, °C (DID 4BDA) |
 | `obd.ah_charged`, `obd.ah_discharged` | Ah into and out of the battery in its life (DIDs 4B0C, 4B0B) |
 
-The twelve keys from `obd.soc_real` down are read in turn, one per poll round (about every 2 s), so each is about half a minute old at most. They are valid while the dongle is connected and start empty at each new connection. Shown in Config → Integrations → OBD2; no other consumer yet.
+The twelve keys from `obd.soc_real` down are read in turn, one per poll round (about every 2 s), so each is about half a minute old at most. They are valid while the dongle is connected and start empty at each new connection; one that gets no good answer three rounds in a row goes empty again. Shown in Config → Integrations → OBD2; no other consumer yet.
 
 ### Best measured source (`EnergyHub`), derived in the hub
 
