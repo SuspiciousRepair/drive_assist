@@ -118,8 +118,7 @@ public class CarAccess {
         try {
             cpm.getClass().getMethod("setProperty", Class.class, int.class, int.class, Object.class)
                .invoke(cpm, byte[].class, prop, area, val);
-            Log.i(TAG, "setBytes " + prop + "@" + area + " len=" + val.length);
-            return true;
+            return true;   // no log: ClusterText writes every 5 s; WRITEBYTES logs its own line
         } catch (Throwable t) { Log.w(TAG, "setBytes " + prop + " failed: " + t); return false; }
     }
 
