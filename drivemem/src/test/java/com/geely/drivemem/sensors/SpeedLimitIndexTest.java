@@ -173,6 +173,30 @@ public class SpeedLimitIndexTest {
         }
     }
 
+    @Test public void roadNamesComeWithTheLimitAndSurviveTheFile() throws IOException {
+        SpeedLimitIndex.Builder b = new SpeedLimitIndex.Builder();
+        b.onWay(tags("highway", "primary", "maxspeed", "60", "name", "Avenida Paulista", "ref", "X-1"),
+            new double[]{-23.600, -23.590}, new double[]{-46.600, -46.600});
+        b.onWay(tags("highway", "motorway", "maxspeed", "100", "ref", "SP-348"),
+            new double[]{-23.600, -23.590}, new double[]{-46.590, -46.590});
+        b.onWay(tags("highway", "secondary", "maxspeed", "50"),
+            new double[]{-23.580, -23.580}, new double[]{-46.600, -46.590});
+        // Same name twice: kept once in the file.
+        b.onWay(tags("highway", "primary", "maxspeed", "60", "name", "Avenida Paulista"),
+            new double[]{-23.570, -23.560}, new double[]{-46.600, -46.600});
+        SpeedLimitIndex idx = b.build();
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        idx.write(new DataOutputStream(bo));
+        SpeedLimitIndex back = SpeedLimitIndex.read(new DataInputStream(new ByteArrayInputStream(bo.toByteArray())));
+        for (SpeedLimitIndex i : new SpeedLimitIndex[]{idx, back}) {
+            assertEquals("Avenida Paulista", i.nameAt(-23.597, -46.59995, 0));
+            assertEquals("SP-348", i.nameAt(-23.597, -46.59005, 0));       // number when no name
+            assertEquals(null, i.nameAt(-23.58004, -46.595, 90));          // neither
+            assertEquals(null, i.nameAt(-23.597, -46.595, 0));             // no road
+            assertEquals("Avenida Paulista", i.nameAt(-23.565, -46.59995, 0));
+        }
+    }
+
     @Test public void queryAsksTheCoarseTileOnly() {
         String q = SpeedLimitIndex.overpassQuery("-23.5,-46.5");
         assertTrue(q, q.contains("(-23.5100,-46.5100,-22.9900,-45.9900)"));

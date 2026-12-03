@@ -29,17 +29,21 @@ public final class SpeedLimitIndex {
     /** Grid cell for the lookup, about 550 m: much more than MAX_DIST_M, so
      * the cell and its 8 neighbours always hold every road within reach. */
     static final double CELL_DEG = 0.005;
-    private static final int MAGIC = 0x53504c31; // "SPL1"
+    private static final int MAGIC = 0x53504c32; // "SPL2": SPL1 had no road names (an old file is dropped and downloaded again)
 
     private final int[] lat6, lon6;       // all points, 1e-6 deg
     private final int[] wayStart;         // first point of each way; wayStart[nWays] = nPoints
     private final short[] fwd, bwd;       // km/h along / against the point order; 0 = none
     private final byte[] oneway;          // 0 both ways, 1 along only, -1 against only
+    private final int[] nameIdx;          // index into names, -1 = no name
+    private final String[] names;         // each road name once
     private final HashMap<Long, int[]> grid = new HashMap<>(); // cell -> first points of segments
 
-    private SpeedLimitIndex(int[] lat6, int[] lon6, int[] wayStart, short[] fwd, short[] bwd, byte[] oneway) {
+    private SpeedLimitIndex(int[] lat6, int[] lon6, int[] wayStart, short[] fwd, short[] bwd, byte[] oneway,
+                            int[] nameIdx, String[] names) {
         this.lat6 = lat6; this.lon6 = lon6; this.wayStart = wayStart;
         this.fwd = fwd; this.bwd = bwd; this.oneway = oneway;
+        this.nameIdx = nameIdx; this.names = names;
         buildGrid();
     }
 
@@ -87,6 +91,16 @@ public final class SpeedLimitIndex {
         return 0;
     }
 
+    /** The road's name for people: its {@code name}, else its number
+     * ({@code ref}, e.g. "SP-348"), else null. */
+    public static String nameOf(Map<String, String> tags) {
+        String n = tags.get("name");
+        if (n == null || n.trim().isEmpty()) n = tags.get("ref");
+        if (n == null) return null;
+        n = n.trim();
+        return n.isEmpty() ? null : n;
+    }
+
     // ---- building ----
 
     public static final class Builder implements OverpassWays.Sink {
@@ -95,6 +109,9 @@ public final class SpeedLimitIndex {
         private int[] wayStart = new int[256];
         private short[] fwd = new short[256], bwd = new short[256];
         private byte[] oneway = new byte[256];
+        private int[] nameIdx = new int[256];
+        private final java.util.ArrayList<String> names = new java.util.ArrayList<>();
+        private final HashMap<String, Integer> namePos = new HashMap<>();
         private int nWays;
 
         /** Adds one OSM way. Ways with no usable limit, or with fewer than two
@@ -127,11 +144,16 @@ public final class SpeedLimitIndex {
                 fwd = Arrays.copyOf(fwd, cap);
                 bwd = Arrays.copyOf(bwd, cap);
                 oneway = Arrays.copyOf(oneway, cap);
+                nameIdx = Arrays.copyOf(nameIdx, cap);
             }
             wayStart[nWays] = start;
             fwd[nWays] = (short) f;
             bwd[nWays] = (short) b;
             oneway[nWays] = (byte) onewayOf(tags);
+            String name = nameOf(tags);
+            Integer at = name == null ? null : namePos.get(name);
+            if (name != null && at == null) { at = names.size(); names.add(name); namePos.put(name, at); }
+            nameIdx[nWays] = at == null ? -1 : at;
             nWays++;
         }
 
@@ -139,7 +161,8 @@ public final class SpeedLimitIndex {
             int[] ws = Arrays.copyOf(wayStart, nWays + 1);
             ws[nWays] = nPoints;
             return new SpeedLimitIndex(Arrays.copyOf(lat6, nPoints), Arrays.copyOf(lon6, nPoints), ws,
-                Arrays.copyOf(fwd, nWays), Arrays.copyOf(bwd, nWays), Arrays.copyOf(oneway, nWays));
+                Arrays.copyOf(fwd, nWays), Arrays.copyOf(bwd, nWays), Arrays.copyOf(oneway, nWays),
+                Arrays.copyOf(nameIdx, nWays), names.toArray(new String[0]));
         }
     }
 
@@ -178,10 +201,26 @@ public final class SpeedLimitIndex {
      * limit is close enough and going the car's way. {@code bearingDeg} NaN
      * means the heading is not known: then any direction counts. */
     public int limitAt(double lat, double lon, double bearingDeg) {
+        long m = match(lat, lon, bearingDeg);
+        return m < 0 ? 0 : (int) (m & 0xffff);
+    }
+
+    /** The name of the road {@link #limitAt} picks, or null (no road, or a
+     * road with no name and no number). */
+    public String nameAt(double lat, double lon, double bearingDeg) {
+        long m = match(lat, lon, bearingDeg);
+        if (m < 0) return null;
+        int n = nameIdx[(int) (m >>> 16)];
+        return n < 0 ? null : names[n];
+    }
+
+    /** The nearest road with a limit going the car's way, as (way << 16 |
+     * limit), or -1 when none. */
+    private long match(double lat, double lon, double bearingDeg) {
         long cLat = (long) Math.floor(lat / CELL_DEG), cLon = (long) Math.floor(lon / CELL_DEG);
         double kx = Math.cos(Math.toRadians(lat)) * 111_320.0, ky = 110_540.0;
         double best = Double.MAX_VALUE;
-        int bestLimit = 0;
+        long bestMatch = -1;
         for (long a = cLat - 1; a <= cLat + 1; a++) {
             for (long o = cLon - 1; o <= cLon + 1; o++) {
                 int[] segs = grid.get(cellKey(a, o));
@@ -197,11 +236,11 @@ public final class SpeedLimitIndex {
                     int lim = limitFor(w, dx, dy, bearingDeg);
                     if (lim <= 0) continue;
                     best = d;
-                    bestLimit = lim;
+                    bestMatch = ((long) w << 16) | lim;
                 }
             }
         }
-        return bestLimit;
+        return bestMatch;
     }
 
     /** The limit of way {@code w} for a car with this heading on a segment
@@ -240,11 +279,14 @@ public final class SpeedLimitIndex {
             out.writeShort(fwd[i]);
             out.writeShort(bwd[i]);
             out.writeByte(oneway[i]);
+            out.writeInt(nameIdx[i]);
         }
         for (int i = 0; i < lat6.length; i++) {
             out.writeInt(lat6[i]);
             out.writeInt(lon6[i]);
         }
+        out.writeInt(names.length);
+        for (String n : names) out.writeUTF(n);
     }
 
     public static SpeedLimitIndex read(DataInputStream in) throws IOException {
@@ -255,20 +297,27 @@ public final class SpeedLimitIndex {
         for (int i = 0; i <= ways; i++) ws[i] = in.readInt();
         short[] f = new short[ways], b = new short[ways];
         byte[] o = new byte[ways];
+        int[] ni = new int[ways];
         for (int i = 0; i < ways; i++) {
             f[i] = in.readShort();
             b[i] = in.readShort();
             o[i] = in.readByte();
+            ni[i] = in.readInt();
         }
         int[] la = new int[points], lo = new int[points];
         for (int i = 0; i < points; i++) {
             la[i] = in.readInt();
             lo[i] = in.readInt();
         }
+        int nNames = in.readInt();
+        if (nNames < 0 || nNames > ways) throw new IOException("bad names");
+        String[] names = new String[nNames];
+        for (int i = 0; i < nNames; i++) names[i] = in.readUTF();
         for (int i = 0; i < ways; i++) {
             if (ws[i] < 0 || ws[i + 1] > points || ws[i + 1] - ws[i] < 2) throw new IOException("bad way " + i);
+            if (ni[i] < -1 || ni[i] >= nNames) throw new IOException("bad name of way " + i);
         }
-        return new SpeedLimitIndex(la, lo, ws, f, b, o);
+        return new SpeedLimitIndex(la, lo, ws, f, b, o, ni, names);
     }
 
     // ---- the Overpass question ----

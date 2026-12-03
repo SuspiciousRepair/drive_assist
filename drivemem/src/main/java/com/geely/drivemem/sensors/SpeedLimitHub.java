@@ -34,8 +34,9 @@ import java.util.concurrent.Executor;
  * key (CLAUDE.md rule 7). The car itself gives none: its sign camera value
  * and both navigation values are empty on the owner's car.
  *
- * Nothing reads {@link #LIMIT} yet. It is here so a screen, the dashcam
- * subtitle or Home Assistant can take it later from one place.
+ * Read by ClusterText (the limit and the road's name in the cluster's song
+ * line). Kept in the hub so a screen, the dashcam subtitle or Home
+ * Assistant can take it later from one place.
  *
  * Privacy, the same contract as tolls, and behind the same switch
  * ({@link Prefs#getTollsEnabled}, off by default): only whole 0.5 deg
@@ -50,6 +51,9 @@ public final class SpeedLimitHub {
 
     /** Hub key: the limit in km/h (Integer); NOT_AVAILABLE when not known. */
     public static final String LIMIT = "road.speed_limit";
+    /** Hub key: the name (or number) of that road (String); NOT_AVAILABLE
+     * when no limit is known or the road has neither. */
+    public static final String NAME = "road.name";
 
     /** A fix less accurate than this does not change the value. */
     static final double MAX_ACCURACY_M = 35.0;
@@ -72,16 +76,25 @@ public final class SpeedLimitHub {
     // Car thread only (EntityBus listeners run there).
     private static final Tracker TRACKER = new Tracker();
     private static int published = -1;
+    private static String publishedName = "";
 
     private SpeedLimitHub() {}
 
     /** Gives a limit for a place, or 0. */
-    interface Lookup { int limitAt(double lat, double lon, double bearingDeg); }
+    interface Lookup {
+        int limitAt(double lat, double lon, double bearingDeg);
+        /** The name of the road limitAt picks, or null. */
+        default String nameAt(double lat, double lon, double bearingDeg) { return null; }
+    }
 
     /** Turns fixes into one steady limit. Pure, so it is tested on the PC. */
     static final class Tracker {
         private int limit;
+        private String name;
         private double lat, lon;
+
+        /** The name of the road of the limit shown, or null. */
+        String name() { return limit > 0 ? name : null; }
 
         /** The limit to show after this fix, or 0 for none. */
         int update(Lookup lookup, double fixLat, double fixLon, double kmh, double bearing, double accuracyM) {
@@ -90,6 +103,7 @@ public final class SpeedLimitHub {
             int found = lookup == null ? 0 : lookup.limitAt(fixLat, fixLon, bearing);
             if (found > 0) {
                 limit = found;
+                name = lookup.nameAt(fixLat, fixLon, bearing);
                 lat = fixLat;
                 lon = fixLon;
                 return found;
@@ -99,7 +113,7 @@ public final class SpeedLimitHub {
             return 0;
         }
 
-        void reset() { limit = 0; }
+        void reset() { limit = 0; name = null; }
     }
 
     public static synchronized void ensureSubscribed(Context ctx) {
@@ -129,7 +143,7 @@ public final class SpeedLimitHub {
     private static void onFix(Context app, CarActor.Reading reading) {
         if (!Prefs.getTollsEnabled(app)) {
             TRACKER.reset();
-            publish(0);
+            publish(0, null);
             return;
         }
         if (reading.status != CarActor.Reading.Status.OK || !(reading.value instanceof LocationHub.Fix)) return;
@@ -141,16 +155,24 @@ public final class SpeedLimitHub {
             WORKER.execute(() -> load(app, tk));
         }
         SpeedLimitIndex idx = index;
-        publish(TRACKER.update(idx == null ? null : idx::limitAt,
-            fix.lat, fix.lon, fix.speedKmh, fix.bearing, fix.accuracyM));
+        Lookup lookup = idx == null ? null : new Lookup() {
+            @Override public int limitAt(double la, double lo, double b) { return idx.limitAt(la, lo, b); }
+            @Override public String nameAt(double la, double lo, double b) { return idx.nameAt(la, lo, b); }
+        };
+        int limit = TRACKER.update(lookup, fix.lat, fix.lon, fix.speedKmh, fix.bearing, fix.accuracyM);
+        publish(limit, TRACKER.name());
     }
 
-    private static void publish(int limit) {
-        if (limit == published) return;
-        published = limit;
+    private static void publish(int limit, String name) {
         CarActor a = CarActor.get();
-        if (a == null) return;
-        a.injectReading(LIMIT, limit > 0 ? CarActor.Reading.ok(limit) : CarActor.Reading.NOT_AVAILABLE);
+        if (limit != published) {
+            published = limit;
+            if (a != null) a.injectReading(LIMIT, limit > 0 ? CarActor.Reading.ok(limit) : CarActor.Reading.NOT_AVAILABLE);
+        }
+        if (!java.util.Objects.equals(name, publishedName)) {
+            publishedName = name;
+            if (a != null) a.injectReading(NAME, name != null ? CarActor.Reading.ok(name) : CarActor.Reading.NOT_AVAILABLE);
+        }
     }
 
     static File tileFile(Context app, String tk) {

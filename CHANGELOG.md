@@ -57,7 +57,8 @@
 ### Added
 - **Speed limit on the cluster (Config → Integrations → OpenStreetMap).**
   A new switch shows the road's speed limit behind the wheel, where the
-  cluster shows the song name, for example **60 km/h**. It needs **Detect
+  cluster shows the song name, for example **60 km/h**, and the road's
+  name where it shows the singer. It needs **Detect
   tolls via OpenStreetMap** on (that switch downloads the limits). It shows
   only out of P, with music playing and a limit known; the song name comes
   back otherwise. Off by default. Not car-tested on a drive.

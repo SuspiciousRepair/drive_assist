@@ -12,7 +12,8 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The road speed limit on the cluster, in its music area (the song line).
+ * The road speed limit on the cluster, in its music area: the limit on the
+ * song line, the road's name on the singer line.
  *
  * The cluster has no place of its own for a limit: the car's navigation
  * values reach the CAN bus but this cluster shows none of them (tested
@@ -23,8 +24,8 @@ import java.nio.charset.StandardCharsets;
  * value. The car's media app sends the real song again at every song change
  * and at no other time, so the limit is sent again every REFRESH_MS while it
  * is shown. When the limit goes (Park, no road, switch off) the real song is
- * sent back from MusicState; with no song known nothing is sent, and the
- * cluster keeps the limit until the next song.
+ * sent back from MusicState; with no song known (the music card hid it) an
+ * empty song is sent, so the limit never stays behind.
  *
  * The cluster's music area shows only while music plays: with no music,
  * there is no limit either.
@@ -41,7 +42,8 @@ public final class ClusterText {
     private static Context app;
     private static boolean subscribed;
     // Car thread only.
-    private static String shown;   // our text on the cluster now, null = not ours
+    private static String shown;   // our song line on the cluster now, null = not ours
+    private static String shownName = " ";
 
     private ClusterText() {}
 
@@ -50,6 +52,7 @@ public final class ClusterText {
         subscribed = true;
         app = ctx.getApplicationContext();
         EntityBus.subscribe(SpeedLimitHub.LIMIT, (key, reading) -> update());
+        EntityBus.subscribe(SpeedLimitHub.NAME, (key, reading) -> update());
         CarState.addListener(parked -> CarActor.get(app).runOnCarThread(ClusterText::update));
     }
 
@@ -66,21 +69,25 @@ public final class ClusterText {
         Integer limit = r.status == CarActor.Reading.Status.OK && r.value instanceof Number
             ? ((Number) r.value).intValue() : null;
         String want = wanted(Prefs.getClusterSpeedLimit(app), CarState.isParked(), limit);
-        if (java.util.Objects.equals(want, shown)) return;
+        CarActor.Reading n = CarActor.get(app).get(SpeedLimitHub.NAME);
+        String name = singerLine(n.status == CarActor.Reading.Status.OK ? String.valueOf(n.value) : null);
+        if (java.util.Objects.equals(want, shown) && (want == null || name.equals(shownName))) return;
         CarActor.get(app).cancelOnCarThread(refresh);
         if (want != null) {
             shown = want;
-            send(want, " ", " ");
+            shownName = name;
+            send(want, name, " ");
             CarActor.get(app).runOnCarThreadDelayed(refresh, REFRESH_MS);
         } else {
             shown = null;
             if (MusicState.title() != null) send(MusicState.title(), MusicState.artist(), MusicState.album());
+            else send(" ", " ", " ");
         }
     }
 
     private static void refresh() {
         if (shown == null) return;
-        send(shown, " ", " ");
+        send(shown, shownName, " ");
         CarActor.get(app).runOnCarThreadDelayed(refresh, REFRESH_MS);
     }
 
@@ -89,6 +96,12 @@ public final class ClusterText {
         if (c == null || !c.isReady()) return;
         boolean ok = c.setBytesRaw(MCU_CAN_PRIVATE, 0, mediaMessage(title, artist, album));
         if (!ok) Log.w(TAG, "cluster text: write failed");
+    }
+
+    /** The singer line: the road's name, or a space (an empty line shows
+     * nothing; the cluster was not tried with no text at all). */
+    static String singerLine(String roadName) {
+        return roadName == null || roadName.trim().isEmpty() ? " " : roadName.trim();
     }
 
     /** The cluster text wanted now: the limit out of Park with the switch on,

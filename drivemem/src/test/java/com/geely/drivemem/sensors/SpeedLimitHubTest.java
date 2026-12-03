@@ -49,6 +49,21 @@ public class SpeedLimitHubTest {
         assertEquals(90, t.update((la, lo, b) -> 90, -23.6, -46.6, 50, 0, 5));
     }
 
+    @Test public void nameGoesWithTheLimit() {
+        SpeedLimitHub.Lookup named = new SpeedLimitHub.Lookup() {
+            @Override public int limitAt(double la, double lo, double b) { return la < -23.59 ? 60 : 0; }
+            @Override public String nameAt(double la, double lo, double b) { return la < -23.59 ? "Rua A" : null; }
+        };
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(named, -23.5901, -46.6, 50, 0, 5);
+        assertEquals("Rua A", t.name());
+        // Kept with the limit over a short gap, gone with it.
+        t.update(named, -23.5892, -46.6, 50, 0, 5);
+        assertEquals("Rua A", t.name());
+        t.update(named, -23.5874, -46.6, 50, 0, 5);
+        assertEquals(null, t.name());
+    }
+
     @Test public void resetClearsTheLimit() {
         SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
         t.update(ROAD, -23.6, -46.6, 50, 0, 5);

@@ -46,4 +46,10 @@ public class ClusterTextTest {
         assertNull(ClusterText.wanted(true, false, null));
         assertNull(ClusterText.wanted(true, false, 0));
     }
+
+    @Test public void singerLineIsTheRoadNameOrASpace() {
+        assertEquals("Rodovia dos Bandeirantes", ClusterText.singerLine(" Rodovia dos Bandeirantes "));
+        assertEquals(" ", ClusterText.singerLine(null));
+        assertEquals(" ", ClusterText.singerLine(""));
+    }
 }
