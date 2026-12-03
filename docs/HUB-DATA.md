@@ -169,7 +169,7 @@ diary would take a door slam at a stop light for a bump.
 | Key | What it is | Update |
 |---|---|---|
 | `light.camera` | light around the car, 0 (black) to 255 (white), in steps of 4: the mean grey of the four-camera picture (ModeHelper `LightMeter`). About 100 outdoors before sunset, 53 at sunset, 30 to 50 at night, 64 in a lit garage by day | every 5 s, on change |
-| `light.dark` | 1 when it is dark around the car, else 0 (`LightGate`: under 68 for 60 s makes it dark, over 82 for 60 s makes it light) | on change |
+| `light.dark` | 1 when it is dark around the car, else 0 (`LightGate`: under 68 for 60 s makes it dark, over 82 for 20 s makes it light) | on change |
 
 ModeHelper owns the cameras and sends the level; with the dashcam off, the
 car off, or no 360 cameras there is no level, and both keys say "not

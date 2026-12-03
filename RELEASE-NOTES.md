@@ -12,6 +12,24 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.2 — 2026-12-02
+
+- New: pick what each finger gesture and each Climate card button does. Set them in Config, Gestures.
+- New: gestures and buttons can send an action to Home Assistant.
+- New: day and night can follow the sun and the 360 cameras. The car goes dark in a garage or a tunnel. Pick it in Config, Appearance.
+- New: the Music card has a Previous button, and the lyrics glide from line to line.
+- New: colour a trip's route by road score. Touch the colour key under the height chart.
+- New: battery health comes from the car itself, with no dongle.
+- New: more battery values from the OBD2 dongle.
+- Changed: the Record button left the left bar. Pick Dashcam clip for a Climate card button or a gesture.
+- Changed: the camera icon on the left bar is pale while armed and full colour while it records.
+- Changed: a copy of the database is kept before each upgrade.
+- Fixed: hard braking is no longer saved as an impact.
+- Fixed: daily charge totals count every charge again.
+- Fixed: Car Diary clips no longer fill the storage.
+- Fixed: lyrics for YouTube Music over Bluetooth.
+- Fixed: an old CarPlay title no longer stays on the Music card after the phone leaves.
+
 ## v0.13.1 — 2026-11-30
 
 - New: CarPlay night fix. The car's lamps no longer make CarPlay go dark under a bridge or in a garage. Turn it on in Config, Integrations.
