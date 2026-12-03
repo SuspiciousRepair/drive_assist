@@ -66,6 +66,11 @@ public final class SpeedLimitHub {
      * once: the car left that road (a turn at a T onto a street with no
      * limit kept the old street's limit and name for up to KEEP_M). */
     static final double KEEP_TURN_DEG = 45.0;
+    /** The road is looked up where the car will be this many seconds on
+     * (speed x time along the heading), not at the fix: a fix is up to ~4 s
+     * old when it is read, so right after a turn at a T it still lay on the
+     * other arm's side and the wrong street showed. */
+    static final double LOOK_AHEAD_S = 2.0;
     static final long TILE_TTL_MS = 30L * 24 * 60 * 60_000L;
     static final long RETRY_MS = 15 * 60_000L;
     static final int MAX_TILES_PER_PASS = 6;
@@ -104,10 +109,18 @@ public final class SpeedLimitHub {
         int update(Lookup lookup, double fixLat, double fixLon, double kmh, double bearing, double accuracyM) {
             if (!(accuracyM <= MAX_ACCURACY_M)) return limit;
             if (!(kmh >= MIN_KMH)) return limit;
-            int found = lookup == null ? 0 : lookup.limitAt(fixLat, fixLon, bearing);
+            // Ahead first; the fix itself when nothing is there (a road's end).
+            double[] ahead = ahead(fixLat, fixLon, kmh, bearing);
+            double atLat = ahead[0], atLon = ahead[1];
+            int found = lookup == null ? 0 : lookup.limitAt(atLat, atLon, bearing);
+            if (found == 0 && lookup != null) {
+                atLat = fixLat;
+                atLon = fixLon;
+                found = lookup.limitAt(atLat, atLon, bearing);
+            }
             if (found > 0) {
                 limit = found;
-                name = lookup.nameAt(fixLat, fixLon, bearing);
+                name = lookup.nameAt(atLat, atLon, bearing);
                 lat = fixLat;
                 lon = fixLon;
                 this.bearing = bearing;
@@ -120,6 +133,17 @@ public final class SpeedLimitHub {
         }
 
         void reset() { limit = 0; name = null; }
+
+        /** The place LOOK_AHEAD_S on at this speed and heading; the fix
+         * itself when the heading is not known. */
+        static double[] ahead(double lat, double lon, double kmh, double bearing) {
+            if (Double.isNaN(bearing) || Double.isNaN(kmh)) return new double[] {lat, lon};
+            double m = kmh / 3.6 * LOOK_AHEAD_S;
+            double b = Math.toRadians(bearing);
+            double dLat = m * Math.cos(b) / 111_320.0;
+            double dLon = m * Math.sin(b) / (111_320.0 * Math.cos(Math.toRadians(lat)));
+            return new double[] {lat + dLat, lon + dLon};
+        }
 
         /** True when the heading moved more than KEEP_TURN_DEG; unknown
          * headings count as no turn. */

@@ -86,4 +86,32 @@ public class SpeedLimitHubTest {
         t.reset();
         assertEquals(0, t.update(ROAD, -23.6, -46.6, 2, 0, 5));
     }
+
+    /** A T: the left arm (50, "Left") lies west of lon -46.6, the right arm
+     * (40, "Right") east of it. A fix just after a right turn is old and
+     * still lies on the left arm's side; the place 2 s on is on the right. */
+    @Test public void afterATurnTheRoadAheadWins() {
+        SpeedLimitHub.Lookup tee = new SpeedLimitHub.Lookup() {
+            @Override public int limitAt(double la, double lo, double b) { return lo < -46.6 ? 50 : 40; }
+            @Override public String nameAt(double la, double lo, double b) { return lo < -46.6 ? "Left" : "Right"; }
+        };
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        // 5 m west of the junction, heading east at 30 km/h: 2 s on is ~17 m east.
+        assertEquals(40, t.update(tee, -23.6, -46.60005, 30, 90, 5));
+        assertEquals("Right", t.name());
+    }
+
+    @Test public void nothingAheadFallsBackToTheFix() {
+        // Road ends just north of the car: the fix's own road still shows.
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        assertEquals(60, t.update(ROAD, -23.59005, -46.6, 50, 0, 5));
+    }
+
+    @Test public void aheadIsSpeedTimesTwoSeconds() {
+        double[] p = SpeedLimitHub.Tracker.ahead(-23.6, -46.6, 36, 0);
+        assertEquals(20.0, LocationHub.distanceM(-23.6, -46.6, p[0], p[1]), 0.5);
+        assertEquals(-46.6, p[1], 1e-9);
+        double[] same = SpeedLimitHub.Tracker.ahead(-23.6, -46.6, 36, Double.NaN);
+        assertEquals(-23.6, same[0], 0);
+    }
 }
