@@ -10,6 +10,9 @@
   ModeHelper.
 
 ### Fixed
+- **Two-finger gestures: a touch is not taken for nothing.** With a
+  two-finger gesture set to Home Assistant and MQTT off, Drive Assist's
+  screens still took every two-finger touch and did nothing.
 - **Valet Mode hides the Climate card buttons you picked.** A button set
   to Turbo, Regen, AVAS, a dashcam clip, CarPlay or Home Assistant stayed
   on the card, and worked, when Valet Mode started on that screen. Now only

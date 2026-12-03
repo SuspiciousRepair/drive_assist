@@ -183,9 +183,15 @@ public final class GestureActions {
     /** True while a two-finger gesture has an action: only then our screens
      * take two-finger touches for themselves. */
     public static boolean wantsTwoFingers(Context ctx) {
-        return !NONE.equals(actionFor(ctx, FingerGestures.TAP2))
-            || !NONE.equals(actionFor(ctx, FingerGestures.PINCH_IN))
-            || !NONE.equals(actionFor(ctx, FingerGestures.PINCH_OUT));
+        return runs(ctx, FingerGestures.TAP2) || runs(ctx, FingerGestures.PINCH_IN)
+            || runs(ctx, FingerGestures.PINCH_OUT);
+    }
+
+    /** The gesture has an action that can run now (not a Home Assistant
+     * action with MQTT off: the touch would be taken and nothing done). */
+    private static boolean runs(Context ctx, int gesture) {
+        String a = actionFor(ctx, gesture);
+        return !NONE.equals(a) && available(ctx, a);
     }
 
     /** The action of Climate card button `slot` (1..BUTTON_SLOTS): at first

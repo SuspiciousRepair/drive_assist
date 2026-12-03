@@ -95,7 +95,9 @@ public final class TelemetryRollup {
     }
 
     /** One day's charges: count, kWh, cost, start in [?, ?). Every charge counts:
-     * {@code dismissed} only means the driver closed the charge card. */
+     * {@code dismissed} only means the driver closed the charge card. Also the
+     * live day's query (DailyStatsProvider adds " AND id != ?" for a charge
+     * that still runs): one text, so a filter cannot come back in one copy. */
     static final String DAY_CHARGE_TOTALS_SQL =
         "SELECT COUNT(*), COALESCE(SUM(kwh), 0), COALESCE(SUM(cost), 0) "
             + "FROM charge_session WHERE start_ms >= ? AND start_ms < ?";

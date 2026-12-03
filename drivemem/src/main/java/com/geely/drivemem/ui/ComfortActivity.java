@@ -1859,8 +1859,7 @@ public class ComfortActivity extends Activity {
 
     // One button of the large card's band: an icon over a small word.
     private LinearLayout iconHalf(String label, int drawableRes, Runnable onClick) {
-        LinearLayout half = turboStyleHalf(label, "", onClick);
-        half.removeViewAt(0);   // the glyph slot: these are drawn icons
+        LinearLayout half = turboStyleHalf(label, onClick);
         android.widget.ImageView icon = new android.widget.ImageView(this);
         icon.setImageResource(drawableRes);
         icon.setColorFilter(Style.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
@@ -2176,18 +2175,13 @@ public class ComfortActivity extends Activity {
     // turboCard()'s two halves (big glyph, full-half tap target), plus a
     // small uppercase label since Play/Skip aren't as self-evident out of
     // context as Turbo/Regen's own glyphs are.
-    private LinearLayout turboStyleHalf(String label, String glyph, Runnable onClick) {
+    private LinearLayout turboStyleHalf(String label, Runnable onClick) {
         LinearLayout half = new LinearLayout(this);
         half.setOrientation(LinearLayout.VERTICAL);
         half.setGravity(Gravity.CENTER);
         int vPad = Style.dp(this, 22);
         half.setPadding(0, vPad, 0, vPad);
         half.setOnClickListener(v -> onClick.run());
-
-        TextView glyphView = new TextView(this);
-        glyphView.setText(glyph); glyphView.setTextColor(Style.TEXT); glyphView.setTextSize(32);
-        glyphView.setGravity(Gravity.CENTER);
-        half.addView(glyphView);
 
         TextView labelView = new TextView(this);
         labelView.setText(label);
