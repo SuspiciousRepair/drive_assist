@@ -48,8 +48,22 @@ public class ClusterTextTest {
     }
 
     @Test public void singerLineIsTheRoadNameOrASpace() {
-        assertEquals("Rodovia dos Bandeirantes", ClusterText.singerLine(" Rodovia dos Bandeirantes "));
+        assertEquals("Bandeirantes", ClusterText.singerLine(" Rodovia dos Bandeirantes "));
         assertEquals(" ", ClusterText.singerLine(null));
         assertEquals(" ", ClusterText.singerLine(""));
+    }
+
+    @Test public void kindOfRoadIsDropped() {
+        assertEquals("Consolação", ClusterText.shortName("Rua da Consolação"));
+        assertEquals("Santos", ClusterText.shortName("Alameda Santos"));
+        assertEquals("Paulista", ClusterText.shortName("Av. Paulista"));
+        assertEquals("23 de Maio", ClusterText.shortName("Avenida 23 de Maio"));
+        assertEquals("Pinheiros", ClusterText.shortName("Marginal Pinheiros"));
+        // Nothing left after the kind: the name stays whole.
+        assertEquals("Rua", ClusterText.shortName("Rua"));
+        assertEquals("Rua da", ClusterText.shortName("Rua da"));
+        // A number, or a name that is not a kind, stays.
+        assertEquals("SP-348", ClusterText.shortName("SP-348"));
+        assertEquals("Ruas Novas", ClusterText.shortName("Ruas Novas"));
     }
 }

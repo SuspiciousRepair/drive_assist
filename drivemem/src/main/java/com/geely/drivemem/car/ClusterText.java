@@ -99,9 +99,38 @@ public final class ClusterText {
     }
 
     /** The singer line: the road's name, or a space (an empty line shows
-     * nothing; the cluster was not tried with no text at all). */
+     * nothing; the cluster was not tried with no text at all). The kind of
+     * road in front ("Rua", "Alameda", ...) and a "da/do/dos" after it are
+     * dropped: the line is short, and the kind tells the driver nothing. */
     static String singerLine(String roadName) {
-        return roadName == null || roadName.trim().isEmpty() ? " " : roadName.trim();
+        if (roadName == null || roadName.trim().isEmpty()) return " ";
+        return shortName(roadName.trim());
+    }
+
+    /** First words dropped from a road name: Portuguese and Spanish kinds of
+     * road, also abbreviated (lower case, without a final dot). */
+    private static final java.util.Set<String> KINDS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "rua", "r", "avenida", "av", "alameda", "al", "travessa", "tv", "trav",
+        "estrada", "estr", "est", "rodovia", "rod", "praça", "praca", "pça", "pca",
+        "largo", "lgo", "viela", "viaduto", "ponte", "marginal", "via", "acesso",
+        "calle", "carrera", "camino", "avda", "pasaje", "paseo"));
+    private static final java.util.Set<String> LINKS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "de", "da", "do", "das", "dos", "del", "la", "las", "los"));
+
+    static String shortName(String name) {
+        String[] w = name.split("\\s+");
+        int i = 0;
+        if (w.length > 1 && KINDS.contains(word(w[0]))) i = 1;
+        while (i > 0 && i < w.length - 1 && LINKS.contains(word(w[i]))) i++;
+        if (i == 0 || LINKS.contains(word(w[i]))) return name;   // nothing real left
+        StringBuilder b = new StringBuilder();
+        for (int k = i; k < w.length; k++) { if (b.length() > 0) b.append(' '); b.append(w[k]); }
+        return b.toString();
+    }
+
+    private static String word(String w) {
+        String s = w.toLowerCase(java.util.Locale.ROOT);
+        return s.endsWith(".") ? s.substring(0, s.length() - 1) : s;
     }
 
     /** The cluster text wanted now: the limit out of Park with the switch on,

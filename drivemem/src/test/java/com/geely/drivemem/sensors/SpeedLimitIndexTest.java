@@ -197,6 +197,29 @@ public class SpeedLimitIndexTest {
         }
     }
 
+    @Test public void aRoadWhoseEndTheCarPassedDoesNotCount() {
+        // A T: street L ends at the junction (-23.59, -46.600) from the west;
+        // street R starts there going east. The car turned right onto R.
+        SpeedLimitIndex.Builder b = new SpeedLimitIndex.Builder();
+        b.onWay(tags("highway", "secondary", "maxspeed", "40", "name", "L"),
+            new double[]{-23.590, -23.590}, new double[]{-46.610, -46.600});
+        b.onWay(tags("highway", "secondary", "maxspeed", "60", "name", "R"),
+            new double[]{-23.590, -23.590}, new double[]{-46.600, -46.590});
+        SpeedLimitIndex idx = b.build();
+        // 15 m east of the junction, 6 m off R (GPS): L's end is not the road.
+        double lat = -23.590 + 6 / 110_540.0, lon = -46.600 + 15 / (111_320.0 * Math.cos(Math.toRadians(23.59)));
+        assertEquals("R", idx.nameAt(lat, lon, 90));
+        assertEquals(60, idx.limitAt(lat, lon, 90));
+        // With R not in the data, L does not take its place either.
+        SpeedLimitIndex.Builder onlyL = new SpeedLimitIndex.Builder();
+        onlyL.onWay(tags("highway", "secondary", "maxspeed", "40", "name", "L"),
+            new double[]{-23.590, -23.590}, new double[]{-46.610, -46.600});
+        assertEquals(0, onlyL.build().limitAt(lat, lon, 90));
+        // A few metres past the end (GPS noise at a road's end) still counts.
+        double near = -46.600 + 5 / (111_320.0 * Math.cos(Math.toRadians(23.59)));
+        assertEquals(40, onlyL.build().limitAt(-23.590, near, 90));
+    }
+
     @Test public void queryAsksTheCoarseTileOnly() {
         String q = SpeedLimitIndex.overpassQuery("-23.5,-46.5");
         assertTrue(q, q.contains("(-23.5100,-46.5100,-22.9900,-45.9900)"));

@@ -60,8 +60,12 @@ public final class SpeedLimitHub {
     /** Below this the GPS heading is noise: the value stays (a red light). */
     static final double MIN_KMH = 8.0;
     /** With no road found (a GPS jump, a ramp with no limit) the last limit
-     * stays for this far. */
+     * stays for this far, while the car keeps going the same way. */
     static final double KEEP_M = 150.0;
+    /** A turn of more than this since the last match drops the kept limit at
+     * once: the car left that road (a turn at a T onto a street with no
+     * limit kept the old street's limit and name for up to KEEP_M). */
+    static final double KEEP_TURN_DEG = 45.0;
     static final long TILE_TTL_MS = 30L * 24 * 60 * 60_000L;
     static final long RETRY_MS = 15 * 60_000L;
     static final int MAX_TILES_PER_PASS = 6;
@@ -91,7 +95,7 @@ public final class SpeedLimitHub {
     static final class Tracker {
         private int limit;
         private String name;
-        private double lat, lon;
+        private double lat, lon, bearing;
 
         /** The name of the road of the limit shown, or null. */
         String name() { return limit > 0 ? name : null; }
@@ -106,14 +110,24 @@ public final class SpeedLimitHub {
                 name = lookup.nameAt(fixLat, fixLon, bearing);
                 lat = fixLat;
                 lon = fixLon;
+                this.bearing = bearing;
                 return found;
             }
-            if (limit > 0 && LocationHub.distanceM(lat, lon, fixLat, fixLon) <= KEEP_M) return limit;
+            if (limit > 0 && LocationHub.distanceM(lat, lon, fixLat, fixLon) <= KEEP_M
+                    && !turned(this.bearing, bearing)) return limit;
             limit = 0;
             return 0;
         }
 
         void reset() { limit = 0; name = null; }
+
+        /** True when the heading moved more than KEEP_TURN_DEG; unknown
+         * headings count as no turn. */
+        static boolean turned(double from, double to) {
+            if (Double.isNaN(from) || Double.isNaN(to)) return false;
+            double diff = Math.abs(((to - from) % 360 + 540) % 360 - 180);
+            return diff > KEEP_TURN_DEG;
+        }
     }
 
     public static synchronized void ensureSubscribed(Context ctx) {

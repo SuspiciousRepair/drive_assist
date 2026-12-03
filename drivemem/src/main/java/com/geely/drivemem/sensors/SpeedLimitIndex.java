@@ -26,6 +26,10 @@ public final class SpeedLimitIndex {
     public static final double MAX_DIST_M = 30.0;
     /** The car's heading and the road's direction must agree this well. */
     public static final double MAX_ANGLE_DEG = 35.0;
+    /** A road whose first or last point the car has passed by more than this
+     * is not the car's road: right after a turn at a T, the end of the
+     * street on the other side was the nearest road for a while. */
+    static final double END_SLACK_M = 8.0;
     /** Grid cell for the lookup, about 550 m: much more than MAX_DIST_M, so
      * the cell and its 8 neighbours always hold every road within reach. */
     static final double CELL_DEG = 0.005;
@@ -229,10 +233,14 @@ public final class SpeedLimitIndex {
                     double ax = (lon6[i] / 1e6 - lon) * kx, ay = (lat6[i] / 1e6 - lat) * ky;
                     double bx = (lon6[i + 1] / 1e6 - lon) * kx, by = (lat6[i + 1] / 1e6 - lat) * ky;
                     double dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
-                    double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+                    double raw = len2 == 0 ? 0 : -(ax * dx + ay * dy) / len2;
+                    double t = Math.max(0, Math.min(1, raw));
                     double d = Math.hypot(ax + t * dx, ay + t * dy);
                     if (d > MAX_DIST_M || d >= best) continue;
                     int w = wayOf(i);
+                    double len = Math.sqrt(len2);
+                    if (raw < 0 && i == wayStart[w] && -raw * len > END_SLACK_M) continue;
+                    if (raw > 1 && i + 2 == wayStart[w + 1] && (raw - 1) * len > END_SLACK_M) continue;
                     int lim = limitFor(w, dx, dy, bearingDeg);
                     if (lim <= 0) continue;
                     best = d;

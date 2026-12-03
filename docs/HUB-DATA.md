@@ -199,7 +199,7 @@ edited), `parking_cost.changed` (a parking price was saved or cleared).
 
 | Key | What | Update |
 |---|---|---|
-| `road.speed_limit` | the speed limit of the road the car is on, km/h (Integer), from OpenStreetMap `maxspeed` (also `maxspeed:forward` / `:backward`). The road is the nearest one within 30 m that goes the car's way (heading within 35°; one-way roads count one way only). `NOT_AVAILABLE` when no road with a limit is found, the tile is not downloaded yet, or the switch is off | on each `location.fix` change at 8 km/h or more with accuracy 35 m or better; slower or worse fixes keep the value. With no road found, the last limit stays for 150 m |
+| `road.speed_limit` | the speed limit of the road the car is on, km/h (Integer), from OpenStreetMap `maxspeed` (also `maxspeed:forward` / `:backward`). The road is the nearest one within 30 m that goes the car's way (heading within 35°; one-way roads count one way only). `NOT_AVAILABLE` when no road with a limit is found, the tile is not downloaded yet, or the switch is off | on each `location.fix` change at 8 km/h or more with accuracy 35 m or better; slower or worse fixes keep the value. With no road found, the last limit stays for 150 m while the car keeps its heading; a turn of more than 45° clears it at once. A road whose end the car has passed by more than 8 m does not count |
 | `road.name` | the name of that road (String), OSM `name`, else its number `ref` (e.g. "SP-348"). Goes with `road.speed_limit`: kept and cleared with it. `NOT_AVAILABLE` when no limit is known or the road has neither | with `road.speed_limit` |
 
 The car itself gives no limit: its sign camera value

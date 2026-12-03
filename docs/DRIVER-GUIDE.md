@@ -212,7 +212,8 @@ areas, from OpenStreetMap, and the car works out the limit where it is.
 **Speed limit on the cluster** (same card, off by default) shows that
 limit behind the wheel, in the place where the cluster shows the song
 name, for example **60 km/h**, with the road's name (or number) where
-the cluster shows the singer. It shows only while you drive (not in P),
+the cluster shows the singer, without the kind of road in front ("Rua da
+Consolação" shows as "Consolação"). It shows only while you drive (not in P),
 while music plays (the cluster shows that place only then) and while a
 limit is known. At each new song the car puts the song name back; the
 limit returns within 5 seconds. With no limit, or in P, the song name

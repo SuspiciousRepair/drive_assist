@@ -64,6 +64,22 @@ public class SpeedLimitHubTest {
         assertEquals(null, t.name());
     }
 
+    @Test public void aTurnDropsTheKeptLimitAtOnce() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.5901, -46.6, 50, 0, 5);          // north on the road
+        // ~100 m on, no road found, still going north: kept.
+        assertEquals(60, t.update(ROAD, -23.5892, -46.6, 50, 10, 5));
+        // Same place, turned east (a T onto a road with no limit): gone.
+        assertEquals(0, t.update(ROAD, -23.5892, -46.6, 50, 90, 5));
+        assertEquals(null, t.name());
+    }
+
+    @Test public void unknownHeadingKeepsTheOldRule() {
+        SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
+        t.update(ROAD, -23.5901, -46.6, 50, Double.NaN, 5);
+        assertEquals(60, t.update(ROAD, -23.5892, -46.6, 50, 90, 5));
+    }
+
     @Test public void resetClearsTheLimit() {
         SpeedLimitHub.Tracker t = new SpeedLimitHub.Tracker();
         t.update(ROAD, -23.6, -46.6, 50, 0, 5);
