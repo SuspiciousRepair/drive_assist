@@ -189,6 +189,9 @@ public final class SpeedLimitHub {
             Log.w(TAG, "speed limit: bad tile file " + f.getName() + ": " + t);
             //noinspection ResultOfMethodCallIgnored
             f.delete();
+            // An old format (SPL1, no names) or a broken file: get it again
+            // now, not at the next stop. Downloads still wait for Park.
+            scheduleDownload(app);
         }
     }
 
