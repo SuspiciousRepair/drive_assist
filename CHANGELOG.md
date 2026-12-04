@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.4] — 2026-12-04
+
 ### Added
 - **Speed limit on the cluster (Config → Integrations → OpenStreetMap).**
   A new switch shows the road's speed limit behind the wheel, where the
@@ -15,18 +17,17 @@
   in a row, so two roads side by side do not make the limit jump. The
   limit goes after 10 seconds with no GPS (a tunnel). It shows only with a
   song the Music card knows. Limits download only in Park, for the area
-  you are in and the areas of the trip you just drove. Not car-tested on a
-  drive.
+  you are in and the areas of the trip you just drove.
 - **Screen brightness on a swipe.** In Config > Gestures, a swipe can now be
   **Screen brightness**: up or right is brighter, down or left is dimmer.
   It moves the car's own brightness setting, one step a swipe. Needs the
-  updated ModeHelper. Not car-tested.
+  updated ModeHelper.
 
 ### Fixed
 - **AVAS comes back with your sound.** With AVAS off, the car can turn its
   own default sound on again by itself. Drive Assist kept that sound as
   yours, so the next "on" played the first sound. Now it keeps the sound you
-  had. Needs the updated ModeHelper. Not car-tested.
+  had. Needs the updated ModeHelper.
 
 ## [v0.13.3] — 2026-12-03
 

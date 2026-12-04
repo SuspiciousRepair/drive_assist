@@ -12,6 +12,12 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.4 — 2026-12-04
+
+- New: the road's speed limit on the cluster, where the song name shows. Turn it on in Config, Integrations, OpenStreetMap.
+- New: a swipe can set the screen brightness. Pick it in Config, Gestures.
+- Fixed: AVAS comes back with the sound you had, not the car's first sound.
+
 ## v0.13.3 — 2026-12-03
 
 - Fixed: the dashcam on Continuous records again with Sun and cameras picked.
