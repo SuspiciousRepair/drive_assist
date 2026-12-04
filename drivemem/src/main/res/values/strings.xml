@@ -272,10 +272,10 @@
     <string name="parked_card_title">Parked</string>
     <string name="value_unavailable">Unavailable</string>
     <string name="value_calculating">Calculating…</string>
-    <string name="cfg_bar_outtemp">Outside temperature in the bar</string>
-    <string name="cfg_bar_wifi">Wi-Fi in the bar (opens settings)</string>
+    <string name="cfg_bar_outtemp">Outside temperature</string>
+    <string name="cfg_bar_wifi">Wi-Fi (opens settings)</string>
     <string name="cfg_bar_topbar_header">Status bar</string>
-    <string name="cfg_bar_soc">Battery %% in the bar</string>
+    <string name="cfg_bar_soc">Battery %%</string>
     <string name="cfg_bar_home_header">Home screen</string>
     <string name="cfg_card_grayscale">Grayscale cards</string>
     <string name="cfg_overlay_label">Floating quick-access button</string>

@@ -260,9 +260,9 @@
     <string name="cfg_mode_unknown">ไม่ทราบโหมดปัจจุบัน — เลือกโหมดหนึ่งเพื่อใช้งาน</string>
     <string name="cfg_current">ปัจจุบัน: %1$s + %2$s</string>
     <string name="cfg_bar_header">การแสดงผลในแถบเมนู</string>
-    <string name="cfg_bar_outtemp">อุณหภูมิภายนอกในแถบ</string>
-    <string name="cfg_bar_wifi">Wi-Fi ในแถบ (เปิดการตั้งค่า)</string>
-    <string name="cfg_bar_soc">แบตเตอรี่ %% ในแถบ</string>
+    <string name="cfg_bar_outtemp">อุณหภูมิภายนอก</string>
+    <string name="cfg_bar_wifi">Wi-Fi (เปิดการตั้งค่า)</string>
+    <string name="cfg_bar_soc">แบตเตอรี่ %%</string>
     <string name="cfg_bar_topbar_header">แถบสถานะ</string>
     <string name="cfg_bar_home_header">หน้าจอหลัก</string>
     <string name="cfg_drive_card">แสดงการ์ดการขับขี่ปัจจุบัน</string>
