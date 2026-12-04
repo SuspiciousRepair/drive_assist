@@ -616,6 +616,15 @@ public final class Prefs {
     public static void setOsmMapsEnabled(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_OSM_MAPS_ENABLED, v).apply(); }
     public static boolean getTollsEnabled(Context ctx) { return file(ctx).getBoolean(KEY_TOLLS_ENABLED, false); }
     public static void setTollsEnabled(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_TOLLS_ENABLED, v).apply(); }
+    /** The road speed limit in the cluster's song line (ClusterText). Needs the tolls switch for the limits. */
+    public static final String KEY_CLUSTER_SPEED_LIMIT = "cluster_speed_limit";
+    public static boolean getClusterSpeedLimit(Context ctx) { return file(ctx).getBoolean(KEY_CLUSTER_SPEED_LIMIT, false); }
+    public static void setClusterSpeedLimit(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_CLUSTER_SPEED_LIMIT, v).apply(); }
+    /** The cluster's song line holds our limit text now (ClusterText). Saved
+     * so that an app that died with it there gives the song back at its next start. */
+    public static final String KEY_CLUSTER_LIMIT_SHOWN = "cluster_limit_shown";
+    public static boolean getClusterLimitShown(Context ctx) { return file(ctx).getBoolean(KEY_CLUSTER_LIMIT_SHOWN, false); }
+    public static void setClusterLimitShown(Context ctx, boolean v) { file(ctx).edit().putBoolean(KEY_CLUSTER_LIMIT_SHOWN, v).apply(); }
     public static long getTollLastScannedTrip(Context ctx) { return file(ctx).getLong(KEY_TOLL_LAST_SCANNED_TRIP, 0L); }
     public static void setTollLastScannedTrip(Context ctx, long id) { file(ctx).edit().putLong(KEY_TOLL_LAST_SCANNED_TRIP, id).apply(); }
 
@@ -641,6 +650,7 @@ public final class Prefs {
     private static final java.util.Set<String> NOT_BACKED_UP = new java.util.HashSet<>(java.util.Arrays.asList(
         "update_last_url", "auto_update_last_check_ms",
         KEY_SUN_CAMERA_DARK,   // state of this car now: "the car's Dark look is ours"
+        KEY_CLUSTER_LIMIT_SHOWN,   // state of this car now: our text is on the cluster
         "update_later_vc", "update_later_vc_modehelper",
         "db_migrated_v1",
         "panel_dismissed",

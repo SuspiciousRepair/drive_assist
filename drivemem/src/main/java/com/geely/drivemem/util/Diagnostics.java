@@ -33,6 +33,7 @@ public final class Diagnostics {
         "com.geely.drivemem.READGENERIC",
         "com.geely.drivemem.WRAPREAD",
         "com.geely.drivemem.WRITEPROP",
+        "com.geely.drivemem.WRITEBYTES",
         "com.geely.drivemem.PROPLIST",
         "com.geely.drivemem.AUDIOPROBE",
         "com.geely.drivemem.HUBTEST",
@@ -65,6 +66,7 @@ public final class Diagnostics {
             case "com.geely.drivemem.READGENERIC": readGeneric(app, intent, onDone); break;
             case "com.geely.drivemem.WRAPREAD":    wrapRead(app, intent, onDone); break;
             case "com.geely.drivemem.WRITEPROP":   writeProp(app, intent, onDone); break;
+            case "com.geely.drivemem.WRITEBYTES":  writeBytes(app, intent, onDone); break;
             case "com.geely.drivemem.PROPLIST":    propList(app, intent, onDone); break;
             case "com.geely.drivemem.AUDIOPROBE":  audioProbe(app, intent, onDone); break;
             case "com.geely.drivemem.HUBTEST":     hubTest(app, intent, onDone); break;
@@ -340,6 +342,40 @@ public final class Diagnostics {
             } catch (Throwable t) { Log.w(CarAccess.TAG, "wp: " + t);
             } finally { onDone.run(); }
         });
+    }
+
+    // WRITE debug for a BYTES property (WRITEPROP is int/float only).
+    //   --ei prop <id> --ei area <a> --es hex "01 90 00 07 90 ..."
+    // Spaces, commas and colons in the hex are ignored. There is no read
+    // back: MCU_CAN_PRIVATE is a send path, and success shows as a
+    // CmdSmdManager "composeMcuData prop=0x2170a047" line in logcat.
+    private static void writeBytes(Context app, Intent intent, Runnable onDone) {
+        final int prop = intent.getIntExtra("prop", 0);
+        final int area = intent.getIntExtra("area", 0);
+        final String hex = intent.getStringExtra("hex");
+        CarActor.get(app).runOnCarThread(() -> {
+            CarAccess c = CarActor.get(app).rawAccess();
+            try {
+                if (!c.isReady() && !c.connect(app)) { Log.w(CarAccess.TAG, "wb: no car"); return; }
+                byte[] b = parseHex(hex);
+                if (prop == 0 || b == null) { Log.w(CarAccess.TAG, "wb: need --ei prop and --es hex"); return; }
+                Log.i(CarAccess.TAG, "wb: " + prop + "@" + area + " wrote=" + c.setBytesRaw(prop, area, b) + " len=" + b.length);
+            } catch (Throwable t) { Log.w(CarAccess.TAG, "wb: " + t);
+            } finally { onDone.run(); }
+        });
+    }
+
+    static byte[] parseHex(String hex) {
+        if (hex == null) return null;
+        String h = hex.replaceAll("[\\s,:]", "");
+        if (h.isEmpty() || (h.length() & 1) != 0) return null;
+        byte[] b = new byte[h.length() / 2];
+        for (int i = 0; i < b.length; i++) {
+            int v = Character.digit(h.charAt(2 * i), 16) << 4 | Character.digit(h.charAt(2 * i + 1), 16);
+            if (v < 0) return null;
+            b[i] = (byte) v;
+        }
+        return b;
     }
 
     // debug: getPropertyList() — the plan for a distributable app assumes it
