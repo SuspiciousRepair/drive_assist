@@ -529,7 +529,7 @@ public final class TelemetryMqttSection extends LinearLayout {
             .setPositiveButton("Remover", (dialog, which) -> {
                 CertImporter.removeClientCert(activity);
                 refreshCertUi();
-                Toast.makeText(activity, activity.getString(R.string.cfg_cert_removed), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_cert_removed), Toast.LENGTH_SHORT).show();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -542,7 +542,7 @@ public final class TelemetryMqttSection extends LinearLayout {
             .setPositiveButton("Restaurar Padrão", (dialog, which) -> {
                 CertImporter.removeCustomCaCert(activity);
                 refreshCertUi();
-                Toast.makeText(activity, activity.getString(R.string.cfg_ca_reset_ok), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_ca_reset_ok), Toast.LENGTH_SHORT).show();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -627,7 +627,7 @@ public final class TelemetryMqttSection extends LinearLayout {
                 } else {
                     logMqtt("DISCOVERY", "FALHA: " + detail);
                 }
-                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
                 updateStatusCard();
             }));
             return;
@@ -648,7 +648,7 @@ public final class TelemetryMqttSection extends LinearLayout {
                     } else {
                         logMqtt("DISCOVERY", "FALHA: " + detail);
                     }
-                    Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
+                    com.geely.drivemem.util.BigToast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
                     updateStatusCard();
                 });
                 r.close();
@@ -723,7 +723,7 @@ public final class TelemetryMqttSection extends LinearLayout {
         }
 
         updateStatusCard();
-        Toast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
+        com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();
         logMqtt("CONFIG", "Configurações salvas e aplicadas.");
     }
 

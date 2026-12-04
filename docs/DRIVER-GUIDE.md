@@ -393,7 +393,8 @@ Set them in **Config → Gestures**:
   with all fingers at once, without moving.
 - A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
   swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
-  a swipe), **Volume**, **Next / previous song** (right or up is the next
+  a swipe), **Volume**, **Screen brightness** (the car's own setting, one
+  step a swipe), **Next / previous song** (right or up is the next
   song), the swap with CarPlay or Android Auto (the same both ways),
   **Home Assistant 1** to **4**, or nothing.
 - **Home Assistant 1** to **4** do nothing in the car. The car tells Home

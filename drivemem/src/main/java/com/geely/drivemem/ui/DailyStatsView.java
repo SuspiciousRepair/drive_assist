@@ -213,7 +213,7 @@ public class DailyStatsView extends LinearLayout {
                 String msg = drive == null ? c.getString(R.string.charge_export_no_drive)
                            : !ok || copied == 0 ? c.getString(R.string.charge_export_nothing)
                            : c.getString(R.string.charge_export_ok, copied);
-                Toast.makeText(c, msg, Toast.LENGTH_LONG).show();
+                com.geely.drivemem.util.BigToast.makeText(c, msg, Toast.LENGTH_LONG).show();
             })));
         navRow.addView(exportBtn);
 

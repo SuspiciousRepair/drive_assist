@@ -85,7 +85,7 @@ public final class PinDialog {
                     }
                     SecurityLock.setPin(ctx, firstPin);
                     d2.close();
-                    Toast.makeText(ctx, R.string.sec_pin_saved, Toast.LENGTH_SHORT).show();
+                    com.geely.drivemem.util.BigToast.makeText(ctx, R.string.sec_pin_saved, Toast.LENGTH_SHORT).show();
                     if (onChanged != null) onChanged.run();
                     return true;
                 }, null, null);
@@ -97,7 +97,7 @@ public final class PinDialog {
     public static void showRemovePin(Context ctx, Runnable onChanged) {
         requireUnlock(ctx, R.string.sec_pin_remove_title, () -> {
             SecurityLock.clearPin(ctx);
-            Toast.makeText(ctx, R.string.sec_pin_removed, Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(ctx, R.string.sec_pin_removed, Toast.LENGTH_SHORT).show();
             if (onChanged != null) onChanged.run();
         });
     }
@@ -247,7 +247,7 @@ public final class PinDialog {
             forgot.setOnClickListener(v -> {
                 if (SecurityLock.tryHomeReset(ctx)) {
                     host.close();
-                    Toast.makeText(ctx, R.string.sec_pin_reset_ok, Toast.LENGTH_SHORT).show();
+                    com.geely.drivemem.util.BigToast.makeText(ctx, R.string.sec_pin_reset_ok, Toast.LENGTH_SHORT).show();
                     if (onHomeReset != null) onHomeReset.run();
                 } else {
                     // Intentionally generic so strangers cannot infer the GPS mechanism.

@@ -411,7 +411,8 @@ Ajuste em **Config → Gestos**:
   rápido, com todos os dedos juntos, sem mover.
 - Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
   carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
-  fria), **Ventilador** (um nível por vez), **Volume**, **Música seguinte /
+  fria), **Ventilador** (um nível por vez), **Volume**, **Brilho da tela** (o ajuste do
+  próprio carro, um passo por vez), **Música seguinte /
   anterior** (para a direita ou para cima é a seguinte), trocar com o CarPlay
   ou Android Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou
   nada.

@@ -60,7 +60,7 @@ final class TelemetryTollsSection extends LinearLayout {
         mlp.topMargin = Style.dp(activity, 10);
         mapRow.addView(Style.button(activity, activity.getString(R.string.routes_map_clear), 0xFF3A5A7A,
             () -> TileCache.get(activity).clear(() -> {
-                Toast.makeText(activity, activity.getString(R.string.routes_map_cleared), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.routes_map_cleared), Toast.LENGTH_SHORT).show();
                 refreshMapSize.run();
             })));
         mapCard.addView(mapRow, mlp);
@@ -148,14 +148,14 @@ final class TelemetryTollsSection extends LinearLayout {
 
         btnRow.addView(Style.button(activity, activity.getString(R.string.toll_cfg_scan_btn), Style.ACCENT, () -> {
             if (!Prefs.getTollsEnabled(activity)) {
-                Toast.makeText(activity, R.string.toll_cfg_enable_first, Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, R.string.toll_cfg_enable_first, Toast.LENGTH_SHORT).show();
                 return;
             }
             runScan.run();
         }));
         btnRow.addView(Style.button(activity, activity.getString(R.string.toll_cfg_refresh_btn), 0xFF3A5A7A, () ->
             TollTracker.clearTileCache(activity, () -> activity.runOnUiThread(() -> {
-                Toast.makeText(activity, R.string.toll_cfg_cache_cleared, Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(activity, R.string.toll_cfg_cache_cleared, Toast.LENGTH_SHORT).show();
                 refreshStatus.run();
             }))));
         tollCard.addView(btnRow, blp);

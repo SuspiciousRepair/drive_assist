@@ -160,6 +160,8 @@ public class ModeHelperService extends Service {
     static final String CAR_LIGHT = "com.geely.drivemem.CAR_LIGHT";
     /** SET_MODE extra: "Sun and cameras" is picked, light levels are wanted. */
     static final String EXTRA_NIGHT_CAMERA = "night_camera";
+    /** SET_MODE extra: the brightness gesture, +1 brighter or -1 dimmer. */
+    static final String EXTRA_BRIGHTNESS_STEP = "screen_brightness_step";
     /** Saved, so a helper that starts again reads the light at once and
      * does not wait for Drive Assist's next message (up to 10 minutes). */
     static final String PREF_LIGHT_WANTED = "light_wanted";
@@ -326,6 +328,22 @@ public class ModeHelperService extends Service {
                             boolean g = it.getBooleanExtra(GestureReader.PREF_ENABLED, false);
                             GestureReader.setEnabled(getApplicationContext(), g);
                             log.append(" gestures=").append(g);
+                        }
+                        // The brightness gesture: one step of the car's own
+                        // screen brightness setting (a plain app cannot write it).
+                        if (it.hasExtra(EXTRA_BRIGHTNESS_STEP)) {
+                            try {
+                                android.content.ContentResolver cr = getContentResolver();
+                                int next = BacklightPolicy.stepSetting(
+                                    android.provider.Settings.System.getInt(cr,
+                                        android.provider.Settings.System.SCREEN_BRIGHTNESS, -1),
+                                    it.getIntExtra(EXTRA_BRIGHTNESS_STEP, 0));
+                                if (next >= 0) {
+                                    android.provider.Settings.System.putInt(cr,
+                                        android.provider.Settings.System.SCREEN_BRIGHTNESS, next);
+                                    log.append(" screen_brightness=").append(next);
+                                }
+                            } catch (Throwable t) { Log.w(TAG, "screen brightness: " + t); }
                         }
                         // "Sun" / "Sun and cameras": the car's two schedule
                         // times, or its own times back (NightSchedule).
@@ -1059,7 +1077,8 @@ public class ModeHelperService extends Service {
         if (!(cur instanceof Integer)) return;
         int mode = (Integer) cur;
         SharedPreferences p = getSharedPreferences("modehelper", MODE_PRIVATE);
-        if (mode != 0 && p.getInt("avas_type", 0) != mode) p.edit().putInt("avas_type", mode).apply();
+        if (AvasPolicy.learnsType(mode, p.getInt("avas", 1)) && p.getInt("avas_type", 0) != mode)
+            p.edit().putInt("avas_type", mode).apply();
         if (toggle) {
             int write = AvasPolicy.toggled(mode, p.getInt("avas_type", 1));
             p.edit().putInt("avas", write).apply();

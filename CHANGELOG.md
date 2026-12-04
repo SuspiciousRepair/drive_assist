@@ -17,6 +17,18 @@
   song the Music card knows. Limits download only in Park, for the area
   you are in and the areas of the trip you just drove. Not car-tested on a
   drive.
+- **Screen brightness on a swipe.** In Config > Gestures, a swipe can now be
+  **Screen brightness**: up or right is brighter, down or left is dimmer.
+  It moves the car's own brightness setting, one step a swipe. Needs the
+  updated ModeHelper. Not car-tested.
+
+### Fixed
+- **AVAS comes back with your sound.** With AVAS off, the car can turn its
+  own default sound on again by itself. Drive Assist kept that sound as
+  yours, so the next "on" played the first sound. Now it keeps the sound you
+  had. Needs the updated ModeHelper. Not car-tested.
+
+## [v0.13.3] — 2026-12-03
 
 ### Changed
 - **Car Diary clips are never deleted by the dashcam.** In v0.13.2 the
@@ -34,6 +46,10 @@
   lowest cell.
 
 ### Fixed
+- **Short messages are big enough to read.** The small pop-up messages
+  ("no lyrics for this song", "recording started", and the like) used
+  Android's own size, about 2 mm tall on this screen. They are now twice
+  as large, on a card, at the bottom of the screen.
 - **Climate card buttons show their state.** A button set to Regen or AVAS
   shows the same icon and colour as on the Turbo card, and a Turbo button
   is in the accent colour while a boost runs. They were plain icons.

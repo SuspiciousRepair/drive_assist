@@ -137,6 +137,7 @@ public final class TelemetryGesturesSection extends LinearLayout {
             case GestureActions.RULER: return a.getString(R.string.cfg_gestures_climate_ruler);
             case GestureActions.FAN: return a.getString(R.string.gesture_act_fan);
             case GestureActions.VOLUME: return a.getString(R.string.gesture_act_volume);
+            case GestureActions.BRIGHTNESS: return a.getString(R.string.gesture_act_brightness);
             case GestureActions.TRACK: return a.getString(R.string.gesture_act_track);
             case GestureActions.PLAY_PAUSE: return a.getString(R.string.gesture_act_play_pause);
             case GestureActions.GATE: return a.getString(R.string.gesture_act_gate);

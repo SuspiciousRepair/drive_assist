@@ -23,5 +23,9 @@ public final class AvasPolicyTest {
         check(AvasPolicy.toggled(3, 1) == 0, "toggle of any active type must mute");
         check(AvasPolicy.toggled(0, 3) == 3, "toggle of a muted car must bring back the last type");
         check(AvasPolicy.toggled(0, 0) == 1, "toggle with no known type must use type 1");
+        check(AvasPolicy.learnsType(3, 3), "a sound type on the car is kept while AVAS is saved on");
+        check(AvasPolicy.learnsType(2, 1), "a type picked in the car's Settings is kept while saved on");
+        check(!AvasPolicy.learnsType(1, 0), "the car's own re-arm must not replace the driver's type");
+        check(!AvasPolicy.learnsType(0, 3), "a muted car has no type to keep");
     }
 }

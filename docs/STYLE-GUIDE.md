@@ -167,3 +167,10 @@ Use `ConfigCards.stepRow(context, label, valueBox, down, up)`:
 
 Do not use − and + buttons in circles for this. They were tried on the
 window targets and looked out of place next to the rest of Config.
+
+## Short messages (toasts)
+
+Use `BigToast.makeText(...)` (`util/BigToast.java`), never
+`Toast.makeText(...)`. Android's own toast text is 14sp, about 2 mm tall on
+this panel. `BigToast` takes the same arguments and shows 28sp text on a
+card at the bottom of the screen.

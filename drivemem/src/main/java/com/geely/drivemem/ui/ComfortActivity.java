@@ -980,7 +980,7 @@ public class ComfortActivity extends Activity {
             t.addView(dashClipTimer);
             t.setOnClickListener(v -> {
                 boolean started = com.geely.drivemem.sensors.DashEvents.toggleManual(this);
-                android.widget.Toast.makeText(this,
+                com.geely.drivemem.util.BigToast.makeText(this,
                     getString(started ? R.string.clips_manual_started : R.string.clips_manual_stopped),
                     android.widget.Toast.LENGTH_SHORT).show();
                 refreshDashClipTile();
@@ -1883,7 +1883,7 @@ public class ComfortActivity extends Activity {
         if (LyricsClient.linesFor(id) == null) {
             // Nothing timed or plain for this song (the button is dim).
             if (!LyricsClient.pending(id))
-                android.widget.Toast.makeText(this, R.string.music_lyrics_not_found,
+                com.geely.drivemem.util.BigToast.makeText(this, R.string.music_lyrics_not_found,
                     android.widget.Toast.LENGTH_LONG).show();
             return;
         }
@@ -3853,7 +3853,7 @@ public class ComfortActivity extends Activity {
         // screen (a gesture also runs over CarPlay). App context, set once.
         final Context appCtx = getApplicationContext();
         com.geely.drivemem.state.HaAction.setOnNotSent(() -> ui.post(() ->
-            android.widget.Toast.makeText(appCtx, R.string.ha_action_not_sent, android.widget.Toast.LENGTH_SHORT).show()));
+            com.geely.drivemem.util.BigToast.makeText(appCtx, R.string.ha_action_not_sent, android.widget.Toast.LENGTH_SHORT).show()));
         ui.removeCallbacks(dashRecTick);
         ui.post(dashRecTick);
         recomputeDiaryBadge();

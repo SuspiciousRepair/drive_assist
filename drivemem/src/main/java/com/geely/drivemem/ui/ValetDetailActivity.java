@@ -289,7 +289,7 @@ public class ValetDetailActivity extends Activity {
         if (bumpIdx < 0 || bumpIdx >= d.bumpTs.length) return;
         int[] match = findClipForBump(d, d.bumpTs[bumpIdx]);
         if (match == null) {
-            Toast.makeText(this, R.string.valet_bump_no_clip, Toast.LENGTH_SHORT).show();
+            com.geely.drivemem.util.BigToast.makeText(this, R.string.valet_bump_no_clip, Toast.LENGTH_SHORT).show();
             return;
         }
         Clips.Clip c = d.clips.get(match[0]);

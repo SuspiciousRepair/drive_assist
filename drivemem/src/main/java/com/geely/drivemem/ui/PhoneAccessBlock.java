@@ -66,7 +66,7 @@ final class PhoneAccessBlock {
         row.addView(spacer);
         row.addView(Style.button(a, a.getString(R.string.phone_forget), 0xFF8A3A3A, () -> {
             PhoneAccess.forgetPhones(a);
-            Toast.makeText(a, a.getString(R.string.phone_forgotten), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.phone_forgotten), Toast.LENGTH_LONG).show();
         }));
         card.addView(row);
         return card;
@@ -75,12 +75,12 @@ final class PhoneAccessBlock {
     /** The QR code. The page runs while it is on screen, whatever the mode. */
     static void showQr(Activity a) {
         if (!CarState.isParked()) {
-            Toast.makeText(a, a.getString(R.string.phone_park_first), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.phone_park_first), Toast.LENGTH_LONG).show();
             return;
         }
         String host = PhoneAccess.localAddress();
         if (host == null) {
-            Toast.makeText(a, a.getString(R.string.phone_no_network), Toast.LENGTH_LONG).show();
+            com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.phone_no_network), Toast.LENGTH_LONG).show();
             return;
         }
         String url = PhoneAccess.url(host, PhoneAccess.token(a));

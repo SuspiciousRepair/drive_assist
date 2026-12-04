@@ -584,7 +584,7 @@ public class TelemetryActivity extends Activity {
                     mqttSection.importCertFromFile(is);
                 }
             } catch (Throwable t) {
-                Toast.makeText(this, "Erro ao carregar arquivo selecionado: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                com.geely.drivemem.util.BigToast.makeText(this, "Erro ao carregar arquivo selecionado: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -637,7 +637,7 @@ public class TelemetryActivity extends Activity {
                 markUnlocked(valet);
                 return;
             case BLOCKED:
-                android.widget.Toast.makeText(this, R.string.sec_valet_blocks_settings,
+                com.geely.drivemem.util.BigToast.makeText(this, R.string.sec_valet_blocks_settings,
                     android.widget.Toast.LENGTH_SHORT).show();
                 finish();
                 return;
