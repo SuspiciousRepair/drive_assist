@@ -64,6 +64,8 @@ public final class GestureActions {
     public static final String RULER = "ruler";
     public static final String FAN = "fan";
     public static final String VOLUME = "volume";
+    /** The car's own screen brightness, one step a swipe. */
+    public static final String BRIGHTNESS = "brightness";
     /** Right or up is the next song, left or down the previous one. */
     public static final String TRACK = "track";
     public static final String SWAP = "carplay_swap";
@@ -86,7 +88,7 @@ public final class GestureActions {
     public static final String HA = "ha";
 
     /** What a swipe axis can be. SWAP does the same both ways. */
-    private static final String[] AXES = {NONE, TEMP, RULER, FAN, VOLUME, TRACK, SWAP, "ha1", "ha2", "ha3", "ha4"};
+    private static final String[] AXES = {NONE, TEMP, RULER, FAN, VOLUME, BRIGHTNESS, TRACK, SWAP, "ha1", "ha2", "ha3", "ha4"};
     /** What a tap or a pinch can run. */
     private static final String[] ALL = {NONE, RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
             TURBO, REGEN, AVAS, DASHCAM_CLIP, PLAY_PAUSE,
@@ -306,6 +308,7 @@ public final class GestureActions {
                     Log.w(TAG, "gesture: volume: " + t);
                 }
                 break;
+            case BRIGHTNESS: HelperSync.screenBrightnessStep(app, step); break;
             case TRACK:
                 if (step > 0) MusicState.next(); else MusicState.previous();
                 break;
