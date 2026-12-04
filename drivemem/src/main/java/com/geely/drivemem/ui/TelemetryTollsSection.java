@@ -1,6 +1,7 @@
 package com.geely.drivemem.ui;
 
 import android.app.Activity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -95,6 +96,7 @@ final class TelemetryTollsSection extends LinearLayout {
             }
         });
 
+        final View[] clusterRow = new View[2];
         Runnable runScan = () -> {
             status.setText(R.string.toll_cfg_scanning);
             TollTracker.scanPastTripsAsync(activity, true, onProgress, onScanDone);
@@ -104,13 +106,29 @@ final class TelemetryTollsSection extends LinearLayout {
             Prefs.getTollsEnabled(activity),
             on -> {
                 Prefs.setTollsEnabled(activity, on);
+                // The cluster switch has nothing to show without the limits.
+                clusterRow[0].setVisibility(on ? View.VISIBLE : View.GONE);
+                clusterRow[1].setVisibility(on ? View.VISIBLE : View.GONE);
+                com.geely.drivemem.car.ClusterText.onSwitch(activity);
                 if (on) {
+                    com.geely.drivemem.sensors.SpeedLimitHub.scheduleDownload(activity);
                     runScan.run();
                 } else {
                     refreshStatus.run();
                 }
             }));
         tollCard.addView(ConfigCards.hint(activity, activity.getString(R.string.toll_cfg_privacy_hint)));
+        clusterRow[0] = Style.toggleRow(activity, activity.getString(R.string.cluster_limit_label),
+            Prefs.getClusterSpeedLimit(activity),
+            on -> {
+                Prefs.setClusterSpeedLimit(activity, on);
+                com.geely.drivemem.car.ClusterText.onSwitch(activity);
+            });
+        clusterRow[1] = ConfigCards.hint(activity, activity.getString(R.string.cluster_limit_hint));
+        for (View v : clusterRow) {
+            v.setVisibility(Prefs.getTollsEnabled(activity) ? View.VISIBLE : View.GONE);
+            tollCard.addView(v);
+        }
         tollCard.addView(status);
         if (TollTracker.isScanning()) {
             int done = TollTracker.currentScanDone(), total = TollTracker.currentScanTotal();

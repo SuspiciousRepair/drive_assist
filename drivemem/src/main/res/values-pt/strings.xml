@@ -260,10 +260,10 @@
     <string name="parked_card_title">Estacionado</string>
     <string name="value_unavailable">Indisponível</string>
     <string name="value_calculating">Calculando…</string>
-    <string name="cfg_bar_outtemp">Temperatura externa na barra</string>
-    <string name="cfg_bar_wifi">Wi-Fi na barra (abre ajustes)</string>
+    <string name="cfg_bar_outtemp">Temperatura externa</string>
+    <string name="cfg_bar_wifi">Wi-Fi (abre ajustes)</string>
     <string name="cfg_bar_topbar_header">Barra de status</string>
-    <string name="cfg_bar_soc">Bateria % na barra</string>
+    <string name="cfg_bar_soc">Bateria %</string>
     <string name="cfg_bar_home_header">Tela inicial</string>
     <string name="cfg_card_grayscale">Cartões em tons de cinza</string>
     <string name="cfg_overlay_label">Botão flutuante de acesso rápido</string>
@@ -1117,7 +1117,10 @@
     <string name="toll_cfg_header">Pedágios automáticos</string>
     <string name="toll_cfg_cache_header">Cache local e viagens anteriores</string>
     <string name="toll_cfg_enable_label">Detectar pedágios via OpenStreetMap</string>
-    <string name="toll_cfg_privacy_hint" formatted="false">Desligado por padrão. Baixa posições de praças e Free Flow do OpenStreetMap usando apenas áreas amplas de ~55 km — sua rota exata e sua casa nunca são enviadas. Os resultados ficam salvos em cache neste carro, então passagens recorrentes e trajetos repetidos são detectados 100% localmente e nunca são enviados a nenhum servidor.</string>
+    <string name="toll_cfg_privacy_hint" formatted="false">Desligado por padrão. Baixa posições de praças e Free Flow, e limites de velocidade das vias, do OpenStreetMap usando apenas áreas amplas de ~55 km — sua rota exata e sua casa nunca são enviadas. Os resultados ficam salvos em cache neste carro, então passagens recorrentes e trajetos repetidos são detectados 100% localmente e nunca são enviados a nenhum servidor.</string>
+    <string name="cluster_limit_label">Limite de velocidade no painel</string>
+    <string name="cluster_limit_hint">Dirigindo com música, a linha da música atrás do volante mostra o limite da via.</string>
+    <string name="cluster_limit_text">%1$d km/h</string>
     <string name="toll_cfg_offline_hint">Funciona offline em rodovias sem sinal de celular. Se você passar por uma região nova sem sinal, a área é baixada e a viagem é verificada automaticamente na próxima vez que estacionar com Wi-Fi ou sinal.</string>
     <string name="toll_cfg_status">%1$d praças salvas · %2$d passagens · %3$d áreas</string>
     <string name="toll_cfg_scanning">Verificando viagens anteriores…</string>
@@ -1230,6 +1233,7 @@
     <string name="phone_either">CarPlay ou Android Auto</string>
     <string name="gesture_act_ha">Home Assistant %1$d</string>
     <string name="gesture_act_volume">Volume</string>
+    <string name="gesture_act_brightness">Brilho da tela</string>
     <string name="gesture_act_track">Música seguinte / anterior</string>
     <string name="gesture_act_play_pause">Tocar / pausar</string>
     <string name="gesture_act_gate">Portão da garagem</string>

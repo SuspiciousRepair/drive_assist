@@ -206,6 +206,23 @@ OpenStreetMap** (off by default). The car then marks each toll plaza and Free Fl
 drives through. It downloads the toll places for wide areas (about 55 km
 across), never your route.
 
+The same switch also downloads the speed limits of the main roads in those
+areas, from OpenStreetMap, and the car works out the limit where it is.
+
+**Speed limit on the cluster** (same card, off by default, shown only
+while the toll switch is on) shows that
+limit behind the wheel, in the place where the cluster shows the song
+name, for example **60 km/h**, with the road's name (or number) where
+the cluster shows the singer, without the kind of road in front ("Rua da
+Consolação" shows as "Consolação"). It shows only while you drive (not in P),
+while music plays that the Music card knows (the cluster shows that place
+only with music, and the app must know the song to give it back) and
+while a limit is known. At each new song the car puts the song name back;
+the limit returns within 5 seconds. With no limit, or in P, the song name
+comes back. After 10 seconds with no GPS (a tunnel) the limit goes. If
+Drive Assist is updated or stops while the limit shows, the limit stays
+until the next song or until Drive Assist runs again.
+
 - **On the trip screen**, each toll is a pin on the map and a mark on the
   height chart. Tap a toll to set its price. Keep **Remember price for this
   booth** on, and later trips through it take that price.
@@ -376,7 +393,8 @@ Set them in **Config → Gestures**:
   with all fingers at once, without moving.
 - A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
   swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
-  a swipe), **Volume**, **Next / previous song** (right or up is the next
+  a swipe), **Volume**, **Screen brightness** (the car's own setting, one
+  step a swipe), **Next / previous song** (right or up is the next
   song), the swap with CarPlay or Android Auto (the same both ways),
   **Home Assistant 1** to **4**, or nothing.
 - **Home Assistant 1** to **4** do nothing in the car. The car tells Home

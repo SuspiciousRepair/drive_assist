@@ -168,10 +168,10 @@
     <string name="parked_card_title">Estacionado</string>
     <string name="value_unavailable">No disponible</string>
     <string name="value_calculating">Calculando…</string>
-    <string name="cfg_bar_outtemp">Temperatura exterior en la barra</string>
-    <string name="cfg_bar_wifi">Wi-Fi en la barra (abre ajustes)</string>
+    <string name="cfg_bar_outtemp">Temperatura exterior</string>
+    <string name="cfg_bar_wifi">Wi-Fi (abre ajustes)</string>
     <string name="cfg_bar_topbar_header">Barra de estado</string>
-    <string name="cfg_bar_soc">Batería %% en la barra</string>
+    <string name="cfg_bar_soc">Batería %%</string>
     <string name="cfg_bar_home_header">Pantalla principal</string>
     <string name="cfg_card_grayscale">Tarjetas en escala de grises</string>
     <string name="cfg_overlay_label">Botón flotante de acceso rápido</string>
@@ -1104,7 +1104,10 @@
     <string name="toll_cfg_header">Peajes automáticos</string>
     <string name="toll_cfg_cache_header">Caché local y viajes anteriores</string>
     <string name="toll_cfg_enable_label">Detectar peajes con OpenStreetMap</string>
-    <string name="toll_cfg_privacy_hint" formatted="false">Desactivado por defecto. Descarga cabinas y pórticos Free Flow desde OpenStreetMap usando solo cuadrículas amplias de ~55 km: tu ruta exacta y tu casa nunca se envían. Los resultados se guardan en caché en este coche, por lo que los pasos recurrentes y viajes repetidos se detectan 100% en local y nunca se envían a ningún servidor.</string>
+    <string name="toll_cfg_privacy_hint" formatted="false">Desactivado por defecto. Descarga cabinas y pórticos Free Flow, y límites de velocidad de las vías, desde OpenStreetMap usando solo cuadrículas amplias de ~55 km: tu ruta exacta y tu casa nunca se envían. Los resultados se guardan en caché en este coche, por lo que los pasos recurrentes y viajes repetidos se detectan 100% en local y nunca se envían a ningún servidor.</string>
+    <string name="cluster_limit_label">Límite de velocidad en el tablero</string>
+    <string name="cluster_limit_hint">Conduciendo con música, la línea de la canción tras el volante muestra el límite de la vía.</string>
+    <string name="cluster_limit_text">%1$d km/h</string>
     <string name="toll_cfg_offline_hint">Funciona sin conexión en autopistas sin cobertura móvil. Si recorres una zona nueva sin señal, la cuadrícula se descarga y el viaje se revisa automáticamente la próxima vez que aparques con Wi-Fi o datos.</string>
     <string name="toll_cfg_status">%1$d cabinas guardadas · %2$d pasos · %3$d zonas</string>
     <string name="toll_cfg_scanning">Buscando peajes en viajes anteriores…</string>
@@ -1217,6 +1220,7 @@
     <string name="phone_either">CarPlay o Android Auto</string>
     <string name="gesture_act_ha">Home Assistant %1$d</string>
     <string name="gesture_act_volume">Volumen</string>
+    <string name="gesture_act_brightness">Brillo de la pantalla</string>
     <string name="gesture_act_track">Canción siguiente / anterior</string>
     <string name="gesture_act_play_pause">Reproducir / pausar</string>
     <string name="gesture_act_gate">Portón del garaje</string>

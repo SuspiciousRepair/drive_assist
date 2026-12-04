@@ -216,6 +216,22 @@ OpenStreetMap** (desligado de fábrica). O carro passa a marcar cada praça de p
 pórtico Free Flow por onde passa. Ele baixa os pedágios de áreas largas
 (cerca de 55 km), nunca a sua rota.
 
+A mesma chave também baixa os limites de velocidade das vias principais
+dessas áreas, do OpenStreetMap, e o carro calcula o limite de onde está.
+
+**Limite de velocidade no painel** (mesmo cartão, desligado de fábrica,
+aparece só com a chave dos pedágios ligada) mostra esse limite atrás do
+volante, no lugar onde o painel mostra o nome da música, por exemplo
+**60 km/h**, com o nome (ou número) da via onde o painel mostra o
+artista, sem o tipo de via na frente ("Rua da Consolação" aparece como
+"Consolação"). Aparece só dirigindo (fora do P), com música tocando que o
+cartão Música conhece, e com um limite conhecido. A cada música nova o
+carro volta a mostrar o nome da música; o limite volta em até 5 segundos.
+Sem limite, ou no P, o nome da música volta. Depois de 10 segundos sem
+GPS (um túnel) o limite some. Se o Drive Assist for atualizado ou parar
+com o limite na tela, o limite fica até a próxima música ou até o Drive
+Assist voltar a rodar.
+
 - **Na tela da viagem**, cada pedágio é um pino no mapa e uma marca no
   gráfico de altura. Toque num pedágio para informar o preço. Deixe
   **Lembrar valor para esta praça** ligado, e as próximas viagens por ela
@@ -395,7 +411,8 @@ Ajuste em **Config → Gestos**:
   rápido, com todos os dedos juntos, sem mover.
 - Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
   carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
-  fria), **Ventilador** (um nível por vez), **Volume**, **Música seguinte /
+  fria), **Ventilador** (um nível por vez), **Volume**, **Brilho da tela** (o ajuste do
+  próprio carro, um passo por vez), **Música seguinte /
   anterior** (para a direita ou para cima é a seguinte), trocar com o CarPlay
   ou Android Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou
   nada.

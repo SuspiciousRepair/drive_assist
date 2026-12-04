@@ -140,6 +140,13 @@ public final class HelperSync {
         send(ctx, base().putExtra("night_follow_car", true));
     }
 
+    /** The brightness gesture: the car's own screen brightness setting one
+     * step up (step > 0) or down. modehelper writes it (a plain app cannot)
+     * and keeps it in the car's range. */
+    public static void screenBrightnessStep(Context ctx, int step) {
+        send(ctx, base().putExtra("screen_brightness_step", step));
+    }
+
     private static Intent base() { return new Intent(SET_MODE).setPackage(Updater.HELPER_PKG); }
 
     private static void send(Context ctx, Intent i) {

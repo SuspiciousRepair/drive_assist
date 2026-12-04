@@ -36,6 +36,11 @@ public final class MusicState {
     private static volatile Track shown = new Track();
     private static volatile Listener listener;
     private static volatile Controls controls;
+    private static volatile Runnable changeHook;
+
+    /** One more reader of "the song or play state changed" (ClusterText),
+     * beside the card's {@link Listener}. Called on the caller's thread. */
+    public static void setChangeHook(Runnable r) { changeHook = r; }
 
     /** The car's media session's track; null (or no title) when there is none. */
     public static void setSession(Track t, Controls c) {
@@ -55,6 +60,8 @@ public final class MusicState {
         if (visibleChange) {
             Listener l = listener;
             if (l != null) l.onMusic(now.playing, now.title, now.artist, now.artUrl);
+            Runnable h = changeHook;
+            if (h != null) h.run();
         }
     }
 

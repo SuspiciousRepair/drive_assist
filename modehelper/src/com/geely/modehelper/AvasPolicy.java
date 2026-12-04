@@ -19,6 +19,14 @@ final class AvasPolicy {
         return car == 0 ? saved : null;
     }
 
+    /** Whether the car's mode is the driver's sound type, to keep for the
+     * next "on". With "off" saved, a sound on the car is the car's own
+     * re-arm (its default type), not a pick: keeping it lost the driver's
+     * type. Mode 0 is no type. */
+    static boolean learnsType(int car, int saved) {
+        return car != 0 && saved != 0;
+    }
+
     /** The mode a toggle writes: off when the car has any sound on, else
      * the last active sound type (1 when none was seen yet). */
     static int toggled(int car, int lastOnType) {

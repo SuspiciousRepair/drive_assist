@@ -1,12 +1,3 @@
-- Fixed: the dashcam on Continuous records again with Sun and cameras picked.
-- Fixed: short pop-up messages are big enough to read.
-- Fixed: Valet Mode hides the Climate card buttons you picked.
-- Fixed: hard braking is not saved as an impact in three more cases.
-- Fixed: with Sun and cameras, the car no longer stays dark by day, and nothing is set at night.
-- Fixed: the window button and the window gesture no longer leave a window open.
-- Fixed: the Record button's timer counts when a gesture starts the recording.
-- Fixed: Climate card buttons for Regen, AVAS and Turbo show their state.
-- Fixed: a Home Assistant button says when nothing was sent.
-- Changed: Car Diary clips are never deleted by the dashcam. They still count in the storage limit.
-- Changed: Car Diary clips are in the clip list, under a Diary chip.
-- Changed: an old battery value from the OBD2 dongle is no longer shown as live.
+- New: the road's speed limit on the cluster, where the song name shows. Turn it on in Config, Integrations, OpenStreetMap.
+- New: a swipe can set the screen brightness. Pick it in Config, Gestures.
+- Fixed: AVAS comes back with the sound you had, not the car's first sound.
