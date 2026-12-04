@@ -1245,6 +1245,7 @@
     <string name="phone_either">CarPlay or Android Auto</string>
     <string name="gesture_act_ha">Home Assistant %1$d</string>
     <string name="gesture_act_volume">Volume</string>
+    <string name="gesture_act_brightness">Screen brightness</string>
     <string name="gesture_act_track">Next / previous song</string>
     <string name="gesture_act_play_pause">Play / pause</string>
     <string name="gesture_act_gate">Garage gate</string>

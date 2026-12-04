@@ -20,6 +20,17 @@ public final class BacklightPolicyTest {
         check(BacklightPolicy.expired(0, BacklightPolicy.BEAT_TIMEOUT_MS), "no beat for 15 s: light back");
         check(BacklightPolicy.expired(0, 600_000), "Drive Assist gone: light back");
 
+        // brightness gesture: one step of the car's own setting, 10..255
+        check(BacklightPolicy.stepSetting(166, +1) == 191, "one step brighter");
+        check(BacklightPolicy.stepSetting(166, -1) == 141, "one step dimmer");
+        check(BacklightPolicy.stepSetting(250, +1) == 255, "stops at the top");
+        check(BacklightPolicy.stepSetting(20, -1) == 10, "stops at the car's floor, never off");
+        check(BacklightPolicy.stepSetting(255, +1) == -1, "already at the top: no write");
+        check(BacklightPolicy.stepSetting(10, -1) == -1, "already at the floor: no write");
+        check(BacklightPolicy.stepSetting(-1, +1) == -1, "setting not readable: no write");
+        check(BacklightPolicy.stepSetting(166, 0) == -1, "no step: no write");
+        check(BacklightPolicy.stepSetting(3, +1) == 35, "a value below the range counts from the floor");
+
         // restore never leaves the panel dark
         check(BacklightPolicy.restoreLevel(166) == 166, "the car's level");
         check(BacklightPolicy.restoreLevel(1) == 2, "a stored 1 is not off");

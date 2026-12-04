@@ -21,7 +21,24 @@ final class BacklightPolicy {
      * every 5 s, so two may be lost. */
     static final long BEAT_TIMEOUT_MS = 15_000L;
 
+    /** The car's own brightness setting (Settings.System.SCREEN_BRIGHTNESS)
+     * goes from 10 to 255 on this unit (dumpsys power, 2026-12-04). */
+    static final int SETTING_MIN = 10, SETTING_MAX = 255;
+    /** One swipe of the brightness gesture: about a tenth of the range. */
+    static final int SETTING_STEP = 25;
+
     private BacklightPolicy() {}
+
+    /** The car's brightness setting after one gesture step: `step` > 0 is
+     * brighter, < 0 is dimmer. Kept in the car's range, so a gesture can
+     * never turn the panel off. -1: write nothing (the setting was not
+     * readable, no step, or it is already at the end). */
+    static int stepSetting(int current, int step) {
+        if (current < 0 || step == 0) return -1;
+        int cur = Math.max(SETTING_MIN, Math.min(SETTING_MAX, current));
+        int next = Math.max(SETTING_MIN, Math.min(SETTING_MAX, cur + (step > 0 ? SETTING_STEP : -SETTING_STEP)));
+        return next == current ? -1 : next;
+    }
 
     /** A requested dark level, kept to the two allowed: anything but 1
      * (off) is the lowest lit level. A spoofed or bad value can never ask

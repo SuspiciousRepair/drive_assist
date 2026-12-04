@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- **Screen brightness on a swipe.** In Config > Gestures, a swipe can now be
+  **Screen brightness**: up or right is brighter, down or left is dimmer.
+  It moves the car's own brightness setting, one step a swipe. Needs the
+  updated ModeHelper. Not car-tested.
+
 ### Fixed
 - **AVAS comes back with your sound.** With AVAS off, the car can turn its
   own default sound on again by itself. Drive Assist kept that sound as

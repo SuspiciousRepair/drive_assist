@@ -1234,6 +1234,7 @@
     <string name="phone_either">CarPlay หรือ Android Auto</string>
     <string name="gesture_act_ha">Home Assistant %1$d</string>
     <string name="gesture_act_volume">ระดับเสียง</string>
+    <string name="gesture_act_brightness">ความสว่างหน้าจอ</string>
     <string name="gesture_act_track">เพลงถัดไป / ก่อนหน้า</string>
     <string name="gesture_act_play_pause">เล่น / หยุดชั่วคราว</string>
     <string name="gesture_act_gate">ประตูโรงรถ</string>
