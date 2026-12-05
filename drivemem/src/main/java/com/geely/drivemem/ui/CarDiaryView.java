@@ -97,7 +97,9 @@ public final class CarDiaryView extends LinearLayout {
         this.onAttentionChanged = onAttentionChanged;
         setOrientation(LinearLayout.VERTICAL);
         int pad = Style.dp(context, 16);
-        setPadding(pad, pad, pad, Style.dp(context, 32));
+        // No top padding: the page's container already starts at the left
+        // bar's top edge, and the first card must line up with it.
+        setPadding(pad, 0, pad, Style.dp(context, 32));
         buildSkeleton();
         // No load here: the view is not on screen yet. onAttachedToWindow /
         // onVisibilityChanged start the first load.

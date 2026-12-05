@@ -138,7 +138,9 @@ public class DailyStatsView extends LinearLayout {
         this.onBack = onBack;
         setOrientation(LinearLayout.VERTICAL);
         int pad = Style.dp(context, 16);
-        setPadding(pad, pad, pad, 0);
+        // No top padding: the page's container already starts at the left
+        // bar's top edge, and the first card must line up with it.
+        setPadding(pad, 0, pad, 0);
 
         buildSkeleton();
         refresh();

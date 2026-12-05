@@ -7,6 +7,8 @@
   page, each car reading built all the cards, the list and the map again:
   the page blinked, and the map lost the picked trip. Now the page changes
   only when its numbers change, and the map only when a route changes.
+- **Stats and Diary pages start at the top.** Their first row was 16 px
+  lower than the left bar and the home cards.
 
 ## [v0.13.4] — 2026-12-04
 
