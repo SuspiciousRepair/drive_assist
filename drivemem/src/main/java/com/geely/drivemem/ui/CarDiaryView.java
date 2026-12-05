@@ -78,6 +78,10 @@ public final class CarDiaryView extends LinearLayout {
     private List<CarDiary.DueStatus> cachedDue = Collections.emptyList();
     private CarDiary.ScheduleConfig cachedCfg;
 
+    /** What each card shows now: a load draws only the cards whose data
+     * changed, so an event about one thing leaves the other cards alone. */
+    private final Drawn drawn = new Drawn();
+
     /** True while a load is queued for this frame, so several refresh() calls
      * in a row (attach + becoming visible + a bus event) start one load. */
     private boolean refreshQueued;
@@ -122,6 +126,17 @@ public final class CarDiaryView extends LinearLayout {
         // The data may have moved on while the screen was hidden (refresh()
         // does nothing then), so reload each time it comes back.
         if (visibility == VISIBLE) refresh();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        // Back from another screen (Config can change the currency or the
+        // units): draw every card once, with the settings of now.
+        if (visibility == VISIBLE) {
+            drawn.forgetAll();
+            refresh();
+        }
     }
 
     @Override
@@ -468,18 +483,31 @@ public final class CarDiaryView extends LinearLayout {
             CarDiary.HvHealthSummary hv = CarDiary.readHvHealthSummary(c, now);
             Aux12vMonitor.Summary s12 = Aux12vMonitor.readSummary(c, now);
             List<CarDiary.PendingJolt> jolts = CarDiary.pendingJolts(now);
+            // The fingerprint of what each card reads, made here, off the UI
+            // thread. The banner shows minutes since the jolt, and the list
+            // filters by days back from today, so those count too.
+            // The day counts in every card: some show days since or until.
+            final long day = java.time.LocalDate.now().toEpochDay();
+            final long sigSummary = Fingerprint.of(tco, day);
+            final long sigJolts = Fingerprint.of(jolts, now / 60_000L);
+            final long sigEntries = Fingerprint.of(entries, periodSnap, day);
+            final long sigSchedule = Fingerprint.of(due, full, avgDailyKm, cfg, day);
+            final long sigHv = Fingerprint.of(hv, day);
+            final long sig12v = Fingerprint.of(s12, day);
             post(() -> {
                 if (gen != loadGen) return;
                 cachedEntries = entries;
                 cachedDue = due;
                 cachedCfg = cfg;
-                renderSummary(tco);
-                renderPendingJolts(jolts, now);
-                renderEntries();
-                renderSchedule(due, full, avgDailyKm, cfg);
-                renderHvHealth(hv);
-                render12vBadge(s12);
-                trendView.setData(s12.morningTrend, s12.sidePoints, s12.replacedAtMs);
+                if (drawn.changed("summary", sigSummary)) renderSummary(tco);
+                if (drawn.changed("jolts", sigJolts)) renderPendingJolts(jolts, now);
+                if (drawn.changed("entries", Fingerprint.of(sigEntries, activeGroupFilter))) renderEntries();
+                if (drawn.changed("schedule", sigSchedule)) renderSchedule(due, full, avgDailyKm, cfg);
+                if (drawn.changed("hv", sigHv)) renderHvHealth(hv);
+                if (drawn.changed("12v", sig12v)) {
+                    render12vBadge(s12);
+                    trendView.setData(s12.morningTrend, s12.sidePoints, s12.replacedAtMs);
+                }
                 if (onAttentionChanged != null) onAttentionChanged.run();
             });
         });

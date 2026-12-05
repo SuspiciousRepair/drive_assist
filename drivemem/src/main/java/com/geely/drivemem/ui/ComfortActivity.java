@@ -1113,6 +1113,9 @@ public class ComfortActivity extends Activity {
     // (see refresh()) and once more on any GateState.Listener fire, which
     // is what makes the HA/MQTT icon react to a WiFi drop immediately
     // instead of waiting for the next poll.
+    /** The icons layoutStatusCluster() last placed, in order. */
+    private java.util.List<android.widget.ImageView> statusClusterShown;
+
     private void refreshStatusSidebar() {
         if (haStatusIcon == null || statusCluster == null) return;
 
@@ -1153,6 +1156,11 @@ public class ComfortActivity extends Activity {
     /** Packs 1..3 status icons into a single row (30 dp) or 4 icons into a balanced
      * 2x2 grid (28 dp) so everything fits inside the 110 dp sidebar cleanly. */
     private void layoutStatusCluster(java.util.List<android.widget.ImageView> visible) {
+        // The 10 s poll calls this: the same icons in the same order stay
+        // where they are (docs/STYLE-GUIDE.md, "A screen changes only what
+        // changed").
+        if (visible.equals(statusClusterShown)) return;
+        statusClusterShown = new java.util.ArrayList<>(visible);
         statusCluster.removeAllViews();
         for (android.widget.ImageView v : visible) {
             if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);

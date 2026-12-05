@@ -18,9 +18,13 @@ final class Fingerprint {
 
     private Fingerprint() {}
 
-    static long of(Object... parts) {
+    static long of(Object... parts) { return ofSkipping(null, parts); }
+
+    /** The same, but the object skip does not count, wherever it is held:
+     * for the fingerprint of an object without one of its lists. */
+    static long ofSkipping(Object skip, Object... parts) {
         long h = 0x9E3779B97F4A7C15L;
-        for (Object p : parts) h = mix(h, hash(p, 0));
+        for (Object p : parts) h = mix(h, hash(p, 0, skip));
         return h;
     }
 
@@ -30,8 +34,9 @@ final class Fingerprint {
         return h ^ (h >>> 33);
     }
 
-    private static long hash(Object o, int depth) {
+    private static long hash(Object o, int depth, Object skip) {
         if (o == null) return 0x51;
+        if (o == skip) return 0x57;
         if (depth > MAX_DEPTH) return 0x52;
         if (o instanceof Double) return Double.doubleToLongBits((Double) o);
         if (o instanceof Float) return Float.floatToIntBits((Float) o);
@@ -43,18 +48,18 @@ final class Fingerprint {
         if (k.isArray()) {
             int n = Array.getLength(o);
             long h = n;
-            for (int i = 0; i < n; i++) h = mix(h, hash(Array.get(o, i), depth + 1));
+            for (int i = 0; i < n; i++) h = mix(h, hash(Array.get(o, i), depth + 1, skip));
             return h;
         }
         if (o instanceof Collection) {
             long h = 0x55;
-            for (Object e : (Collection<?>) o) h = mix(h, hash(e, depth + 1));
+            for (Object e : (Collection<?>) o) h = mix(h, hash(e, depth + 1, skip));
             return h;
         }
         if (o instanceof Map) {
             long h = 0x56;   // order of the keys does not count
             for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) {
-                h += mix(hash(e.getKey(), depth + 1), hash(e.getValue(), depth + 1));
+                h += mix(hash(e.getKey(), depth + 1, skip), hash(e.getValue(), depth + 1, skip));
             }
             return h;
         }
@@ -67,7 +72,7 @@ final class Fingerprint {
                 if (Modifier.isStatic(m) || Modifier.isTransient(m) || f.isSynthetic()) continue;
                 try {
                     f.setAccessible(true);
-                    h = mix(h, hash(f.get(o), depth + 1));
+                    h = mix(h, hash(f.get(o), depth + 1, skip));
                 } catch (Throwable t) {
                     h = mix(h, System.identityHashCode(o));   // cannot read: counts as changed
                 }
