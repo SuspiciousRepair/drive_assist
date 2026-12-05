@@ -184,8 +184,16 @@ How to do it:
   into hub keys, one key per part of the page, and each card listens to its
   key. See `StatsHub`. The database stays the only truth; the keys are never
   counted a second way.
-- **Numbers that change only on an edit** (a past day) are read once, and
-  read again when the edit's event arrives.
+- **Numbers that change only on an edit** (a past day, the Diary) are read
+  once, and read again when the edit's event arrives. The page then draws
+  only the cards whose data changed: it asks `Drawn.changed(part,
+  fingerprint)` before each card. See `CarDiaryView.startLoad`.
+- The fingerprint (`Fingerprint.of`) must cover all that the card's drawing
+  reads: its data, and any filter or date it uses. Make it on the loader
+  thread, not on the UI thread.
+- A setting from another screen (currency, units) is not in the fingerprint.
+  A page forgets what it drew when its window comes back
+  (`Drawn.forgetAll`), so it draws once with the settings of now.
 
 ## Short messages (toasts)
 

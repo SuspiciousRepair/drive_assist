@@ -162,6 +162,9 @@ public class DailyStatsView extends LinearLayout {
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        // Back from another screen (Config can change the currency or the
+        // units): draw today's parts once, with the settings of now.
+        if (visibility == VISIBLE) todayDrawn.forgetAll();
         watchHub();
     }
 
@@ -575,7 +578,7 @@ public class DailyStatsView extends LinearLayout {
                 loading = false;
                 dimCards(false);
                 currentLoaded = l;
-                shownSig = null;
+                todayDrawn.forgetAll();
                 renderLoaded(l);
                 android.util.Log.d(TAG, p + " " + date + ": load " + ms + " ms");
             });
@@ -584,9 +587,9 @@ public class DailyStatsView extends LinearLayout {
 
     // ---- today, from the hub ----
 
-    /** The fingerprint of each of today's parts as drawn now, in the order
-     * of StatsHub.KEYS. null while the cards show something else. */
-    private long[] shownSig;
+    /** Which of today's parts (StatsHub.KEYS) are drawn, and with what
+     * data. Empty while the cards show something else. */
+    private final Drawn todayDrawn = new Drawn();
 
     private boolean showsToday() {
         return period == Period.DAY && selected != null
@@ -616,7 +619,7 @@ public class DailyStatsView extends LinearLayout {
 
     private void onTodayPart(int idx, StatsHub.Part part) {
         if (!isShown() || !showsToday() || !part.data.date.equals(selected.toString())) return;
-        if (shownSig == null) {
+        if (todayDrawn.isEmpty()) {
             // Nothing of today is drawn yet: draw all of the read this part came from.
             StatsHub.Part[] all = StatsHub.latest();
             if (all == null || all[0].data != part.data) all = StatsHub.parts(part.data);
@@ -629,10 +632,8 @@ public class DailyStatsView extends LinearLayout {
     private void applyTodayPart(int idx, StatsHub.Part part) {
         loading = false;
         dimCards(false);
-        if (shownSig == null) shownSig = new long[StatsHub.KEYS.length];   // 0 = not drawn
         currentLoaded = part.data;
-        if (shownSig[idx] == part.sig) return;
-        shownSig[idx] = part.sig;
+        if (!todayDrawn.changed(StatsHub.KEYS[idx], part.sig)) return;
         Loaded l = part.data;
         switch (StatsHub.KEYS[idx]) {
             case StatsHub.DAY:
