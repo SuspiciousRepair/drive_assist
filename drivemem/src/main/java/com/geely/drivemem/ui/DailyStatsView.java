@@ -380,6 +380,9 @@ public class DailyStatsView extends LinearLayout {
         List<ChargeSpots.Place> chargePlaces = Collections.emptyList();
         /** Parking costs that start in this period (gaps and Valet stays). */
         List<ParkingCost.Row> parking = Collections.emptyList();
+        /** Fingerprint of all of the above, and of the map's part alone.
+         * Set after the load; transient keeps them out of the fingerprint. */
+        transient long sig, mapSig;
 
         DailyStatsProvider.DayOverview totals() { return po != null ? po.totals : ov; }
     }
@@ -512,26 +515,38 @@ public class DailyStatsView extends LinearLayout {
         return RouteSet.of(trips, TripRouteActivity.HEIGHT_SMOOTH);
     }
 
-    private void loadAndShow() {
+    private void loadAndShow() { loadAndShow(false); }
+
+    /** live = the 30 s tick asked, not a touch. Then the cards do not dim,
+     * and views whose data did not change are left alone, so the list keeps
+     * its scroll and the map keeps its picked trip. */
+    private void loadAndShow(boolean live) {
         final int gen = ++loadGen;
         final Period p = period;
         final String date = selected.toString();
         final Context c = getContext().getApplicationContext();
         loading = true;
-        postDelayed(() -> { if (gen == loadGen && loading) dimCards(true); }, 150);
+        if (!live) postDelayed(() -> { if (gen == loadGen && loading) dimCards(true); }, 150);
         LOADER.execute(() -> {
             long t0 = android.os.SystemClock.uptimeMillis();
             Loaded l = loadCached(c, p, date);
+            if (l.sig == 0) {
+                l.mapSig = Fingerprint.of(l.routeSet, l.routeChargeSpots, l.chargePlaces);
+                l.sig = Fingerprint.of(l);
+            }
             long ms = android.os.SystemClock.uptimeMillis() - t0;
             post(() -> {
                 if (gen != loadGen) return;
                 loading = false;
                 dimCards(false);
+                Loaded shown = currentLoaded;
+                if (live && shown != null && shown.sig == l.sig) return;
+                boolean sameMap = live && shown != null && shown.mapSig == l.mapSig;
                 currentLoaded = l;
                 if (l.po == null && l.date.equals(DailyStatsProvider.todayDateStr())) {
                     navigator.updateToday(l.ov.distanceKm);
                 }
-                renderLoaded(l);
+                renderLoaded(l, !sameMap);
                 android.util.Log.d(TAG, p + " " + date + ": load " + ms + " ms");
             });
         });
@@ -554,7 +569,7 @@ public class DailyStatsView extends LinearLayout {
         }
         lastLoadedToday = today;
         if (period != Period.DAY || !selected.equals(today) || loading) return;
-        loadAndShow();
+        loadAndShow(true);
     }
 
     private LocalDate lastLoadedToday;
@@ -647,7 +662,7 @@ public class DailyStatsView extends LinearLayout {
 
     // ---- Rendering Loaded Period ----
 
-    private void renderLoaded(Loaded l) {
+    private void renderLoaded(Loaded l, boolean withMap) {
         DailyStatsProvider.DayOverview totals = l.totals();
         if (l.po != null) {
             navDateLabel.setText(l.po.periodLabel);
@@ -664,7 +679,7 @@ public class DailyStatsView extends LinearLayout {
 
         rebuildSessionFilterBar(l);
         renderFilteredSessions(l);
-        renderContextualMap(l);
+        if (withMap) renderContextualMap(l);
     }
 
     // ---- Card 1: Driving ----

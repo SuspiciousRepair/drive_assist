@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- **The Stats page no longer rebuilds itself each 30 seconds.** On today's
+  page, each car reading built all the cards, the list and the map again:
+  the page blinked, and the map lost the picked trip. Now the page changes
+  only when its numbers change, and the map only when a route changes.
+
 ## [v0.13.4] — 2026-12-04
 
 ### Added
