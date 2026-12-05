@@ -50,6 +50,14 @@ public class FingerprintTest {
         assertEquals(Fingerprint.of(new Box()), Fingerprint.of(b));
     }
 
+    @Test public void aSkippedObjectDoesNotCount() {
+        Box a = new Box(), b = new Box();
+        b.items.set(1, "y");
+        assertEquals(Fingerprint.ofSkipping(a.items, a), Fingerprint.ofSkipping(b.items, b));
+        b.km = 9;
+        assertNotEquals(Fingerprint.ofSkipping(a.items, a), Fingerprint.ofSkipping(b.items, b));
+    }
+
     @Test public void aStatsSessionCountsByItsValues() {
         assertEquals(Fingerprint.of(trip(12.0)), Fingerprint.of(trip(12.0)));
         assertNotEquals(Fingerprint.of(trip(12.0)), Fingerprint.of(trip(12.1)));

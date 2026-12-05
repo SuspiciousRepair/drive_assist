@@ -168,6 +168,25 @@ Use `ConfigCards.stepRow(context, label, valueBox, down, up)`:
 Do not use − and + buttons in circles for this. They were tried on the
 window targets and looked out of place next to the rest of Config.
 
+## A screen changes only what changed
+
+A page keeps its views. When data changes, only the part that shows that
+data is drawn again. A tick or an event must never build a whole page again
+(`removeAllViews` and build) when its data is the same: the page blinks, a
+list loses its place and a map loses its picked trip.
+
+How to do it:
+
+- **Live car values** come from hub keys. The hub sends a key only when its
+  value changed, so a view that listens to its key is already correct.
+- **Numbers from `car.db` that change while you look** (today's Stats page)
+  follow the same path: one function reads the database, its result goes
+  into hub keys, one key per part of the page, and each card listens to its
+  key. See `StatsHub`. The database stays the only truth; the keys are never
+  counted a second way.
+- **Numbers that change only on an edit** (a past day) are read once, and
+  read again when the edit's event arrives.
+
 ## Short messages (toasts)
 
 Use `BigToast.makeText(...)` (`util/BigToast.java`), never

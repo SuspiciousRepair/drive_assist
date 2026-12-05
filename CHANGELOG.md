@@ -5,8 +5,9 @@
 ### Fixed
 - **The Stats page no longer rebuilds itself each 30 seconds.** On today's
   page, each car reading built all the cards, the list and the map again:
-  the page blinked, and the map lost the picked trip. Now the page changes
-  only when its numbers change, and the map only when a route changes.
+  the page blinked, and the map lost the picked trip. Now each card changes
+  only when its own numbers change, the list only when a trip or a charge
+  changes, and the map only when a route changes.
 - **Stats and Diary pages start at the top.** Their first row was 16 px
   lower than the left bar and the home cards.
 
