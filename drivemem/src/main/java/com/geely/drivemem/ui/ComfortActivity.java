@@ -1108,14 +1108,14 @@ public class ComfortActivity extends Activity {
         return lp;
     }
 
+    /** The icons layoutStatusCluster() last placed, in order. */
+    private java.util.List<android.widget.ImageView> statusClusterShown;
+
     // Connection state only — same ACCENT/TEXT_DIM tinting convention as
     // Turbo's regen glyph. Polled on the existing 10s rulerPoll cadence
     // (see refresh()) and once more on any GateState.Listener fire, which
     // is what makes the HA/MQTT icon react to a WiFi drop immediately
     // instead of waiting for the next poll.
-    /** The icons layoutStatusCluster() last placed, in order. */
-    private java.util.List<android.widget.ImageView> statusClusterShown;
-
     private void refreshStatusSidebar() {
         if (haStatusIcon == null || statusCluster == null) return;
 

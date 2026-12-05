@@ -660,27 +660,26 @@ public class DailyStatsView extends LinearLayout {
         return min.isBefore(gridStart) ? gridStart : min;
     }
 
+    /** Only for midnight: when the day changes, the calendar and the page
+     * move to the new day. Today's numbers come from the hub
+     * (partListener), not from this tick. */
     private void onLiveTick() {
         if (!isShown() || selected == null) return;
-        String todayStr = DailyStatsProvider.todayDateStr();
-        LocalDate today = LocalDate.parse(todayStr);
-        if (lastLoadedToday != null && !lastLoadedToday.equals(today)) {
-            lastLoadedToday = today;
-            refresh();
-            return;
-        }
-        lastLoadedToday = today;
-        // Today's numbers come from the hub (partListener), not from this tick.
+        LocalDate today = LocalDate.parse(DailyStatsProvider.todayDateStr());
+        boolean newDay = knownToday != null && !knownToday.equals(today);
+        knownToday = today;
+        if (newDay) refresh();
     }
 
-    private LocalDate lastLoadedToday;
+    /** The day that was "today" at the last tick or render. */
+    private LocalDate knownToday;
 
     private StatsCalendar.Grain grain() { return toGrain(period); }
 
     private void render() {
         if (selected == null) return;
         LocalDate today = LocalDate.parse(DailyStatsProvider.todayDateStr());
-        lastLoadedToday = today;
+        knownToday = today;
         LocalDate min = navMin(today);
         StatsCalendar.Grain g = grain();
 
