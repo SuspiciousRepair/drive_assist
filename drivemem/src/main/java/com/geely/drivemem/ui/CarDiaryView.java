@@ -401,7 +401,7 @@ public final class CarDiaryView extends LinearLayout {
         infoIco.setPadding(ip, ip, ip, ip);
         int isz = Style.dp(c, TOUCH_DP);
         infoIco.setLayoutParams(new LinearLayout.LayoutParams(isz, isz));
-        infoIco.setOnClickListener(v -> ChargeStatsView.showInfo(c,
+        infoIco.setOnClickListener(v -> InfoDialog.show(c,
             c.getString(R.string.diary_battery_health_title),
             c.getString(R.string.diary_hv_info_body)));
         healthHead.addView(infoIco);

@@ -719,7 +719,7 @@ public final class CarDiary {
         return list;
     }
 
-    /** 60-day HV traction battery longevity summary (moved from ChargeStatsView). */
+    /** 60-day HV traction battery longevity summary. */
     public static final class HvHealthSummary {
         public final Double soh;
         public final BatteryHeat.Stats heat;

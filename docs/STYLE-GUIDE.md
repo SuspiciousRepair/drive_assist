@@ -50,9 +50,8 @@ sub-line that is already all small). Never write "R$" as a literal.
 ## Charging: AC vs DC
 
 **Color and icon alone carry the meaning. No "AC"/"DC" text on a session
-card** — the one place that still needs it is a legend where two colors
-sit side by side with nothing else to tell them apart
-(`ChargeStatsView.legend()`, next to the battery-range chart).
+card** — the one place that needs it is a legend where two colors
+sit side by side with nothing else to tell them apart.
 
 | | Color | Icon |
 |---|---|---|
@@ -89,10 +88,9 @@ is enough to separate them, and the space goes to the content.
 Before these existed, every screen picked its own number (12/14/16/20dp all
 appeared for the same conceptual gap), which is what read as *erratic*
 rather than merely "two deliberately different values" (found live on the
-Home screen, 2026-09-13). `ChargeStatsView.chargeRow`'s 14dp internal
-padding is still its own number, not yet folded into a shared constant —
-internal padding and inter-card gap are different concerns, only the
-latter is standardized so far. Not yet backfilled everywhere —
+Home screen, 2026-09-13). A card's internal padding is a different
+concern from the gap between cards; only the gap is standardized so far.
+Not yet backfilled everywhere —
 DailyStatsView's session cards predate this and are a known follow-up, not
 a contradiction of it.
 
@@ -118,8 +116,8 @@ shared function.
 A small glyph still needs a real touch target. Size the tappable
 `LayoutParams` for a hand (≥40dp, 44dp where there's room), and let padding
 inside that box control how large the glyph itself looks — the box and the
-icon are two different numbers. See `ChargeStatsView.chargeRow`'s curve
-icon (44dp box, 24dp glyph) for the pattern. This isn't new — CLAUDE.md's own section on
+icon are two different numbers (for example a 44dp box with a 24dp
+glyph). This isn't new — CLAUDE.md's own section on
 this panel's display already makes the general case (a 44dp distance is
 ~6mm of glass, ordinary at phone density but easy to under-size at 1:1);
 this is that same rule applied specifically to icon buttons.

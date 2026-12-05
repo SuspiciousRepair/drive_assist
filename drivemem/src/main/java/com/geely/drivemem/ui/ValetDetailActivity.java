@@ -418,7 +418,7 @@ public class ValetDetailActivity extends Activity {
         info.setBounds(0, 0, isz, isz);
         lbl.setCompoundDrawablesRelative(null, null, info, null);
         lbl.setCompoundDrawablePadding(Style.dp(this, 8));
-        lbl.setOnClickListener(v -> ChargeStatsView.showInfo(this,
+        lbl.setOnClickListener(v -> InfoDialog.show(this,
             getString(R.string.route_stat_scores), getString(R.string.valet_scores_info)));
         block.addView(lbl);
 

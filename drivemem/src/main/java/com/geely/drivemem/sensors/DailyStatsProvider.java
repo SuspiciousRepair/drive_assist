@@ -545,8 +545,7 @@ public final class DailyStatsProvider {
     public static final double AC_CHARGER_EFFICIENCY = 0.90;
 
     /** One session's battery-side kWh that falls inside [windowStart, windowEnd):
-     * split by wall-clock overlap (same overlapFraction getEnergyBalanceDays
-     * uses), so a charge that runs across midnight at a period's edge is
+     * split by wall-clock overlap (overlapFraction), so a charge that runs across midnight at a period's edge is
      * shared between the two periods instead of landing whole on its start
      * day -- whose own SoC samples stop at midnight, which would otherwise
      * pair 100% of the energy with only part of the SoC rise. */
@@ -798,90 +797,9 @@ public final class DailyStatsProvider {
         return out;
     }
 
-    /** One calendar day's driving energy (while not charging) plus any AC/DC
-     * charging apportioned to it, for the rolling energy-balance chart. */
-    public static final class DayEnergyBalance {
-        public final String date;   // 'YYYY-MM-DD'
-        public double spentKwh, regenKwh, acKwh, dcKwh;
-        public EnergySource energySource = EnergySource.NO_DATA;
-        DayEnergyBalance(String date) { this.date = date; }
-    }
-
-    /** Rolling calendar-day energy balance for the last `days` days ending
-     * `days`-1 ago (i.e. yesterday for days=30) -- same window ChargeStatsView
-     * used to build itself, moved here. Charging sessions are apportioned
-     * across the calendar days their wall-clock start/end overlaps, same as
-     * before; only the per-day driving-energy query changed.
-     *
-     * That query used to be `date(ts_ms/1000,'unixepoch','localtime') = ?`,
-     * run once per day in a loop. SQLite can't use idx_sample_ts for a date()
-     * expression wrapped around the column -- see dayBoundsMs()'s own comment
-     * above -- so this was a full table scan of telemetry_sample, paid `days`
-     * times (30, by ChargeStatsView's own call), on every chart render.
-     * Rewritten to the same indexed `ts_ms >= ? AND ts_ms < ?` range form
-     * every other per-day query in this file already uses. */
-    public static List<DayEnergyBalance> getEnergyBalanceDays(
-            Context ctx, List<com.geely.drivemem.state.ChargeSession.Summary> sessions, int days) {
-        List<DayEnergyBalance> out = new ArrayList<>(days);
-        Calendar cal = Calendar.getInstance();
-        cal.setTimeInMillis(firstBalanceDayStart(System.currentTimeMillis(), days));
-
-        SQLiteDatabase db = CarDb.get(ctx).db();
-        for (int i = 0; i < days; i++) {
-            long start = cal.getTimeInMillis();
-            cal.add(Calendar.DAY_OF_MONTH, 1);
-            long end = cal.getTimeInMillis();
-
-            DayEnergyBalance item = new DayEnergyBalance(DAY_FMT.get().format(new Date(start)));
-            Cursor c = db.rawQuery(
-                "SELECT COALESCE(SUM(energy_spent_kwh),0), COALESCE(SUM(energy_regen_kwh),0), "
-              // battery_temp_c is OBD2-exclusive (see CarDb's v22 migration
-              // comment) -- checked directly here, not just via the stored
-              // energy_measured flag, so a row wrongly flagged "estimated" by
-              // a live-path bug reads correctly on every query, not only for
-              // rows a one-time migration happened to reach.
-              + "       SUM(CASE WHEN " + CarDb.MEASURED_ROW_SQL + " THEN 1 ELSE 0 END), "
-              + "       SUM(CASE WHEN " + CarDb.ESTIMATED_ENERGY_ROW_SQL + " THEN 1 ELSE 0 END) "
-              + "FROM telemetry_sample WHERE ts_ms >= ? AND ts_ms < ? "
-              + "AND (is_charging IS NULL OR is_charging = 0)",
-                new String[]{String.valueOf(start), String.valueOf(end)});
-            try {
-                if (c.moveToFirst()) {
-                    item.spentKwh = c.getDouble(0); item.regenKwh = c.getDouble(1);
-                    item.energySource = EnergySource.resolve(c.getLong(2), c.getLong(3));
-                }
-            } finally { c.close(); }
-
-            for (com.geely.drivemem.state.ChargeSession.Summary s : sessions) {
-                double share = overlapFraction(start, end, s.startWallMs, s.endWallMs);
-                if (s.isDcfc()) item.dcKwh += s.kwh * share;
-                else item.acKwh += s.kwh * share;
-            }
-            out.add(item);
-        }
-        return out;
-    }
-
-    /**
-     * Midnight that starts the first of the {@code days} chart days, so that
-     * the LAST one is today. It used to start one day earlier and end
-     * yesterday: an overnight charge that ended this morning showed only its
-     * evening share, and today's driving and charging were missing until
-     * tomorrow (seen 2026-11-17: 32.6 kWh from 21:04 to 07:00, the chart
-     * showed ~9.5 kWh on the 16th and nothing for the 17th).
-     */
-    public static long firstBalanceDayStart(long nowMs, int days) {
-        Calendar cal = Calendar.getInstance();
-        cal.setTimeInMillis(nowMs);
-        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0);
-        cal.add(Calendar.DAY_OF_MONTH, -(days - 1));
-        return cal.getTimeInMillis();
-    }
-
     /** Fraction of a charge session's wall-clock duration that falls within
-     * [dayStart, dayEnd) -- how getEnergyBalanceDays splits one session's kWh
-     * across the calendar days it spans. 0 for a session with no overlap, or
+     * [dayStart, dayEnd) -- how one session's kWh is split across the
+     * calendar days it spans. 0 for a session with no overlap, or
      * one with zero/negative duration (can't take a fraction of nothing). */
     public static double overlapFraction(long dayStart, long dayEnd, long sessionStart, long sessionEnd) {
         if (sessionEnd <= sessionStart) return 0;

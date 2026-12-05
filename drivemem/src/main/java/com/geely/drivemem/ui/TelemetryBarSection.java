@@ -17,7 +17,7 @@ import com.geely.drivemem.util.Style;
  *
  * Extracted from TelemetryActivity.buildBar() so that 2800+ line file
  * stops growing with every new Config section -- one View subclass per
- * section, same pattern ChargeStatsView/DailyStatsView already use. */
+ * section, same pattern DailyStatsView already uses. */
 public final class TelemetryBarSection extends LinearLayout {
     private final Activity activity;
     private final SharedPreferences prefs;

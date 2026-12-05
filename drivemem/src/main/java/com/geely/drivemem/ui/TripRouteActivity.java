@@ -1215,7 +1215,7 @@ public class TripRouteActivity extends Activity {
             sub.setPadding(0, Style.dp(this, 4), 0, 0);
             block.addView(sub);
         }
-        block.setOnClickListener(v -> ChargeStatsView.showInfo(this,
+        block.setOnClickListener(v -> InfoDialog.show(this,
             getString(R.string.route_stat_scores), getString(R.string.route_stat_scores_info)));
         stats.addView(block);
     }
@@ -1294,7 +1294,7 @@ public class TripRouteActivity extends Activity {
         lp.leftMargin = Style.dp(this, 48);
         row.addView(top_, lp);
         block.addView(row);
-        block.setOnClickListener(v -> ChargeStatsView.showInfo(this,
+        block.setOnClickListener(v -> InfoDialog.show(this,
             getString(R.string.route_stat_speed), getString(R.string.route_stat_speed_info)));
         stats.addView(block);
     }

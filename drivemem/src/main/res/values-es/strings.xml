@@ -2,16 +2,9 @@
 <!-- Translation of values/strings.xml (Spanish / es). See that file for authoring notes. -->
 <resources>
     <string name="app_name">Drive Assist</string>
-    <string name="ac_title">Aire acondicionado</string>
 
     <!-- comfort -->
     <string name="ac_outside_label">Exterior</string>
-    <string name="ac_reading">Leyendo…</string>
-    <string name="ac_adjust_header">¿Qué ajustar?</string>
-    <string name="ac_cooler">Más frío</string>
-    <string name="ac_warmer">Más calor</string>
-    <string name="ac_recirc_label">Recircular</string>
-    <string name="ac_recirc_on_label">Aire exterior</string>
     <string name="ac_recirc_refused">Recirculación no disponible</string>
     <string name="ha_action_not_sent">Home Assistant no lo recibió: sin conexión MQTT</string>
     <string name="ac_recirc_on">Recirculando</string>
@@ -20,11 +13,7 @@
     <string name="ac_rear_defrost_off">Desempañador trasero apagado</string>
     <string name="ac_rear_defrost_refused">El coche rechazó el desempañador trasero</string>
     <string name="ac_connect_failed">No se pudo conectar con el coche</string>
-    <string name="clima_title">Climatización</string>
     <string name="turbo_title">Turbo</string>
-    <string name="ac_readout">"Aire %1$s °C   ·   ventilador %2$s"</string>
-    <string name="ac_readout_recirc">"%1$s   ·   recirculando"</string>
-    <string name="ac_readout_status">"%1$s   —   %2$s"</string>
 
     <!-- misc -->
     <string name="cleanup_title">Limpieza</string>
@@ -68,7 +57,6 @@
     <string name="cfg_nav_bar">Barra de menú</string>
     <string name="cfg_nav_look">Apariencia</string>
     <string name="cfg_mqtt_header">Envío a Home Assistant</string>
-    <string name="cfg_status_sending">Enviando a Home Assistant</string>
     <string name="cfg_status_off">Apagado</string>
     <string name="cfg_sending_every">Enviando (cada %1$ds)</string>
     <string name="cfg_broker_header">Broker MQTT</string>
@@ -89,8 +77,6 @@
     <string name="music_lyrics_label">Letra</string>
     <string name="music_lyrics_not_found">No se encontró la letra de esta canción.</string>
     <string name="cfg_commands_label">Aceptar comandos de Home Assistant</string>
-    <string name="cfg_commands_on">Aceptando comandos de Home Assistant</string>
-    <string name="cfg_commands_off">Comandos bloqueados — solo telemetría</string>
     <string name="cfg_commands_hint">Si está desactivado, el coche ignora los comandos de carga y de luz que llegan desde Home Assistant.</string>
     <string name="cfg_adb_label">ADB</string>
     <string name="cfg_adb_off">Cerrado. Mientras esté abierto, cualquiera en la misma red obtiene una shell root en esta unidad.</string>
@@ -129,10 +115,7 @@
     <string name="cfg_purge_open_rl">Trasera izquierda</string>
     <string name="cfg_purge_open_rr">Trasera derecha</string>
     <string name="cfg_actions_header">Acciones</string>
-    <string name="cfg_btn_on">Encender</string>
-    <string name="cfg_btn_off">Apagar</string>
     <string name="cfg_btn_test">Probar</string>
-    <string name="cfg_btn_update">Actualizar</string>
     <string name="cfg_testing">Probando…</string>
     <string name="cfg_cleanup">Limpieza y eliminación…</string>
     <string name="cfg_drive_header">Modo de conducción</string>
@@ -159,13 +142,11 @@
     <string name="cfg_aeb_confirm_title">¿Desactivar el frenado automático de emergencia?</string>
     <string name="cfg_aeb_confirm_body">Desactiva el frenado automático de emergencia. Sigue desactivado tras reiniciar hasta que lo vuelvas a activar aquí.</string>
     <string name="cfg_aeb_confirm_turn_off">Desactivar</string>
-    <string name="cfg_car_connect_fail">No se pudo conectar con el coche</string>
     <string name="cfg_applied">Aplicado: %1$s + %2$s</string>
     <string name="cfg_mode_unknown">Modo actual desconocido — elige uno para aplicar</string>
     <string name="cfg_current">Actual: %1$s + %2$s</string>
     <string name="cfg_bar_header">Datos en la barra de menú</string>
     <string name="cfg_drive_card">Mostrar tarjeta del trayecto actual</string>
-    <string name="parked_card_title">Estacionado</string>
     <string name="value_unavailable">No disponible</string>
     <string name="value_calculating">Calculando…</string>
     <string name="cfg_bar_outtemp">Temperatura exterior</string>
@@ -204,7 +185,6 @@
     <string name="cfg_skyline_seed_save">Guardar</string>
     <string name="cfg_skyline_cycle">Cambiar</string>
     <string name="cfg_skyline_random_per_drive_label">Aleatorio en cada trayecto</string>
-    <string name="cfg_theme_header">Tema</string>
     <string name="cfg_dark_mode_header">Modo oscuro</string>
     <string name="cfg_extra_dark_try">Probar</string>
     <string name="cfg_extra_dark_global">En todas las pantallas</string>
@@ -224,30 +204,22 @@
     <string name="ruler_no_car">sin conexión con el coche</string>
     <string name="ruler_at_limit">%1$s · al límite</string>
     <string name="ruler_car_refused">el coche no aceptó %1$d°</string>
-    <string name="ruler_committed">confort guardado</string>
     <string name="ruler_steady">estable</string>
     <string name="ruler_level">%1$s · nivel %2$d</string>
     <string name="ruler_src_cold">enfriando</string>
-    <string name="ruler_src_fresh">aire exterior</string>
-    <string name="ruler_src_hold">recirculando</string>
     <string name="ruler_src_hot">calentando</string>
 
     <!-- cmd -->
-    <string name="cmd_title">Comandos</string>
     <string name="gate_title">Portón</string>
-    <string name="gate_open">Abrir el portón</string>
     <string name="gate_sent">Portón: solicitud enviada</string>
     <string name="gate_button_open">Abrir</string>
     <string name="gate_button_close">Cerrar</string>
     <string name="gate_button_sent">Solicitud enviada</string>
     <string name="gate_no_link">Sin conexión con Home Assistant</string>
-    <string name="gate_close">Cerrar el portón</string>
     <string name="gate_opening">Abriendo…</string>
     <string name="gate_closing">Cerrando…</string>
 
     <!-- purge -->
-    <string name="purge_label">Abrir ventanillas</string>
-    <string name="purge_close_label">Cerrar las ventanillas</string>
     <string name="purge_opening">Bajando las ventanillas</string>
     <string name="purge_closing">Subiendo las ventanillas</string>
     <string name="purge_nothing">Nada que mover</string>
@@ -267,7 +239,6 @@
     <string name="clips_usb_no_space">No hay espacio libre suficiente en la memoria USB</string>
     <string name="clips_usb_failed">La copia al USB falló. Revisa la memoria e inténtalo de nuevo.</string>
     <string name="clips_hold">Retener</string>
-    <string name="clips_motion">estacionado: movimiento</string>
     <string name="clips_release">Liberar</string>
     <string name="clips_delete">Eliminar</string>
     <string name="clips_delete_q">¿Eliminar %1$s?</string>
@@ -278,7 +249,6 @@
     <string name="clips_recovering">Recuperando…</string>
     <string name="clips_recover_ok">Recuperado — el clip ya se puede reproducir</string>
     <string name="clips_recover_failed">No se pudo recuperar este clip: %1$s</string>
-    <string name="clips_record">Grabar</string>
     <string name="clips_mode_off">Apagada</string>
     <string name="clips_mode_events">Eventos</string>
     <string name="clips_mode_continuous">Continua</string>
@@ -330,7 +300,6 @@
     <string name="cfg_diary_jolt_moved_link">La detección de eventos se configura ahora en Dashcam (%1$s). Los impactos siguen apareciendo aquí para el Diario.</string>
     <string name="cfg_diary_jolt_open_dashcam">Abrir Dashcam →</string>
     <string name="clips_limit_label">Límite de grabación (GB)</string>
-    <string name="clips_limit_save">Guardar</string>
     <string name="cfg_nav_clips">Dashcam</string>
     <string name="clips_back">← Volver</string>
     <string name="cam_all">Todas</string>
@@ -340,29 +309,17 @@
     <string name="cam_right">Derecha</string>
     <string name="cam_orbit">Girar</string>
     <!-- charging history -->
-    <string name="charge_ltm_title">Últimos 12 meses</string>
-    <string name="charge_period_30d">Últimos 30 días</string>
-    <string name="charge_ltm_count_label">cargas</string>
     <string name="charge_row_subtitle">SoC %1$d%%→%2$d%% · %3$.1f kWh · %4$.1f kW</string>
     <string name="charge_none">Todavía no hay ninguna sesión de carga registrada.</string>
     <!-- stats -->
-    <string name="stats_title">Estadísticas de conducción</string>
-    <string name="stats_driving_header">Esta semana</string>
-    <string name="stats_trips_label">viajes</string>
-    <string name="stats_chart_header">km por día</string>
     <string name="charge_export">Exportar a USB</string>
     <string name="charge_export_ok">%1$d archivos exportados a USB</string>
     <string name="charge_export_no_drive">No se encontró ninguna unidad USB</string>
     <string name="charge_export_nothing">Nada que exportar</string>
     <!-- charge card (ComfortActivity) -->
-    <string name="charge_card_title">Batería</string>
-    <string name="charge_card_soc">%1$d%%</string>
-    <string name="charge_card_elapsed">%1$d min cargando</string>
-    <string name="charge_card_remaining">~%1$d min hasta el 100%%</string>
     <string name="charge_card_remaining_short">~%1$s hasta el 100%%</string>
     <string name="charge_card_calculating">Estimando…</string>
     <string name="charge_card_ready">Listo</string>
-    <string name="charge_card_unknown">Desconocido</string>
     <string name="charge_avg_short">prom.</string>
 
     <!-- regen boost -->
@@ -385,14 +342,12 @@
     <string name="cfg_mqtt_enable_label">Activar telemetría MQTT</string>
     <string name="cfg_mqtt_enable_hint">Se conecta al broker y envía la telemetría del vehículo a Home Assistant.</string>
     <string name="cfg_seconds_suffix">s</string>
-    <string name="cfg_lock_short_label">Bloqueo del interruptor</string>
     <string name="cfg_saved">Ajustes guardados</string>
     <string name="cfg_btn_save_all">Guardar todos los ajustes</string>
     <string name="cfg_log_title">Registro y comentarios en tiempo real</string>
     <string name="cfg_active_status_title">Estado de la conexión</string>
     <string name="cfg_active_broker">Broker activo: %1$s</string>
     <string name="cfg_client_id">ID de cliente: %1$s</string>
-    <string name="cfg_last_sent">Último envío: %1$s</string>
     <!-- certificates & tls -->
     <string name="cfg_certs_header">Certificados y TLS</string>
     <string name="cfg_client_cert_label">Certificado de cliente (mTLS)</string>
@@ -411,15 +366,7 @@
     <string name="cfg_cert_import_url">Descargar desde URL</string>
     <string name="cfg_cert_import_file">Selector de archivos del almacenamiento</string>
     <string name="cfg_cert_import_paste">Pegar texto (PEM / Base64)</string>
-    <string name="cfg_cert_usb_not_found">No se encontró ninguna unidad USB en /storage</string>
     <string name="cfg_cert_usb_no_files">No se encontraron archivos de certificado (.p12, .pfx, .crt, .cer, .pem) en la unidad USB</string>
-    <string name="cfg_cert_usb_pick_file">Seleccionar certificado en la unidad USB</string>
-    <string name="cfg_cert_url_prompt">Introduce la URL para descargar el certificado (.p12, .pfx, .crt, .pem):</string>
-    <string name="cfg_cert_paste_prompt">Pega el contenido del certificado (PEM o Base64):</string>
-    <string name="cfg_cert_password_prompt">Introduce la contraseña del certificado:</string>
-    <string name="cfg_cert_password_incorrect">Contraseña del certificado incorrecta.</string>
-    <string name="cfg_cert_import_success">Certificado instalado correctamente: %1$s</string>
-    <string name="cfg_cert_import_failed">Error al importar el certificado: %1$s</string>
     <string name="cfg_cert_remove_confirm">¿Eliminar el certificado %1$s?</string>
     <string name="cfg_cert_testing_tls">Probando enlace TLS…</string>
     <string name="cfg_cert_password_title">Contraseña del certificado</string>
@@ -429,7 +376,6 @@
     <string name="cfg_ca_reset_confirm">¿Restaurar el certificado CA predeterminado (incluido en la app)?</string>
     <string name="cfg_ca_reset_ok">Certificado CA restablecido al predeterminado.</string>
     <!-- lock, privileged wifi & discovery -->
-    <string name="cfg_lock_label">Duración del bloqueo del interruptor (s), tras cada pulsación</string>
     <string name="cfg_trusted_wifi_label">Wi-Fi privilegiada (SSID)</string>
     <string name="cfg_trusted_wifi_hint">Al conectarse a esta red, ADB permanece abierto indefinidamente y un WakeLock evita que la unidad se suspenda.</string>
     <string name="cfg_btn_use_current_wifi">Usar Wi-Fi actual</string>
@@ -464,15 +410,7 @@
     <string name="abrp_test_fail">Error: %1$s</string>
     <string name="abrp_debug_header">Depuración en tiempo real</string>
     <string name="abrp_debug_sent_header">Enviado a ABRP</string>
-    <string name="abrp_debug_no_data">Sin datos todavía</string>
-    <string name="abrp_debug_last_ok">Último envío: %1$s — Correcto</string>
-    <string name="abrp_debug_last_fail">Último intento: %1$s — Error: %2$s</string>
     <string name="abrp_debug_log_header">Actividad reciente</string>
-    <string name="abrp_debug_connected">Conectado: %1$s</string>
-    <string name="abrp_debug_yes">sí</string>
-    <string name="abrp_debug_no">no</string>
-    <!-- charge stats & cost -->
-    <string name="charge_stats_title">Estadísticas de carga</string>
     <!-- charging power curve dialog -->
     <string name="charge_map_none">Ninguna carga de este período guardó su lugar.</string>
     <string name="charge_curve_title">Potencia de carga en el tiempo</string>
@@ -492,27 +430,18 @@
     <string name="charge_curve_batt_temp_label">Temp. de la batería (°C)</string>
     <string name="charge_curve_soc_label">SoC (%)</string>
     <string name="charge_curve_no_batt_temp">Temperatura de la batería no disponible (OBD2 desconectado)</string>
-    <string name="charge_completed_title">Carga completada</string>
     <string name="charge_cost_label">Coste</string>
     <string name="charge_cost_change">Cambiar</string>
     <string name="charge_cost_input_title">Coste de la carga</string>
     <string name="charge_cost_input_hint">Coste total en %1$s (ej. 45,00)</string>
-    <string name="charge_cost_btn_input">Introducir coste</string>
-    <string name="charge_cost_btn_edit">Editar</string>
     <string name="charge_cost_btn_save">Guardar</string>
     <string name="charge_cost_btn_per_kwh">× kWh</string>
     <string name="charge_cost_btn_dismiss">Descartar</string>
-    <string name="charge_cost_not_set">Coste no especificado</string>
     <string name="charge_cost_invalid">Valor de coste no válido</string>
-    <string name="charge_stat_total_cost">Coste total</string>
-    <string name="charge_stat_avg_cost_kwh">Coste / kWh</string>
-    <string name="charge_stat_cost_100km">Coste / 100 km</string>
 
-    <!-- energy balance chart -->
     <!-- software update dialog -->
     <string name="update_dialog_title">Actualización de software disponible</string>
     <string name="update_dialog_title_target">Actualización %1$s disponible</string>
-    <string name="update_dialog_version_comp">Versión: %1$s   →   %2$s</string>
     <string name="update_dialog_current_ver">Versión actual: %1$s</string>
     <string name="update_dialog_new_ver">Nueva versión: %1$s</string>
     <string name="update_dialog_changelog_header">Novedades:</string>
@@ -522,7 +451,6 @@
     <string name="update_up_to_date">Drive Assist está actualizado (%1$s)</string>
     <string name="update_check_failed">No se pudieron comprobar las actualizaciones: %1$s</string>
     <string name="update_downloading">Descargando actualización (%1$s) …</string>
-    <string name="update_installing">Transfiriendo a ModeHelper para la instalación…</string>
     <string name="update_not_parked">Las actualizaciones solo se pueden revisar e instalar con el vehículo estacionado.</string>
 
     <!-- daily stats day navigator -->
@@ -641,7 +569,6 @@
     <string name="stats_charge_one">1 carga</string>
     <string name="stats_charge_many">%1$d cargas</string>
     <string name="stats_relief">Relieve</string>
-    <string name="stats_relief_net">neto</string>
     <string name="session_stat_split_note">tracción %1$s · clima %2$s · otros %3$s</string>
     <!-- Tarjetas de sesiones del día (DailyStatsView) -->
     <string name="session_since">desde %1$s</string>
@@ -712,7 +639,6 @@
     <string name="valet_end_short">Terminar</string>
     <string name="valet_short">Valet</string>
     <string name="valet_stat_moves">Maniobras</string>
-    <string name="valet_stat_driver_score">Nota de conducción</string>
     <string name="valet_route_none">No se guardó ninguna ruta en este período. Las rutas se guardan con Config → Sistema → Rutas de los viajes activado.</string>
     <!-- Acceso desde el móvil (web/PhoneServer) -->
     <string name="phone_header">Acceso desde el móvil</string>
@@ -758,7 +684,6 @@
     <string name="phone_clips_hint">Los más nuevos primero. Archivos grandes: descárgalos por Wi-Fi.</string>
     <string name="phone_no_clips">No hay vídeos.</string>
     <string name="phone_clip_held">guardado</string>
-    <string name="phone_clip_park">P</string>
     <string name="phone_settings">Ajustes largos</string>
     <string name="phone_settings_hint">Escribe tokens, direcciones y contraseñas con el teclado del móvil.</string>
     <string name="phone_settings_open">Editar</string>
@@ -786,32 +711,7 @@
     <string name="phone_routes_day">Día completo</string>
     <string name="phone_routes_trip">Este viaje</string>
     <string name="phone_msg_no_route">Todavía no hay viajes con ruta grabada.</string>
-    <string name="soc_history_empty">Sin datos de batería en este período</string>
-    <string name="charge_card_charges">Cargas</string>
-    <string name="charge_card_energy_cap">%1$s kWh cargados</string>
-    <string name="charge_card_full_last">Último 100%%: %1$s</string>
-    <string name="charge_card_per_100km">%1$s / 100 km</string>
-    <string name="charge_card_temp_highest">máxima · %1$s</string>
-    <string name="charge_max_short">máx.</string>
-    <string name="charge_card_cost">Costo</string>
-    <string name="charge_card_per_kwh">%1$s por kWh</string>
     <string name="charge_card_no_cost">ningún costo informado</string>
-    <string name="charge_card_low">Salud de la batería</string>
-    <string name="charge_card_low_cap">carga mínima · %1$s</string>
-    <string name="charge_card_below">Bajo %1$d%%</string>
-    <string name="charge_card_today">hoy</string>
-    <string name="charge_card_yesterday">ayer</string>
-    <string name="charge_card_days_ago">hace %1$d días</string>
-    <string name="charge_card_never">nunca</string>
-    <string name="charge_card_temp">Temperatura de la batería</string>
-    <string name="charge_card_full_time" formatted="false">Horas al 100%</string>
-    <string name="charge_card_full_temp" formatted="false">°C al 100%</string>
-    <string name="charge_card_temp_note">LFP está bien entre 15 y 35 °C</string>
-    <string name="charge_card_temp_since">Las lecturas empiezan el %1$s.</string>
-    <string name="charge_card_no_temp">sin lectura (necesita el OBD2)</string>
-    <string name="charge_card_out_temp">Temperatura exterior</string>
-    <string name="charge_temp_info_batt">Medida dentro de la batería y leída por el dongle OBD2. Solo cuenta el tiempo en que el dongle estaba conectado.</string>
-    <string name="charge_temp_info_out">Sin dongle OBD2 en este período, así que estas son las temperaturas del aire exterior que lee el coche, no las de la batería. Al cargar y al conducir, la batería está más caliente que el aire. Conecta un dongle OBD2 para leer la propia batería.</string>
     <string name="charge_period_month">Mes</string>
     <string name="charge_period_year">Año</string>
     <!-- car equipment (CarCaps): what the car reports, shown for issues -->
@@ -971,7 +871,6 @@
 
     <!-- Ajustes de Mantenimiento -->
     <string name="cfg_nav_diary">Mantenimiento</string>
-    <string name="cfg_diary_schedule_title">Intervalos de mantenimiento</string>
     <string name="cfg_diary_schedule_hint">Cada plazo cuenta desde tu último registro; Desact. oculta el elemento.</string>
     <string name="cfg_diary_off">Desact.</string>
     <string name="cfg_diary_unit_days">d</string>
@@ -1046,12 +945,9 @@
     <string name="sec_pin_remove_btn">Quitar PIN</string>
     <string name="sec_lock_valet_label">Pedir PIN para salir del Modo Valet</string>
     <string name="sec_lock_settings_label">Pedir PIN para abrir Ajustes</string>
-    <string name="sec_pin_hint">Establece un PIN de 4 a 6 dígitos para evitar que un valet salga del modo o cambie ajustes. Se guarda solo en este coche (nunca en copias ni en el acceso móvil).</string>
-    <string name="sec_pin_hint_home_saved">Guardado solo en este coche. Si olvidas el PIN, puedes restablecerlo estacionado donde lo configuraste por primera vez.</string>
     <string name="sec_bt_card_title">Móvil de confianza</string>
     <string name="sec_bt_none">Ningún móvil de confianza seleccionado</string>
     <string name="sec_bt_connected">Conectado</string>
-    <string name="sec_bt_not_connected">No conectado</string>
     <string name="sec_bt_choose_btn">Elegir móvil / beacon</string>
     <string name="sec_bt_clear_btn">Quitar</string>
     <string name="sec_trust_carplay_label">Desbloquear cuando mi iPhone esté en el cable USB</string>
@@ -1078,7 +974,6 @@
     <string name="sec_safe_loc_saved">Ubicación segura guardada.</string>
     <string name="sec_safe_loc_no_gps">Sin señal GPS todavía. Inténtalo al aire libre.</string>
     <string name="sec_recovery_hint">¿Olvidaste el PIN? funciona con un dispositivo de confianza cerca, o estacionado en la ubicación segura.</string>
-    <string name="sec_bt_no_paired">No hay dispositivos Bluetooth emparejados. Empareja primero tu móvil en los ajustes de Bluetooth del coche.</string>
     <string name="sec_bt_picker_title">Elegir móvil Bluetooth de confianza</string>
     <string name="sec_unlock_valet">Introduce el PIN para salir de Valet</string>
     <string name="sec_unlock_settings">Introduce el PIN para abrir Ajustes</string>
@@ -1102,7 +997,6 @@
     <string name="osm_maps_enable_label">Descargar mapas de fondo de OpenStreetMap</string>
     <string name="osm_maps_privacy_hint">Desactivado por defecto. Descarga mapas de calles desde OpenStreetMap para las vistas de viaje y carga. Para ello, la app envía a OpenStreetMap las zonas de tus viajes. Los mosaicos se guardan en caché en este coche, por lo que los recorridos repetidos usan los mapas guardados sin contactar al servidor. Si está desactivado, las rutas se siguen grabando en local sobre un fondo liso.</string>
     <string name="toll_cfg_header">Peajes automáticos</string>
-    <string name="toll_cfg_cache_header">Caché local y viajes anteriores</string>
     <string name="toll_cfg_enable_label">Detectar peajes con OpenStreetMap</string>
     <string name="toll_cfg_privacy_hint" formatted="false">Desactivado por defecto. Descarga cabinas y pórticos Free Flow, y límites de velocidad de las vías, desde OpenStreetMap usando solo cuadrículas amplias de ~55 km: tu ruta exacta y tu casa nunca se envían. Los resultados se guardan en caché en este coche, por lo que los pasos recurrentes y viajes repetidos se detectan 100% en local y nunca se envían a ningún servidor.</string>
     <string name="cluster_limit_label">Límite de velocidad en el tablero</string>
@@ -1127,7 +1021,6 @@
     <string name="toll_set_price">Indicar precio</string>
     <string name="toll_remember_booth">Recordar precio para este peaje</string>
     <string name="toll_btn_dismiss">No es peaje</string>
-    <string name="toll_park_only">Pon el coche en P para editar precios de peaje.</string>
     <!-- Parking prices, missed tolls, phone tolls & parking -->
     <string name="parking_title">Costo de estacionamiento</string>
     <string name="parking_valet_title">Costo del valet</string>

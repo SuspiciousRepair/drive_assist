@@ -23,17 +23,9 @@
 -->
 <resources>
     <string name="app_name">Drive Assist</string>
-    <string name="ac_title">Air conditioning</string>
 
-    <!-- comfort -->
     <!-- ComfortActivity: air conditioning screen. ac_title already exists, do not duplicate. -->
     <string name="ac_outside_label">Outside</string>
-    <string name="ac_reading">Reading…</string>
-    <string name="ac_adjust_header">What to adjust?</string>
-    <string name="ac_cooler">Cooler</string>
-    <string name="ac_warmer">Warmer</string>
-    <string name="ac_recirc_label">Recirculate</string>
-    <string name="ac_recirc_on_label">Outside air</string>
     <string name="ac_recirc_refused">Recirculation unavailable</string>
     <string name="ha_action_not_sent">Home Assistant did not get it: no MQTT link</string>
     <string name="ac_recirc_on">Recirculating</string>
@@ -42,17 +34,9 @@
     <string name="ac_rear_defrost_off">Rear defroster off</string>
     <string name="ac_rear_defrost_refused">Rear defroster unavailable</string>
     <string name="ac_connect_failed">Could not connect to the car</string>
-    <string name="clima_title">Climate</string>
     <!-- Turbo card: 30s Sport-mode boost, then back to whatever mode was running before -->
     <string name="turbo_title">Turbo</string>
     <string name="regen_boost_title">Regen</string>
-    <!-- Actuator readout line. %1$s = setpoint, %2$s = fan speed.
-    Quotes preserve multiple spaces (aapt would otherwise collapse them). -->
-    <string name="ac_readout">"Air %1$s °C   ·   fan %2$s"</string>
-    <!-- %1$s = the line up to here; the whole clause comes back translated. -->
-    <string name="ac_readout_recirc">"%1$s   ·   recirculating"</string>
-    <!-- %1$s = the line up to here, %2$s = comfort ruler status. -->
-    <string name="ac_readout_status">"%1$s   —   %2$s"</string>
 
     <!-- misc -->
     <string name="cleanup_title">Cleanup</string>
@@ -111,7 +95,6 @@
     <string name="cfg_mqtt_header">Sending to Home Assistant</string>
     <string name="cfg_mqtt_enable_label">Enable MQTT telemetry</string>
     <string name="cfg_mqtt_enable_hint">Connects to the broker and sends vehicle telemetry to Home Assistant.</string>
-    <string name="cfg_status_sending">Sending to Home Assistant</string>
     <string name="cfg_status_off">Off</string>
     <string name="cfg_sending_every">Sending (every %1$d s)</string>
     <string name="cfg_broker_header">MQTT broker</string>
@@ -120,14 +103,12 @@
     <string name="cfg_field_pass">Password</string>
     <string name="cfg_field_interval">Interval</string>
     <string name="cfg_seconds_suffix">s</string>
-    <string name="cfg_lock_short_label">Switch lock</string>
     <string name="cfg_saved">Settings saved</string>
     <string name="cfg_btn_save_all">Save all settings</string>
     <string name="cfg_log_title">Real-time log &amp; feedback</string>
     <string name="cfg_active_status_title">Connection status</string>
     <string name="cfg_active_broker">Active broker: %1$s</string>
     <string name="cfg_client_id">Client ID: %1$s</string>
-    <string name="cfg_last_sent">Last sent: %1$s</string>
 
     <!-- certificates / tls -->
     <string name="cfg_certs_header">Certificates &amp; TLS</string>
@@ -147,15 +128,7 @@
     <string name="cfg_cert_import_url">Download from URL</string>
     <string name="cfg_cert_import_file">Storage file picker</string>
     <string name="cfg_cert_import_paste">Paste text (PEM / Base64)</string>
-    <string name="cfg_cert_usb_not_found">No USB drive found</string>
     <string name="cfg_cert_usb_no_files">No valid certificate files found on USB drive</string>
-    <string name="cfg_cert_usb_pick_file">Select certificate on USB drive</string>
-    <string name="cfg_cert_url_prompt">Enter URL to download certificate (.p12, .pfx, .crt, .pem):</string>
-    <string name="cfg_cert_paste_prompt">Paste certificate content (PEM or Base64):</string>
-    <string name="cfg_cert_password_prompt">Enter certificate password:</string>
-    <string name="cfg_cert_password_incorrect">Incorrect certificate password.</string>
-    <string name="cfg_cert_import_success">Certificate installed successfully: %1$s</string>
-    <string name="cfg_cert_import_failed">Failed to import certificate: %1$s</string>
     <string name="cfg_cert_remove_confirm">Remove certificate %1$s?</string>
     <string name="cfg_cert_testing_tls">Testing TLS handshake…</string>
     <string name="cfg_cert_password_title">Certificate password</string>
@@ -178,10 +151,7 @@
     <string name="music_lyrics_label">Lyrics</string>
     <string name="music_lyrics_not_found">No lyrics found for this song.</string>
     <string name="cfg_commands_label">Accept commands from Home Assistant</string>
-    <string name="cfg_commands_on">Accepting commands from Home Assistant</string>
-    <string name="cfg_commands_off">Commands blocked — telemetry only</string>
     <string name="cfg_commands_hint">When off, the car ignores charging and light commands coming from Home Assistant.</string>
-    <string name="cfg_lock_label">Switch lock duration after tap (s)</string>
     <string name="cfg_adb_label">ADB</string>
     <string name="cfg_adb_off">Closed. When open, network ADB access is enabled.</string>
     <string name="cfg_adb_on">Open — closes on its own in %1$d min.</string>
@@ -227,11 +197,8 @@
     <string name="cfg_purge_open_rl">Rear left</string>
     <string name="cfg_purge_open_rr">Rear right</string>
     <string name="cfg_actions_header">Actions</string>
-    <string name="cfg_btn_on">Turn on</string>
-    <string name="cfg_btn_off">Turn off</string>
     <string name="cfg_btn_test">Test</string>
     <string name="cfg_btn_discovery">MQTT Discovery</string>
-    <string name="cfg_btn_update">Update</string>
     <string name="cfg_btn_save">Save</string>
     <string name="cfg_testing">Testing…</string>
     <string name="cfg_discovery_sending">Sending MQTT discovery…</string>
@@ -263,13 +230,11 @@
     <string name="cfg_aeb_confirm_title">Turn off automatic emergency braking?</string>
     <string name="cfg_aeb_confirm_body">Disables automatic emergency braking. It stays off after a restart until you turn it back on here.</string>
     <string name="cfg_aeb_confirm_turn_off">Turn off</string>
-    <string name="cfg_car_connect_fail">Could not connect to the car</string>
     <string name="cfg_applied">Applied: %1$s + %2$s</string>
     <string name="cfg_mode_unknown">Current mode unknown — pick one to apply</string>
     <string name="cfg_current">Current: %1$s + %2$s</string>
     <string name="cfg_bar_header">Elements</string>
     <string name="cfg_drive_card">Show current drive card</string>
-    <string name="parked_card_title">Parked</string>
     <string name="value_unavailable">Unavailable</string>
     <string name="value_calculating">Calculating…</string>
     <string name="cfg_bar_outtemp">Outside temperature</string>
@@ -307,7 +272,6 @@
     <string name="cfg_skyline_seed_save">Save</string>
     <string name="cfg_skyline_cycle">Cycle</string>
     <string name="cfg_skyline_random_per_drive_label">Random every drive</string>
-    <string name="cfg_theme_header">Theme</string>
     <string name="cfg_dark_mode_header">Dark mode</string>
     <string name="cfg_extra_dark_try">Try it</string>
     <string name="cfg_extra_dark_global">On every screen</string>
@@ -323,7 +287,6 @@
     <string name="theme_noturno_blurb">Black and amber · vaporwave panel</string>
     <string name="theme_neon_blurb">Lit outline, cyan and magenta</string>
 
-    <!-- ruler -->
     <!-- Two different faults, and telling them apart is not cosmetic: one
          message covering both named the outside temperature while the real
          problem was a dead binder, and cost an hour aimed at the wrong half. -->
@@ -331,32 +294,23 @@
     <string name="ruler_defrosting">defrosting</string>
     <string name="ruler_at_limit">%1$s · at the limit</string>
     <string name="ruler_car_refused">the car would not accept %1$d°</string>
-    <string name="ruler_committed">comfort saved</string>
     <string name="ruler_steady">steady</string>
     <string name="ruler_level">%1$s · level %2$d</string>
     <string name="ruler_src_cold">cooling</string>
-    <string name="ruler_src_fresh">outside air</string>
-    <string name="ruler_src_hold">recirculating</string>
     <string name="ruler_src_hot">heating</string>
 
-    <!-- cmd -->
     <!-- second command column + the gate -->
-    <string name="cmd_title">Commands</string>
     <string name="gate_title">Gate</string>
-    <string name="gate_open">Open the gate</string>
     <string name="gate_sent">Gate: request sent</string>
     <!-- gate button on the comfort board: short, the card title already says "Gate" -->
     <string name="gate_button_open">Open</string>
     <string name="gate_button_close">Close</string>
     <string name="gate_button_sent">Request sent</string>
     <string name="gate_no_link">No link to Home Assistant</string>
-    <string name="gate_close">Close the gate</string>
     <string name="gate_opening">Opening…</string>
     <string name="gate_closing">Closing…</string>
 
     <!-- purge: drop every window half way, press again to put them back -->
-    <string name="purge_label">Open windows</string>
-    <string name="purge_close_label">Close windows</string>
     <string name="purge_opening">Opening windows…</string>
     <string name="purge_closing">Closing windows…</string>
     <string name="purge_nothing">Nothing to move</string>
@@ -376,7 +330,6 @@
     <string name="clips_usb_no_space">Not enough free space on the USB stick</string>
     <string name="clips_usb_failed">Copy to USB failed. Check the stick and try again.</string>
     <string name="clips_hold">Hold</string>
-    <string name="clips_motion">parked: movement</string>
     <string name="clips_release">Release</string>
     <string name="clips_delete">Delete</string>
     <string name="clips_delete_q">Delete %1$s?</string>
@@ -387,9 +340,7 @@
     <string name="clips_recovering">Recovering…</string>
     <string name="clips_recover_ok">Recovered — the clip is playable now</string>
     <string name="clips_recover_failed">Could not recover this clip: %1$s</string>
-    <string name="clips_record">Record</string>
     <string name="clips_limit_label">Recording limit (GB)</string>
-    <string name="clips_limit_save">Save</string>
     <string name="clips_mode_off">Off</string>
     <string name="clips_mode_events">Events</string>
     <string name="clips_mode_continuous">Continuous</string>
@@ -449,16 +400,8 @@
     <string name="cam_right">Right</string>
     <string name="cam_orbit">Orbit</string>
     <!-- charging history -->
-    <string name="charge_ltm_title">Last 12 months</string>
-    <string name="charge_period_30d">Last 30 days</string>
-    <string name="charge_ltm_count_label">charges</string>
     <string name="charge_row_subtitle">SoC %1$d%%→%2$d%% · %3$.1f kWh · %4$.1f kW</string>
     <string name="charge_none">No charging session recorded yet.</string>
-    <!-- stats -->
-    <string name="stats_title">Driving stats</string>
-    <string name="stats_driving_header">This week</string>
-    <string name="stats_trips_label">trips</string>
-    <string name="stats_chart_header">Km per day</string>
     <!-- OBD2 + ABRP -->
     <string name="obd_title">OBD2 dongle</string>
     <string name="obd_status_connected">Connected — reading real power from the battery</string>
@@ -476,30 +419,18 @@
     <string name="abrp_test_fail">Failed: %1$s</string>
     <string name="abrp_debug_header">Live debug</string>
     <string name="abrp_debug_sent_header">Sent to ABRP</string>
-    <string name="abrp_debug_no_data">No data yet</string>
-    <string name="abrp_debug_last_ok">Last sent: %1$s — OK</string>
-    <string name="abrp_debug_last_fail">Last attempt: %1$s — Failed: %2$s</string>
     <string name="abrp_debug_log_header">Recent activity</string>
-    <string name="abrp_debug_connected">Connected: %1$s</string>
-    <string name="abrp_debug_yes">yes</string>
-    <string name="abrp_debug_no">no</string>
     <string name="charge_export">Export to USB</string>
     <string name="charge_export_ok">%1$d file(s) exported to USB</string>
     <string name="charge_export_no_drive">No USB drive found</string>
     <string name="charge_export_nothing">Nothing to export</string>
     <!-- charge card (ComfortActivity) -->
-    <string name="charge_card_title">Battery</string>
-    <string name="charge_card_soc">%1$d%%</string>
-    <string name="charge_card_elapsed">%1$d min charging</string>
-    <string name="charge_card_remaining">~%1$d min to 100%%</string>
     <string name="charge_card_remaining_short">~%1$s to 100%%</string>
     <string name="charge_card_calculating">Estimating…</string>
     <string name="charge_card_ready">Ready</string>
-    <string name="charge_card_unknown">Unknown</string>
     <string name="charge_avg_short">avg</string>
 
     <!-- charge stats & cost tracking -->
-    <string name="charge_stats_title">Charging stats</string>
     <string name="charge_map_none">No charge in this period saved its place.</string>
     <string name="charge_curve_title">Charging power over time</string>
     <string name="charge_detail_title">Charge</string>
@@ -518,28 +449,18 @@
     <string name="charge_curve_batt_temp_label">Battery temp. (°C)</string>
     <string name="charge_curve_soc_label">SoC (%)</string>
     <string name="charge_curve_no_batt_temp">No battery-temperature data for this session — the OBD2 dongle wasn\'t connected.</string>
-    <string name="charge_completed_title">Charge completed</string>
     <string name="charge_cost_label">Cost</string>
     <string name="charge_cost_change">Change</string>
     <string name="charge_cost_input_title">Charge Cost</string>
     <string name="charge_cost_input_hint">Total cost in %1$s (e.g. 45.00)</string>
-    <string name="charge_cost_btn_input">Enter Cost</string>
-    <string name="charge_cost_btn_edit">Edit</string>
     <string name="charge_cost_btn_save">Save</string>
     <string name="charge_cost_btn_per_kwh">× kWh</string>
     <string name="charge_cost_btn_dismiss">Dismiss</string>
-    <string name="charge_cost_not_set">Cost not set</string>
     <string name="charge_cost_invalid">Invalid cost value</string>
-    <string name="charge_stat_total_cost">Total cost</string>
-    <string name="charge_stat_avg_cost_kwh">Cost / kWh</string>
-    <string name="charge_stat_cost_100km">Cost / 100 km</string>
-
-    <!-- energy balance chart (ChargeStatsView) -->
 
     <!-- software update dialog & prompt -->
     <string name="update_dialog_title">Software Update Available</string>
     <string name="update_dialog_title_target">%1$s Update Available</string>
-    <string name="update_dialog_version_comp">Version: %1$s   →   %2$s</string>
     <string name="update_dialog_current_ver">Current version: %1$s</string>
     <string name="update_dialog_new_ver">New version: %1$s</string>
     <string name="update_dialog_changelog_header">What\'s new:</string>
@@ -549,7 +470,6 @@
     <string name="update_up_to_date">Drive Assist is up to date (%1$s)</string>
     <string name="update_check_failed">Could not check for updates: %1$s</string>
     <string name="update_downloading">Downloading update (%1$s)…</string>
-    <string name="update_installing">Installing update…</string>
     <string name="update_not_parked">Updates can only be reviewed and installed while parked.</string>
 
     <!-- daily stats day navigator -->
@@ -668,7 +588,6 @@
     <string name="stats_charge_one">1 charge</string>
     <string name="stats_charge_many">%1$d charges</string>
     <string name="stats_relief">Elevation</string>
-    <string name="stats_relief_net">net</string>
     <string name="session_stat_split_note">drive %1$s · climate %2$s · other %3$s</string>
     <!-- Day session cards (DailyStatsView) -->
     <string name="session_since">since %1$s</string>
@@ -739,7 +658,6 @@
     <string name="valet_end_short">End</string>
     <string name="valet_short">Valet</string>
     <string name="valet_stat_moves">Moves</string>
-    <string name="valet_stat_driver_score">Driver score</string>
     <string name="valet_route_none">No route was saved in this time. Routes are saved with Config → System → Trip routes on.</string>
     <!-- Phone access (web/PhoneServer) -->
     <string name="phone_header">Phone access</string>
@@ -785,7 +703,6 @@
     <string name="phone_clips_hint">Newest first. Big files: download on Wi-Fi.</string>
     <string name="phone_no_clips">No clips.</string>
     <string name="phone_clip_held">kept</string>
-    <string name="phone_clip_park">Park</string>
     <string name="phone_settings">Long settings</string>
     <string name="phone_settings_hint">Type tokens, addresses and passwords with your phone keyboard.</string>
     <string name="phone_settings_open">Edit</string>
@@ -813,32 +730,7 @@
     <string name="phone_routes_day">Whole day</string>
     <string name="phone_routes_trip">This trip</string>
     <string name="phone_msg_no_route">No trip with a recorded route yet.</string>
-    <string name="soc_history_empty">No battery data in this period</string>
-    <string name="charge_card_charges">Charges</string>
-    <string name="charge_card_energy_cap">%1$s kWh charged</string>
-    <string name="charge_card_full_last">Last 100%%: %1$s</string>
-    <string name="charge_card_per_100km">%1$s / 100 km</string>
-    <string name="charge_card_temp_highest">highest · %1$s</string>
-    <string name="charge_max_short">max</string>
-    <string name="charge_card_cost">Cost</string>
-    <string name="charge_card_per_kwh">%1$s per kWh</string>
     <string name="charge_card_no_cost">no cost entered</string>
-    <string name="charge_card_low">Battery health</string>
-    <string name="charge_card_low_cap">lowest charge · %1$s</string>
-    <string name="charge_card_below">Below %1$d%%</string>
-    <string name="charge_card_today">today</string>
-    <string name="charge_card_yesterday">yesterday</string>
-    <string name="charge_card_days_ago">%1$d days ago</string>
-    <string name="charge_card_never">never</string>
-    <string name="charge_card_temp">Battery temperature</string>
-    <string name="charge_card_full_time" formatted="false">Hours at 100%</string>
-    <string name="charge_card_full_temp" formatted="false">°C at 100%</string>
-    <string name="charge_card_temp_note">LFP is comfortable between 15 and 35 °C</string>
-    <string name="charge_card_temp_since">Readings start on %1$s.</string>
-    <string name="charge_card_no_temp">no reading (needs the OBD2 dongle)</string>
-    <string name="charge_card_out_temp">Outside temperature</string>
-    <string name="charge_temp_info_batt">Measured inside the battery and read through the OBD2 dongle. Only the time the dongle was connected counts.</string>
-    <string name="charge_temp_info_out">No OBD2 dongle in this period, so these are the outside air temperatures the car reads, not the battery\'s. While charging and driving, the battery runs warmer than the air. Connect an OBD2 dongle to read the battery itself.</string>
     <string name="charge_period_month">Month</string>
     <string name="charge_period_year">Year</string>
     <!-- car equipment (CarCaps): what the car reports, shown for issues -->
@@ -999,7 +891,6 @@
 
     <!-- Maintenance & Diary Settings -->
     <string name="cfg_nav_diary">Maintenance</string>
-    <string name="cfg_diary_schedule_title">Maintenance intervals</string>
     <string name="cfg_diary_schedule_hint">Each deadline counts from your last logged entry; Off hides the item.</string>
     <string name="cfg_diary_off">Off</string>
     <string name="cfg_diary_unit_days">d</string>
@@ -1074,12 +965,9 @@
     <string name="sec_pin_remove_btn">Remove PIN</string>
     <string name="sec_lock_valet_label">Require PIN to end Valet Mode</string>
     <string name="sec_lock_settings_label">Require PIN to open Settings</string>
-    <string name="sec_pin_hint">Set a 4–6 digit PIN to prevent a valet from ending Valet Mode or changing settings. Stored only on this car (never in backups or phone sync).</string>
-    <string name="sec_pin_hint_home_saved">Stored only on this car. If you forget the PIN, you can reset it while parked where you first set it.</string>
     <string name="sec_bt_card_title">Trusted phone</string>
     <string name="sec_bt_none">No trusted phone selected</string>
     <string name="sec_bt_connected">Connected</string>
-    <string name="sec_bt_not_connected">Not connected</string>
     <string name="sec_bt_choose_btn">Choose phone / beacon</string>
     <string name="sec_bt_clear_btn">Clear</string>
     <string name="sec_trust_carplay_label">Unlock when my iPhone is on the USB cable</string>
@@ -1106,7 +994,6 @@
     <string name="sec_safe_loc_saved">Safe reset location saved.</string>
     <string name="sec_safe_loc_no_gps">No GPS fix yet. Try again outside.</string>
     <string name="sec_recovery_hint">Forgot PIN works with a trusted device near, or when parked at the safe location.</string>
-    <string name="sec_bt_no_paired">No paired Bluetooth devices found. Pair your phone in the car\'s Bluetooth settings first.</string>
     <string name="sec_bt_picker_title">Choose trusted Bluetooth phone</string>
     <string name="sec_unlock_valet">Enter PIN to end Valet</string>
     <string name="sec_unlock_settings">Enter PIN to open Settings</string>
@@ -1130,7 +1017,6 @@
     <string name="osm_maps_enable_label">Download OpenStreetMap backgrounds</string>
     <string name="osm_maps_privacy_hint">Off by default. Downloads street map tiles from OpenStreetMap for trip and charging views. To get them, the app sends OpenStreetMap the areas of your trips. Tiles are cached locally on this car so repeated drives reuse saved maps without contacting the server. When off, routes still record locally and draw on a plain background.</string>
     <string name="toll_cfg_header">Automatic tolls</string>
-    <string name="toll_cfg_cache_header">Local cache &amp; past trips</string>
     <string name="toll_cfg_enable_label">Detect tolls via OpenStreetMap</string>
     <string name="toll_cfg_privacy_hint" formatted="false">Off by default. Downloads toll booth and Free Flow locations, and road speed limits, from OpenStreetMap using only coarse ~55 km map tiles — your exact route and home are never sent. Results are cached locally on this car, so recurrent passages and repeated drives in cached areas are matched 100% locally and are never sent to any server.</string>
     <string name="cluster_limit_label">Speed limit on the cluster</string>
@@ -1155,7 +1041,6 @@
     <string name="toll_set_price">Set price</string>
     <string name="toll_remember_booth">Remember price for this booth</string>
     <string name="toll_btn_dismiss">Not a toll</string>
-    <string name="toll_park_only">Shift to Park to edit toll prices.</string>
     <!-- Parking prices, missed tolls, phone tolls & parking -->
     <string name="parking_title">Parking</string>
     <string name="parking_valet_title">Valet cost</string>

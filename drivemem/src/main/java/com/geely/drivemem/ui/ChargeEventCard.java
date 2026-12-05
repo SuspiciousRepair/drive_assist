@@ -17,15 +17,14 @@ import android.widget.TextView;
 
 import com.geely.drivemem.R;
 import com.geely.drivemem.sensors.DailyStatsProvider;
-import com.geely.drivemem.state.ChargeSession;
 import com.geely.drivemem.util.Prefs;
 import com.geely.drivemem.util.Style;
 
 import java.util.Locale;
 
 /**
- * Shared charging-event row used in both the Daily Stats session list and the
- * Charging Stats list (the Home Screen keeps its own compact ChargeSessionCard).
+ * The charging-event row of the Daily Stats session list (the Home Screen
+ * keeps its own compact ChargeSessionCard).
  *
  * Line 1: AC/DC plug icon + time range · duration · odometer.
  * Line 2: 4 equal columns — Battery | Energy added | Average power | Cost (or ETA when live).
@@ -34,18 +33,6 @@ final class ChargeEventCard {
     private static final int STAT_COLUMNS = 4;
 
     private ChargeEventCard() { }
-
-    /** Builds a standalone charging event card for Charging Stats. */
-    static LinearLayout forSummary(Context c, ChargeSession.Summary s,
-                                   Runnable onOpen, Runnable onCost) {
-        LinearLayout card = new LinearLayout(c);
-        card.setOrientation(LinearLayout.VERTICAL);
-        long durMs = Math.max(0L, s.endWallMs - s.startWallMs);
-        populate(card, s.isDcfc(), s.hasChargeVoltage(), s.title(), durMs,
-            SessionText.odometer(s.odoStart), s.socStart, s.socEnd, s.kwh, s.avgPowerW / 1000.0,
-            false, null, s.id, s.cost, onOpen, onCost);
-        return card;
-    }
 
     /** Populates a session card in Daily Stats (matches Trip and Valet rows). */
     static void populateDaily(LinearLayout card, DailyStatsProvider.ChargeSessionItem ch,
