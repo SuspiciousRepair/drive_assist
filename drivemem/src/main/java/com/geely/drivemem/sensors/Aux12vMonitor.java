@@ -182,7 +182,9 @@ public final class Aux12vMonitor {
     private static long lastStoredMs = -1L;
     private static String lastStoredPhase;
     private static double lastStoredV = Double.NaN;
-    private static Health lastAlertedHealth = Health.UNKNOWN;
+    /** Null until read from the prefs. Saved there, so an app restart (each
+     * update is one) does not log the same state again. */
+    private static Health lastAlertedHealth;
 
     /** Idempotent; called once from DriveMemApplication.onCreate(). */
     public static synchronized void ensureSubscribed(Context ctx) {
@@ -337,13 +339,15 @@ public final class Aux12vMonitor {
     private static void maybeAutoLogHealthTransition(Context ctx, long nowMs) {
         Summary s = readSummary(ctx, nowMs);
         Health h = s.health;
-        boolean alertable = (h == Health.WATCH || h == Health.WEAK || h == Health.FAULT);
-        if (!alertable) {
-            if (h == Health.GOOD) lastAlertedHealth = Health.GOOD;
+        if (lastAlertedHealth == null) {
+            lastAlertedHealth = healthOf(com.geely.drivemem.util.Prefs.getAux12vAlerted(ctx));
+        }
+        if (!isAlert(h)) {
+            if (h == Health.GOOD) setAlerted(ctx, Health.GOOD);
             return;
         }
         if (h == lastAlertedHealth) return;
-        lastAlertedHealth = h;
+        setAlerted(ctx, h);
         if (coveredByExistingAlert(ctx, h, nowMs - 86_400_000L)) return;
         String note = s.latestRestingV != null
             ? String.format(Locale.US, "%s · %.1f V", h.name(), s.latestRestingV)
@@ -351,6 +355,43 @@ public final class Aux12vMonitor {
         CarDiary.insert(ctx, CarDiary.Category.AUX12V_AUTO, CarDiary.STATUS_OPEN,
             nowMs, CarDiary.latestOdometerKm(ctx), CarDiary.latestOutsideTempC(),
             null, null, note, null, null, null, null, null);
+    }
+
+    private static void setAlerted(Context ctx, Health h) {
+        if (h == lastAlertedHealth) return;
+        lastAlertedHealth = h;
+        com.geely.drivemem.util.Prefs.setAux12vAlerted(ctx, h.name());
+    }
+
+    private static Health healthOf(String name) {
+        try { return name == null ? Health.UNKNOWN : Health.valueOf(name); }
+        catch (IllegalArgumentException e) { return Health.UNKNOWN; }
+    }
+
+    public static boolean isAlert(Health h) {
+        return h == Health.WATCH || h == Health.WEAK || h == Health.FAULT;
+    }
+
+    /** True when the Diary dot must show for this health: it is an alert and
+     * the owner did not close it yet. A worse state gets a new open entry
+     * (see maybeAutoLogHealthTransition), so the dot comes back by itself. */
+    public static boolean needsAttention(Context ctx, Health h) {
+        if (!isAlert(h)) return false;
+        try (Cursor c = CarDb.get(ctx).db().rawQuery(
+                "SELECT status, note FROM diary_event WHERE category = ? "
+                + "ORDER BY ts_ms DESC, id DESC LIMIT 1",
+                new String[]{CarDiary.Category.AUX12V_AUTO.name()})) {
+            if (!c.moveToFirst()) return true;
+            return !closedAlertCovers(c.isNull(0) ? null : c.getString(0),
+                c.isNull(1) ? null : c.getString(1), h);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Pure: is the newest automatic entry closed, and does it report h or worse? */
+    static boolean closedAlertCovers(String status, String note, Health h) {
+        return status != null && !CarDiary.STATUS_OPEN.equals(status) && noteCovers(note, h);
     }
 
     /** True when an automatic 12V entry that is still open, or newer than
@@ -387,15 +428,17 @@ public final class Aux12vMonitor {
      *
      * - RESTING/SETTLING right after a DC-DC reading, and for SETTLE_MS after
      *   that first one: SETTLING (surface charge).
-     * - One of these followed by a DC-DC reading within WAKE_LOAD_MS, and not
-     *   itself right after a DC-DC reading: WAKE_LOAD (the car is waking,
-     *   load before the DC-DC). This wins over SETTLING.
+     * - One of these with a DC-DC reading within WAKE_LOAD_MS after it (other
+     *   readings can be in between), and not itself right after a DC-DC
+     *   reading: WAKE_LOAD (the car is waking, load before the DC-DC). This
+     *   wins over SETTLING.
      * - Other phases (DC-DC, WAKE_SAG, WARN) are never changed. The three
      *   labels are worked out again on each pass, from the readings alone.
      *
      * @param tsMs ascending. @return the new phases, same order. */
     static String[] relabelPhases(long[] tsMs, String[] phase) {
         String[] out = phase.clone();
+        long[] nextDcdc = nextDcdcTs(tsMs, phase);
         long settleStart = Long.MIN_VALUE;
         for (int i = 0; i < out.length; i++) {
             boolean restLike = PHASE_RESTING.equals(phase[i]) || PHASE_SETTLING.equals(phase[i])
@@ -403,8 +446,7 @@ public final class Aux12vMonitor {
             if (!restLike) continue;
             if (i > 0 && PHASE_DCDC.equals(phase[i - 1])) settleStart = tsMs[i];
             boolean settling = settleStart != Long.MIN_VALUE && tsMs[i] - settleStart <= SETTLE_MS;
-            boolean dcdcNext = i + 1 < out.length && PHASE_DCDC.equals(phase[i + 1])
-                && tsMs[i + 1] - tsMs[i] <= WAKE_LOAD_MS;
+            boolean dcdcNext = nextDcdc[i] != Long.MAX_VALUE && nextDcdc[i] - tsMs[i] <= WAKE_LOAD_MS;
             // The wake wins over the settle time: 12.2 V, 17 min after the
             // DC-DC stopped and 22 s before it started again, is the wake.
             // A reading between two DC-DC readings is the converter cycling.
@@ -412,6 +454,18 @@ public final class Aux12vMonitor {
             if (dcdcNext && !dcdcPrev) out[i] = PHASE_WAKE_LOAD;
             else if (settling) out[i] = PHASE_SETTLING;
             else out[i] = PHASE_RESTING;
+        }
+        return out;
+    }
+
+    /** Pure: for each reading, the time of the first DC-DC reading after it,
+     * or Long.MAX_VALUE. Input is in time order. */
+    static long[] nextDcdcTs(long[] tsMs, String[] phase) {
+        long[] out = new long[tsMs.length];
+        long next = Long.MAX_VALUE;
+        for (int i = tsMs.length - 1; i >= 0; i--) {
+            out[i] = next;
+            if (PHASE_DCDC.equals(phase[i])) next = tsMs[i];
         }
         return out;
     }
@@ -515,10 +569,13 @@ public final class Aux12vMonitor {
         if (ctx == null) return out;
         try (Cursor c = CarDb.get(ctx).db().rawQuery(
                 "SELECT ts_ms, voltage_v, phase FROM aux_12v_reading "
-                + "WHERE phase IN (?, ?) AND voltage_v IS NOT NULL AND ts_ms >= ? "
+                + "WHERE voltage_v IS NOT NULL AND ts_ms >= ? AND (phase = ? OR (phase = ? "
+                // As in evaluate(): a wake reading just before the DC-DC is load, not rest.
+                + "AND NOT EXISTS (SELECT 1 FROM aux_12v_reading d WHERE d.phase = ? "
+                + "AND d.ts_ms > aux_12v_reading.ts_ms AND d.ts_ms <= aux_12v_reading.ts_ms + ?))) "
                 + "ORDER BY ts_ms ASC, id ASC LIMIT 600",
-                new String[]{PHASE_RESTING, PHASE_WAKE_SAG,
-                    String.valueOf(replacedAtMs != null ? replacedAtMs : 0L)})) {
+                new String[]{String.valueOf(replacedAtMs != null ? replacedAtMs : 0L),
+                    PHASE_RESTING, PHASE_WAKE_SAG, PHASE_DCDC, String.valueOf(WAKE_LOAD_MS)})) {
             while (c.moveToNext()) {
                 out.add(new Sample(c.getLong(0), c.getDouble(1), c.getString(2), null, null));
             }
@@ -574,7 +631,16 @@ public final class Aux12vMonitor {
         long warnHorizonMs = nowMs - 2L * 86_400_000L;
         long faultHorizonMs = nowMs - 7L * 86_400_000L;
 
-        for (Sample s : allSamples) {
+        long[] sampleTs = new long[allSamples.size()];
+        String[] samplePhase = new String[allSamples.size()];
+        for (int i = 0; i < sampleTs.length; i++) {
+            sampleTs[i] = allSamples.get(i).tsMs;
+            samplePhase[i] = allSamples.get(i).phase;
+        }
+        long[] nextDcdc = nextDcdcTs(sampleTs, samplePhase);
+
+        for (int i = 0; i < sampleTs.length; i++) {
+            Sample s = allSamples.get(i);
             if (batteryReplacedAtMs != null && s.tsMs < batteryReplacedAtMs) continue;
             if (PHASE_WARN.equals(s.phase) && s.tsMs >= warnHorizonMs) {
                 // Ignore spurious warning flags recorded while the 12V bus is healthy (>= 12.6 V),
@@ -594,7 +660,10 @@ public final class Aux12vMonitor {
                 }
             } else if (PHASE_WAKE_SAG.equals(s.phase) && !Double.isNaN(s.voltageV)) {
                 wakeSags.add(s);
-                resting.add(s);
+                // The car is waking and the DC-DC starts within the minute:
+                // the battery is under load, the same as WAKE_LOAD. Not rest.
+                boolean wakeLoad = nextDcdc[i] != Long.MAX_VALUE && nextDcdc[i] - s.tsMs <= WAKE_LOAD_MS;
+                if (!wakeLoad) resting.add(s);
             } else if (PHASE_RESTING.equals(s.phase) && !Double.isNaN(s.voltageV)) {
                 resting.add(s);
             } else if ((PHASE_SETTLING.equals(s.phase) || PHASE_WAKE_LOAD.equals(s.phase))

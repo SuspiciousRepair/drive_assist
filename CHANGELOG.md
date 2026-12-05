@@ -14,6 +14,15 @@
   10 seconds.
 - **Stats and Diary pages start at the top.** Their first row was 16 px
   lower than the left bar and the home cards.
+- **The Diary dot goes away when you close a 12 V battery alert.** The dot
+  stayed while the battery state was Watch, also after you marked the alert
+  as resolved. Now a closed alert turns the dot off; a worse state makes a
+  new alert and the dot comes back. An app update no longer writes the same
+  alert again.
+- **The 12 V battery state no longer counts readings taken while the car
+  wakes.** A reading in the minute before the DC-DC starts is taken under
+  load and reads low. Some of these counted as rest and could cause a
+  false Watch.
 
 ## [v0.13.4] — 2026-12-04
 

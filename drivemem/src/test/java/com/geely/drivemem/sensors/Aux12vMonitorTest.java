@@ -236,4 +236,55 @@ public class Aux12vMonitorTest {
         assertEquals(2, s.sidePoints.size());
         assertEquals(Aux12vMonitor.PHASE_WAKE_LOAD, s.sidePoints.get(1).phase);
     }
+
+    // 2026-11-30: 12.5 V, then 12.2 V ten seconds later, then the DC-DC.
+    @Test public void wakeLoadIsSeenThroughAReadingInBetween() {
+        long h = 3600_000L;
+        long[] ts = {0, 2 * h, 2 * h + 10_000, 2 * h + 30_000};
+        String[] out = Aux12vMonitor.relabelPhases(ts, new String[]{R, R, R, D});
+        assertEquals(R, out[0]);
+        assertEquals(Aux12vMonitor.PHASE_WAKE_LOAD, out[1]);
+        assertEquals(Aux12vMonitor.PHASE_WAKE_LOAD, out[2]);
+    }
+
+    // 2026-12-05: a week of readings taken as the car woke made a false Watch.
+    @Test public void wakeReadingJustBeforeTheDcdcIsNotRest() {
+        List<Aux12vMonitor.Sample> s = new ArrayList<>();
+        long t0 = 100 * DAY;
+        for (int d = 0; d < 10; d++) {
+            s.add(new Aux12vMonitor.Sample(t0 + d * DAY, 12.6, R, null, null));
+        }
+        // Five more days: true rest is still 12.6 V, but the first reading of
+        // each day is the wake, 12.2 V, 20 s before the DC-DC starts.
+        for (int d = 10; d < 15; d++) {
+            long wake = t0 + d * DAY;
+            s.add(new Aux12vMonitor.Sample(wake, 12.2, Aux12vMonitor.PHASE_WAKE_SAG, null, 8.0));
+            s.add(new Aux12vMonitor.Sample(wake + 20_000, 13.8, D, null, null));
+            s.add(new Aux12vMonitor.Sample(wake + 6 * 3600_000L, 12.6, R, null, null));
+        }
+        Aux12vMonitor.Summary sum = Aux12vMonitor.evaluate(s, null, t0 + 15 * DAY, UTC);
+        assertEquals(Aux12vMonitor.Health.GOOD, sum.health);
+        assertEquals(12.6, sum.latestRestingV, 0.001);
+    }
+
+    @Test public void wakeReadingWithNoDcdcAfterItStillCountsAsRest() {
+        List<Aux12vMonitor.Sample> s = new ArrayList<>();
+        long t0 = 100 * DAY;
+        for (int d = 0; d < 5; d++) {
+            s.add(new Aux12vMonitor.Sample(t0 + d * DAY, 12.0, Aux12vMonitor.PHASE_WAKE_SAG, null, 8.0));
+        }
+        assertEquals(Aux12vMonitor.Health.WEAK, Aux12vMonitor.evaluate(s, null, t0 + 5 * DAY, UTC).health);
+    }
+
+    @Test public void aClosedAlertTurnsTheDotOffUntilTheHealthIsWorse() {
+        Aux12vMonitor.Health watch = Aux12vMonitor.Health.WATCH;
+        assertFalse(Aux12vMonitor.closedAlertCovers("OPEN", "WATCH · 12.5 V", watch));
+        assertTrue(Aux12vMonitor.closedAlertCovers("RESOLVED", "WATCH · 12.5 V", watch));
+        assertTrue(Aux12vMonitor.closedAlertCovers("DONE", "WATCH · 12.5 V", watch));
+        // Worse than what the owner closed: the dot shows again.
+        assertFalse(Aux12vMonitor.closedAlertCovers("RESOLVED", "WATCH · 12.5 V", Aux12vMonitor.Health.WEAK));
+        // The owner wrote over the note: no state to compare, keep the dot.
+        assertFalse(Aux12vMonitor.closedAlertCovers("RESOLVED", "checked at home", watch));
+        assertFalse(Aux12vMonitor.closedAlertCovers(null, null, watch));
+    }
 }

@@ -1621,17 +1621,14 @@ public final class CarDiary {
     }
 
     /** True when the Diary dock icon should show the iOS-style notification dot:
-     * any pending IMU jolt, any overdue care item, or 12V health in Watch/Weak/Fault. */
+     * any pending IMU jolt, any overdue care item, or 12V health in Watch/Weak/Fault
+     * whose alert entry the owner did not close yet. */
     public static boolean hasAttentionDot(Context ctx) {
         long now = System.currentTimeMillis();
         if (!pendingJolts(now).isEmpty()) return true;
         if (ctx == null) return false;
         Aux12vMonitor.Summary s12 = Aux12vMonitor.readSummary(ctx, now);
-        if (s12.health == Aux12vMonitor.Health.WATCH
-                || s12.health == Aux12vMonitor.Health.WEAK
-                || s12.health == Aux12vMonitor.Health.FAULT) {
-            return true;
-        }
+        if (Aux12vMonitor.needsAttention(ctx, s12.health)) return true;
         List<Entry> entries = readEntries(ctx);
         Double odo = latestOdometerKm(ctx);
         Double outC = latestOutsideTempC();
