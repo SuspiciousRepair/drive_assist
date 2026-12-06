@@ -1,6 +1,8 @@
 # SQL and data-layer improvement plan
 
 Status: partly built, mostly still open. Checked against the code 2026-11-29.
+`ChargeStatsView.java` was removed on 2026-12-05 (the old Charging screen); its
+notes below are kept as history.
 The text below is the 2026-09 review; its line numbers and "nine tables" are
 old (`CarDb` is now schema v41 with many more tables).
 
@@ -56,7 +58,7 @@ Review inventory:
   [`TelemetryRollup.java`](../../drivemem/src/main/java/com/geely/drivemem/sensors/TelemetryRollup.java),
   [`DailyStatsProvider.java`](../../drivemem/src/main/java/com/geely/drivemem/sensors/DailyStatsProvider.java),
   [`OdoStats.java`](../../drivemem/src/main/java/com/geely/drivemem/sensors/OdoStats.java),
-  [`ChargeStatsView.java`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java),
+  `ChargeStatsView.java`,
   [`ChargeCurrentCurveDialog.java`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeCurrentCurveDialog.java),
   and [`MqttReporter.java`](../../drivemem/src/main/java/com/geely/drivemem/net/MqttReporter.java).
 - Offline consumer:
@@ -187,7 +189,7 @@ Plan:
 `kmSince()` subtracts the base from the final item
 ([`OdoStats.java:38-50`](../../drivemem/src/main/java/com/geely/drivemem/sensors/OdoStats.java#L38)).
 Consequently the charge screen's 30/365-day distance
-([`ChargeStatsView.java:194-214`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L194))
+(`ChargeStatsView.java:194-214`)
 ends at the first reading of today rather than the latest reading today.
 
 Plan:
@@ -210,7 +212,7 @@ Daily rollup assigns all trip and charge values to `date(start_ms...)`
 the daily overview repeats that rule
 ([`DailyStatsProvider.java:504-537`](../../drivemem/src/main/java/com/geely/drivemem/sensors/DailyStatsProvider.java#L504)).
 The charge balance chart instead apportions a session by overlap
-([`ChargeStatsView.java:297-320`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L297)).
+(`ChargeStatsView.java:297-320`).
 A charge or trip crossing midnight can therefore show different energy/count/
 duration totals in different views. Trip energy uses inclusive `BETWEEN`
 ([`DailyStatsProvider.java:621-625`](../../drivemem/src/main/java/com/geely/drivemem/sensors/DailyStatsProvider.java#L621)),
@@ -224,7 +226,7 @@ Plan:
   shared utility that converts an ISO local date to real timezone-aware start
   and next-day instants. Never derive the end as `start + 24h`; that is wrong on
   daylight-saving transitions (currently done at
-  [`ChargeStatsView.java:300-307`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L300)).
+  `ChargeStatsView.java:300-307`).
 - Product decision: use overlap attribution for duration and energy; define
   counts as either “session starts” or “session touches day” and label it. For
   ascent/descent, either persist per-day/session segments or accept and document
@@ -241,7 +243,7 @@ Most daily queries wrap indexed timestamps in
 `date(ts_ms/1000,'unixepoch','localtime')`, for example
 [`DailyStatsProvider.java:237-241`](../../drivemem/src/main/java/com/geely/drivemem/sensors/DailyStatsProvider.java#L237),
 [`480-483`](../../drivemem/src/main/java/com/geely/drivemem/sensors/DailyStatsProvider.java#L480),
-[`ChargeStatsView.java:325-330`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L325),
+`ChargeStatsView.java:325-330`,
 and [`TelemetryRollup.java:74-121`](../../drivemem/src/main/java/com/geely/drivemem/sensors/TelemetryRollup.java#L74).
 That prevents `idx_sample_ts` from seeking. A synthetic schema check with local
 SQLite 3.53 produced `SCAN telemetry_sample` for the wrapped predicate and
@@ -258,7 +260,7 @@ Plan:
   They currently aggregate the full retained telemetry and all permanent trip/
   charge history every run, even when only yesterday is missing.
 - Replace the charge chart's 30 calls to `rawEnergyForDay()`
-  ([`ChargeStatsView.java:297-330`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L297))
+  (`ChargeStatsView.java:297-330`)
   with one range scan grouped in Java or SQL.
 - Eliminate the per-trip energy query in `queryDaySessions()`
   ([`DailyStatsProvider.java:589-635`](../../drivemem/src/main/java/com/geely/drivemem/sensors/DailyStatsProvider.java#L589)).
@@ -293,8 +295,8 @@ on-device size/write benchmark.
 
 - `ChargeStatsView.refresh()` performs full charge-history loading, odometer
   queries, and 30 telemetry scans synchronously from view construction
-  ([`ChargeStatsView.java:55-68`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L55),
-  [`194-214`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L194)).
+  (`ChargeStatsView.java:55-68`,
+  `194-214`).
   Daily views also issue several synchronous aggregate scans. Move DAO/repository
   reads to a bounded query executor and post immutable results to the UI. Never
   adopt Room's `allowMainThreadQueries()` workaround.
@@ -311,7 +313,7 @@ on-device size/write benchmark.
   required aggregates are durable.
 - The UI copies the live `car.db` file directly to removable storage
   ([`UsbExport.java:48-85`](../../drivemem/src/main/java/com/geely/drivemem/util/UsbExport.java#L48),
-  invoked at [`ChargeStatsView.java:107-118`](../../drivemem/src/main/java/com/geely/drivemem/ui/ChargeStatsView.java#L107)).
+  invoked at `ChargeStatsView.java:107-118`).
   A concurrent commit can yield a torn snapshot; after WAL adoption, copying only
   `car.db` also omits committed WAL pages. Create the export through a coordinated
   SQLite snapshot/logical copy, run `PRAGMA quick_check` on the result, close it,

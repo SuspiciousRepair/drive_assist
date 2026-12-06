@@ -412,10 +412,16 @@ Ajuste em **Config → Gestos**:
 - Um ajuste de deslizar é um destes: **Temperatura** (a temperatura do
   carro, 1 °C por vez), **Régua de conforto** (uma marca mais quente ou mais
   fria), **Ventilador** (um nível por vez), **Volume**, **Brilho da tela** (o ajuste do
-  próprio carro, um passo por vez), **Música seguinte /
+  próprio carro, um passo por vez), **Modo mais escuro** (igual nos dois
+  sentidos), **Música seguinte /
   anterior** (para a direita ou para cima é a seguinte), trocar com o CarPlay
   ou Android Auto (igual nos dois sentidos), **Home Assistant 1** a **4**, ou
   nada.
+- **Modo mais escuro** em um gesto escurece a tela na hora, em qualquer
+  tela, a qualquer hora e em qualquer marcha. A chave do Modo mais escuro
+  não precisa estar ligada. Um toque ou uma troca de marcha traz a luz de
+  volta. Faça o gesto de novo para escurecer de novo. Usa a Escuridão
+  definida em **Config → Aparência**.
 - **Home Assistant 1** a **4** não fazem nada no carro. O carro avisa o Home
   Assistant, e uma automação lá faz o trabalho (luzes, uma porta). Um toque,
   uma pinça e um botão do cartão Clima também podem usar. Só aparecem com o
@@ -428,7 +434,7 @@ Ajuste em **Config → Gestos**:
   embaixo dele.
 - Um toque ou uma pinça faz uma ação: a recirculação, o desembaçador traseiro, abrir um vão nos
   vidros, desligar o clima, Turbo, Regeneração, silenciar o AVAS, um clipe
-  da dashcam, tocar / pausar, trocar com o CarPlay ou Android Auto, abrir o
+  da dashcam, tocar / pausar, Modo mais escuro, trocar com o CarPlay ou Android Auto, abrir o
   CarPlay ou Android Auto, abrir o Drive Assist, Voltar, o portão da garagem,
   Home Assistant 1 a 4, ou nada. Voltar volta uma tela nas telas do Drive
   Assist, e não faz nada na página principal. O portão da garagem só funciona
@@ -484,7 +490,8 @@ Ajuste em **Config → Gestos**:
   06:00 por padrão; arraste as alças na linha de 24 horas). Escuridão deixa
   ainda mais escuro: 0 % é só a luz mínima, 100 % desliga a tela (70 % por
   padrão). Ligue **Em todas as telas** para escurecer todos os apps, não só o
-  Painel. O botão Experimentar mostra na hora.
+  Painel. O botão Experimentar mostra na hora. Um gesto com os dedos também
+  pode ligar na hora: veja os gestos com os dedos.
 - **Tradução dos apps do carro** (Config → Integrações): texto melhor nos apps
   Energia, Wi-Fi, Configurações e Permissões do próprio carro. Os arquivos do
   carro não mudam; Remover ou a Limpeza tira. Instalar e Remover esperam o carro em P.

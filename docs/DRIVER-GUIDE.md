@@ -401,7 +401,7 @@ Set them in **Config → Gestures**:
   screen, at any hour and in any gear. The Darkest mode switch does not
   need to be on. A touch or a gear change brings the light back. Make the
   gesture again to make it dark again. It uses the Darkness you set in
-  **Config → Look**.
+  **Config → Appearance**.
 - **Home Assistant 1** to **4** do nothing in the car. The car tells Home
   Assistant, and an automation there does the work (lights, a door). A tap,
   a pinch and a Climate card button can use them too. They show only with

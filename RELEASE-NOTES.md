@@ -12,6 +12,15 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.5 — 2026-12-05
+
+- New: a finger gesture can make the screen dark at once. A touch brings the light back. Pick Darkest mode in Config, Gestures.
+- Fixed: the Stats page no longer blinks each 30 seconds, and the map keeps the trip you picked.
+- Fixed: the Diary page changes only the cards that changed.
+- Fixed: Stats and Diary pages start at the top, in line with the left bar.
+- Fixed: the Diary dot goes away when you close a 12 V battery alert.
+- Fixed: a low 12 V reading while the car wakes no longer causes a false Watch.
+
 ## v0.13.4 — 2026-12-04
 
 - New: the road's speed limit on the cluster, where the song name shows. Turn it on in Config, Integrations, OpenStreetMap.

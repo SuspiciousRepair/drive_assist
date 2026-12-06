@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.5] — 2026-12-05
+
 ### Added
 - **Darkest mode on a finger gesture (Config → Gestures).** A tap, a pinch
   or a swipe can now make the screen dark at once, on any screen, at any
