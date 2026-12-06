@@ -64,5 +64,43 @@ public final class MotionGateTest {
         }
         g.accept(personLeaves);
         check(g.accept(person).began, "a new object beside the leaves must still start an event");
+
+        // DVR car-edge zone masking: reflections strictly inside ZONE_CAR_BODY are
+        // ignored, while motion on a camera's tight car-edge strip reports edgeView.
+        int dw = 480, dh = 200;
+        byte[] dvrMask = CarEdgeZones.buildDvrMask(dw, dh);
+        MotionGate zoned = MotionGate.withDvrZones(dw, dh, true);
+        byte[] base = frame(dw * dh, 40);
+        zoned.accept(base);
+
+        // Paint 1000 pixels ONLY inside ZONE_CAR_BODY -> must be masked out (0 changed).
+        byte[] bodyReflection = base.clone();
+        int paintedBody = 0;
+        for (int i = 0; i < dvrMask.length && paintedBody < 1000; i++) {
+            if (dvrMask[i] == CarEdgeZones.ZONE_CAR_BODY) {
+                bodyReflection[i] = (byte) 180;
+                paintedBody++;
+            }
+        }
+        MotionGate.Result rBody = zoned.accept(bodyReflection);
+        check(rBody.changedPixels == 0 && !rBody.active,
+              "masked car-body reflection must not count as motion");
+
+        // Paint 500 pixels inside rear camera's car-edge strip (view 3) across 2 frames ->
+        // starts event and reports edgeView == VIEW_REAR.
+        byte[] rearTouch = base.clone();
+        int paintedEdge = 0;
+        for (int i = 0; i < dvrMask.length && paintedEdge < 500; i++) {
+            if (CarEdgeZones.edgeViewOf(dvrMask[i]) == CarEdgeZones.VIEW_REAR) {
+                rearTouch[i] = (byte) 180;
+                paintedEdge++;
+            }
+        }
+        MotionGate.Result r1 = zoned.accept(rearTouch);
+        check(!r1.active && r1.edgeView == CarEdgeZones.VIEW_REAR && r1.edgeChangedPixels == paintedEdge,
+              "first rear edge frame must debounce while reporting edge metadata");
+        MotionGate.Result r2 = zoned.accept(rearTouch);
+        check(r2.began && r2.edgeView == CarEdgeZones.VIEW_REAR && r2.edgeChangedPixels == paintedEdge,
+              "second rear edge frame must begin event with VIEW_REAR edge metadata");
     }
 }
