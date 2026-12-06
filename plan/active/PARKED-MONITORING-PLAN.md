@@ -12,9 +12,10 @@ contact zones (`CameraZones`, `ZoneTracker`), class-agnostic localized
 car-edge pixel-intrusion detection (`EdgeMotionMeter`), debug overlays
 (`ZoneOverlay`), and `_valet.mp4` support. The second-consumer `dvr` analysis
 tap in the body was dropped: motion now reads the dashcam's own key frames,
-so the "simultaneous consumer" questions below no longer apply. Still open:
-promoting the offline `visionprobe` classifier into live parked alerts, a
-local-network alert for an event, a 12 V cutoff and a maximum armed time for
+so the "simultaneous consumer" questions below no longer apply. Still open: graduating `visionprobe` into an optional standalone Vision Add-on
+APK integrated with Drive Assist's `sensor_event` inbox (owner decision
+2026-12-06: never bundle ONNX Runtime or vision models inside `drive_assist.apk`),
+a local-network alert for an event, a 12 V cutoff and a maximum armed time for
 parking mode, charging-session arming, and the energy and 12 V measurement.
 Deep sleep stays out of scope.
 
@@ -287,3 +288,59 @@ front: 14, `v3` rear: 32) gave:
    real parked motion events without regressing clip recording or recall.
 4. Track low-light static background false positives over a multi-night soak
    before wiring any user-facing notification or MQTT alert.
+
+## Packaging & integration architecture: optional Vision Add-on APK
+
+**Owner decision (2026-12-06):** Vision / camera-fence analysis will ship as an
+optional standalone add-on APK (graduated from `probes/visionprobe/`), **never
+bundled into `drive_assist.apk`**.
+
+### Why a separate add-on instead of bundling
+
+- **Base APK stays small (~3.3 MB):** Drivers who do not enable parked vision
+  never download ONNX Runtime native libraries or `yolo11n.onnx` (~25–30 MB),
+  keeping OTA updates fast over car Wi-Fi.
+- **Process & memory isolation:** MediaCodec keyframe decoding and ONNX CPU
+  inference stay in their own background process (`THREAD_PRIORITY_BACKGROUND`).
+  An OOM kill, decoder hiccup, or thermal throttle in vision analysis cannot
+  affect `drivemem` (telemetry, CAN, charging, Car Diary) or `modehelper`
+  (dashcam recording).
+- **Clean dependency & license boundary:** Keeps ML runtime binaries, model
+  artifacts, and optional model updates completely decoupled from the core app's
+  build and release cycle.
+
+### Integration contract with Drive Assist
+
+1. **Optional discovery & UI:**
+   - Drive Assist detects whether the Vision Add-on package is installed (same
+     pattern as `modehelper`).
+   - Under Dashcam → Parked monitoring settings, Drive Assist surfaces a
+     **Vision Add-on** row showing connection state (`Not installed` / `Active`,
+     last clip analyzed, and enable/disable toggle) — zero clutter when absent.
+2. **Authenticated event handoff into `sensor_event`:**
+   - When the add-on finishes analyzing a settled `_park.mp4` or `_valet.mp4`
+     clip and detects a `contact` or `proximity` breach, it sends a structured
+     event to Drive Assist (authenticated with the same `PendingIntent`
+     sender-proof pattern as `DashEvents`, or an atomic drop file in a shared
+     app-private directory).
+   - Minimum payload fields: `clip_name`, `clip_kind` (`park` / `valet`),
+     `event_ts_ms`, `zone` (`contact` / `proximity`), `zone_reason`
+     (`contact_box`, `contact_edge_motion`, `contact_edge_intrusion`,
+     `proximity_dwell`), `zone_class`, `view` (`0..3`), `dwell_frames`,
+     `edge_motion`, and optional debug snapshot path.
+   - Drive Assist persists qualifying detections in the `sensor_event` inbox
+     alongside IMU/braking events, tagged with tentative non-definitive labels
+     (e.g., *"Close to car"* / *"Possible car-edge touch"*).
+3. **Unified review, Car Diary import & feedback loop:**
+   - Drivers inspect parked/valet fence events in the same scrollable **Events**
+     inbox, jump directly to the linked clip, or import a scratch/incident into
+     **Car Diary** (with a trimmed 5 s clip via `DiaryClipTrimmer`).
+   - 1-tap ground-truth labels on vision events (e.g. `Real touch / scratch`,
+     `Too close`, `Passerby`, `Shadow / light`) log feedback alongside the zone
+     metrics so per-view curves and intrusion thresholds can be calibrated over
+     time.
+4. **Centralized alerts & privacy:**
+   - The add-on stays strictly local-only (no network permission required). Any
+     optional Home Assistant / MQTT alert for `contact` events is published by
+     Drive Assist's existing `MqttReporter` using the driver's already-configured
+     broker and opt-in policy.
