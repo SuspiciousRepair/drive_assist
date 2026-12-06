@@ -359,4 +359,197 @@ public class ImuFilterTest {
             0.02f, 0.05f * g, -0.02f * g, -0.05f * g, 0f, 0.03f * g, 0f, 0f, 0f, 0f, 0f);
         assertEquals(0, ImuHub.joltDecision(true, still, 0f, ImuHub.JOLT_OFF, 1));
     }
+
+    @Test public void filterTracksPeakJerkXPulseSamplesCanDvDtAndWaveform() {
+        ImuFilter f = new ImuFilter();
+        long t = 1_000_000_000L;
+        float gx = 0f;
+        float gy = 0f;
+        float gz = -ImuFilter.G;
+        for (int i = 0; i < 20; i++) {
+            f.onAccel(gx, gy, gz, t, 0f);
+            t += STEP_NS;
+        }
+        assertTrue(f.restoreBasis("0,0,-1,0,1,0,1,1"));
+        f.drainWindow();
+
+        // Simulate 16 Hz deceleration over 1 second: 6 strong samples at -0.8 g, speed dropping 50 -> 36 km/h.
+        float speedKmh = 50f;
+        for (int i = 0; i < 16; i++) {
+            float ax = (i >= 4 && i < 10) ? -0.80f * ImuFilter.G : -0.10f * ImuFilter.G;
+            speedKmh -= 0.9f;
+            f.onSpeedKmh(speedKmh, t);
+            f.onAccel(gx, gy + ax, gz, t, speedKmh);
+            t += STEP_NS;
+        }
+        ImuFilter.Summary s = f.drainWindow();
+        assertNotNull(s);
+        assertTrue("Longitudinal jerk should be tracked", s.peakJerkX > 40f);
+        assertTrue("Pulse samples should count the 6 strong brake samples", s.pulseSamples >= 5);
+        assertTrue("CAN dv/dt should reflect deceleration", Float.isFinite(s.canDvDt) && s.canDvDt < -2.5f);
+        assertTrue("minX should capture negative braking peak", s.minX < -6.5f);
+
+        String wave = f.snapshotWaveform();
+        assertNotNull(wave);
+        float[][] parsed = ImuFilter.parseWaveform(wave);
+        assertTrue("Waveform should hold recent 16 Hz samples", parsed.length >= 16 && parsed.length <= ImuFilter.WAVEFORM_CAP);
+        // After resume, ring buffer resets cleanly.
+        f.onResumeStream();
+        assertNull(f.snapshotWaveform());
+    }
+
+    @Test public void shortSharpBrakeStabDoesNotFireAsImpact() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        // 0.35 s brake stab: 5 samples at -0.85 g -> meanX = -0.28 g (< half of peak), CAN speed drops -3.2 m/s^2.
+        ImuFilter.Summary stab = new ImuFilter.Summary(
+            16, true, true,
+            0.12f * g, 0.25f * g,
+            -0.28f * g, -0.85f * g,
+            0f, 0.12f * g,
+            4f * g, 9.5f * g, 3f * g,
+            5, -3.2f, -0.85f * g, 0.05f * g,
+            0f, 0f, -g, -0.85f * g, 0.12f * g, 0.25f * g);
+        ImuFilter.Summary eased = new ImuFilter.Summary(
+            16, true, true,
+            0.05f * g, 0.10f * g,
+            -0.05f * g, -0.10f * g,
+            0f, 0.05f * g,
+            1f * g, 2f * g, 1f * g,
+            0, -0.2f, -0.10f * g, 0.02f * g,
+            0f, 0f, -g, -0.10f * g, 0.05f * g, 0.10f * g);
+
+        assertFalse("Short brake stab should not trigger jolt",
+            ImuHub.shouldTriggerJolt(stab, 45f, m, 1, 0f, false));
+        assertEquals("Short brake stab should neither hold nor fire impact",
+            0, ImuHub.joltDecision(false, stab, 45f, m, 1, 0f, false));
+        assertEquals("Easing next second must not fire a phantom held impact",
+            0, ImuHub.joltDecision(false, eased, 34f, m, 0, 0f, true));
+        assertTrue("Still logged quietly as notable hard brake",
+            ImuHub.isNotableHardBrake(stab, 45f, m, 1, 0f));
+        assertEquals(SensorEvent.PredictedLabel.EMERGENCY_BRAKE,
+            ImuHub.classifyEvent(stab, 45f, 1, 0f, false, false, true, EventLearner.EMPTY).predictedLabel);
+    }
+
+    @Test public void brakingOverBumpClassifiesAsBumpNotFrontImpact() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        // Simultaneous hard brake (-0.85 g, sustained) and sharp pothole (+0.95 g Z).
+        ImuFilter.Summary brakeBump = new ImuFilter.Summary(
+            16, true, true,
+            0.30f * g, 0.95f * g,
+            -0.55f * g, -0.85f * g,
+            0f, 0.15f * g,
+            5f * g, 7f * g, 16f * g,
+            6, -4.5f, -0.85f * g, 0.05f * g,
+            0f, 0f, -g, -0.85f * g, 0.15f * g, 0.95f * g);
+
+        assertTrue("Vertical pothole while braking still triggers event",
+            ImuHub.shouldTriggerJolt(brakeBump, 45f, m, 1, 0f, false));
+        assertEquals("Must classify direction as bump, never front impact",
+            "bump", ImuHub.classifyEventDirection(brakeBump, 1, 0f, false));
+        assertEquals(SensorEvent.PredictedLabel.SHARP_BUMP,
+            ImuHub.classifyEvent(brakeBump, 45f, 1, 0f, false, true, false, EventLearner.EMPTY).predictedLabel);
+    }
+
+    @Test public void brakingWhileTurningDistinguishesSustainedCornerFromSideImpact() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        // Hard brake while cornering smoothly: peakY = 0.80 g, meanY = 0.45 g (ratio 0.56 >= 0.35).
+        ImuFilter.Summary brakeTurn = new ImuFilter.Summary(
+            16, true, true,
+            0.10f * g, 0.20f * g,
+            -0.55f * g, -0.85f * g,
+            0.45f * g, 0.80f * g,
+            4f * g, 6f * g, 2f * g,
+            7, -4.5f, -0.85f * g, 0f,
+            0f, 0f, -g, -0.85f * g, 0.80f * g, 0.20f * g);
+        assertFalse("Sustained cornering while braking is not a side impact",
+            ImuHub.shouldTriggerJolt(brakeTurn, 50f, m, 1, 0f, false));
+
+        // Sharp lateral strike while braking: peakY = 0.85 g, meanY = 0.15 g (ratio 0.18 < 0.35).
+        ImuFilter.Summary sideHit = new ImuFilter.Summary(
+            16, true, true,
+            0.10f * g, 0.20f * g,
+            -0.55f * g, -0.85f * g,
+            0.15f * g, 0.85f * g,
+            8f * g, 6f * g, 2f * g,
+            2, -4.5f, -0.85f * g, 0f,
+            0f, 0f, -g, -0.85f * g, 0.85f * g, 0.20f * g);
+        assertTrue("Sharp lateral strike while braking still triggers",
+            ImuHub.shouldTriggerJolt(sideHit, 50f, m, 1, 0f, false));
+        assertEquals("left", ImuHub.classifyEventDirection(sideHit, 1, 0f, false));
+    }
+
+    @Test public void hardStopNoseDiveReboundDoesNotFireRearImpact() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        // Suspension rebounds +0.85 g right after hard braking while CAN speed is still dropping/stopped.
+        ImuFilter.Summary rebound = new ImuFilter.Summary(
+            16, true, true,
+            0.15f * g, 0.30f * g,
+            0.05f * g, 0.85f * g,
+            0f, 0.10f * g,
+            5f * g, 8f * g, 4f * g,
+            3, -1.2f, -0.60f * g, 0.85f * g,
+            0f, 0f, -g, 0.85f * g, 0.10f * g, 0.30f * g);
+        assertFalse("Nose-dive rebound after braking must not fire rear impact",
+            ImuHub.shouldTriggerJolt(rebound, 12f, m, 1, 0f, true));
+
+        // Genuine rear-end hit: forward shove +0.95 g, speed jumps UP (+3.5 m/s^2), no prior braking.
+        ImuFilter.Summary rearHit = new ImuFilter.Summary(
+            16, true, true,
+            0.15f * g, 0.25f * g,
+            0.40f * g, 0.95f * g,
+            0f, 0.10f * g,
+            9f * g, 19f * g, 4f * g,
+            2, 3.5f, 0f, 0.95f * g,
+            0f, 0f, -g, 0.95f * g, 0.10f * g, 0.25f * g);
+        assertTrue("Real rear-end collision still triggers",
+            ImuHub.shouldTriggerJolt(rearHit, 25f, m, 0, 0f, false));
+        assertEquals("rear", ImuHub.classifyEventDirection(rearHit, 0, 0f, false));
+    }
+
+    @Test public void strongRegenAndAebWithoutBrakePedalAreClassifiedAsBraking() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        // Strong regen (-32 kW) with brake pedal = 0.
+        ImuFilter.Summary regen = new ImuFilter.Summary(
+            16, true, true,
+            0.10f * g, 0.20f * g,
+            -0.55f * g, -0.82f * g,
+            0f, 0.10f * g,
+            3f * g, 5f * g, 2f * g,
+            8, -4.8f, -0.82f * g, 0f,
+            0f, 0f, -g, -0.82f * g, 0.10f * g, 0.20f * g);
+        assertFalse("Strong regen decel must not fire as front impact",
+            ImuHub.shouldTriggerJolt(regen, 55f, m, 0, -32f, false));
+        assertTrue("Strong regen decel still triggers emergency brake when above threshold",
+            ImuHub.shouldTriggerEmergencyBrake(regen, 55f, 0, -32f));
+
+        // AEB braking with brake pedal = 0 and driveKw = 0, confirmed by CAN dv/dt = -5.5 m/s^2.
+        assertFalse("CAN-confirmed AEB deceleration must not fire as front impact",
+            ImuHub.shouldTriggerJolt(regen, 55f, m, 0, 0f, false));
+        assertTrue("CAN-confirmed AEB deceleration triggers emergency brake",
+            ImuHub.shouldTriggerEmergencyBrake(regen, 55f, 0, 0f));
+    }
+
+    @Test public void highGImpactGuardrailNeverSuppressedByBraking() {
+        float g = ImuFilter.G;
+        String m = ImuHub.JOLT_MEDIUM;
+        ImuFilter.Summary crash = new ImuFilter.Summary(
+            16, true, true,
+            0.40f * g, 0.60f * g,
+            -0.80f * g, -1.75f * g,
+            0f, 0.25f * g,
+            15f * g, 26f * g, 12f * g,
+            4, -8.0f, -1.75f * g, 0.10f * g,
+            0f, 0f, -g, -1.75f * g, 0.25f * g, 0.60f * g);
+        assertTrue("Unmistakable 1.75 g crash always triggers jolt",
+            ImuHub.shouldTriggerJolt(crash, 50f, m, 1, -20f, true));
+        EventLearner.Prediction pred = ImuHub.classifyEvent(
+            crash, 50f, 1, -20f, true, true, true, EventLearner.EMPTY);
+        assertEquals(SensorEvent.PredictedLabel.POSSIBLE_IMPACT, pred.predictedLabel);
+        assertTrue(pred.guardrailEnforced);
+    }
 }

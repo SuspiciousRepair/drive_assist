@@ -59,7 +59,9 @@ public class DbMergeTest {
         for (String s : OLD) x(String.format(s, "old"));
         // Uuid tables, from the app's own DDL, on both sides.
         for (String ddl : new String[]{com.geely.drivemem.car.CarDb.TOLL_BOOTH_DDL,
-                com.geely.drivemem.car.CarDb.TOLL_PASSAGE_DDL, com.geely.drivemem.car.CarDb.PARKING_COST_DDL}) {
+                com.geely.drivemem.car.CarDb.TOLL_PASSAGE_DDL,
+                com.geely.drivemem.car.CarDb.PARKING_COST_DDL,
+                com.geely.drivemem.car.CarDb.SENSOR_EVENT_DDL}) {
             for (String schema : new String[]{"main", "old"}) {
                 x(ddl.replace("CREATE TABLE IF NOT EXISTS ", "CREATE TABLE IF NOT EXISTS " + schema + "."));
             }
@@ -386,5 +388,45 @@ public class DbMergeTest {
             assertTrue(rs.next());
             assertEquals("{\"currency\":\"USD\"}", rs.getString(1));
         }
+    }
+
+    /** sensor_event deduplicates by uuid (preserving live user labels), shifts
+     * live diary_entry_id links when live diary_event rows move, and remaps
+     * backup sensor_event rows whose diary_event was deduplicated. */
+    @Test public void sensorEventsDeduplicateAndFollowDiaryLinksOnMerge() throws Exception {
+        fill();
+        x("INSERT INTO old.diary_event (id, uuid, ts_ms, kind, category, status) VALUES "
+            + "(1,'d-shared',120,'INCIDENT','INCIDENT','OPEN'),"
+            + "(2,'d-old',150,'INCIDENT','INCIDENT','DONE')");
+        x("INSERT INTO main.diary_event (id, uuid, ts_ms, kind, category, status) VALUES "
+            + "(1,'d-shared',120,'INCIDENT','INCIDENT','RESOLVED'),"
+            + "(2,'d-live',1050,'INCIDENT','INCIDENT','OPEN')");
+
+        x("INSERT INTO old.sensor_event (id, uuid, ts_ms, source, predicted_label, user_label, diary_entry_id, updated_ms) VALUES "
+            + "(1,'se-shared',120,'IMU','SHARP_BUMP',NULL,1,120),"
+            + "(2,'se-old-shared-diary',125,'IMU','SUDDEN_JOLT','POTHOLE_BUMP',1,125),"
+            + "(3,'se-old-unique',150,'IMU','HARD_BRAKE','HARD_BRAKE',2,150)");
+        x("INSERT INTO main.sensor_event (id, uuid, ts_ms, source, predicted_label, user_label, diary_entry_id, updated_ms) VALUES "
+            + "(1,'se-shared',120,'IMU','SHARP_BUMP','SPEED_BUMP',1,1000),"
+            + "(2,'se-live',1050,'IMU','POSSIBLE_IMPACT','REAL_IMPACT',2,1050)");
+
+        DbMerge.merge(sql);
+
+        assertEquals(4, q("SELECT COUNT(*) FROM main.sensor_event"));
+        // Live user label wins on duplicate sensor_event uuid.
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT user_label FROM main.sensor_event WHERE uuid = 'se-shared'")) {
+            assertTrue(rs.next());
+            assertEquals("SPEED_BUMP", rs.getString(1));
+        }
+        // Live sensor_event still points at d-live after ids moved.
+        assertEquals(1, q("SELECT COUNT(*) FROM main.sensor_event s JOIN main.diary_event d "
+            + "ON d.id = s.diary_entry_id WHERE s.uuid = 'se-live' AND d.uuid = 'd-live'"));
+        // Backup sensor_event pointing at deduplicated d-shared remapped to surviving live d-shared.
+        assertEquals(1, q("SELECT COUNT(*) FROM main.sensor_event s JOIN main.diary_event d "
+            + "ON d.id = s.diary_entry_id WHERE s.uuid = 'se-old-shared-diary' AND d.uuid = 'd-shared'"));
+        // Backup sensor_event pointing at d-old still points at d-old.
+        assertEquals(1, q("SELECT COUNT(*) FROM main.sensor_event s JOIN main.diary_event d "
+            + "ON d.id = s.diary_entry_id WHERE s.uuid = 'se-old-unique' AND d.uuid = 'd-old'"));
     }
 }

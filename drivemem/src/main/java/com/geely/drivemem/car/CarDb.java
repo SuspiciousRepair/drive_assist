@@ -38,7 +38,7 @@ public final class CarDb extends SQLiteOpenHelper {
     // to OPEN a db newer than requested (onDowngrade, not onUpgrade), and
     // every write failed until this was bumped past 14. See the v15 entry in
     // onUpgrade below for what v15 itself actually does.
-    private static final int VERSION = 42;
+    private static final int VERSION = 43;
 
     public static final String SYNC_META_COLUMNS_V41 = "uid TEXT, updated_ms INTEGER";
     public static final String UPDATED_MS_COLUMN_V41 = "updated_ms INTEGER";
@@ -242,6 +242,7 @@ public final class CarDb extends SQLiteOpenHelper {
         createTollTables(db);
         createParkingCost(db);
         createTripEdit(db);
+        createSensorEvent(db);
 
         createDailyStat(db);
         createSyncTablesAndIndexes(db);
@@ -503,6 +504,52 @@ public final class CarDb extends SQLiteOpenHelper {
         db.execSQL(DIARY_EVENT_DDL);
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_diary_ts ON diary_event(ts_ms)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_diary_cat_ts ON diary_event(category, ts_ms)");
+    }
+
+    /** Persisted IMU & dashcam events inbox with full physical features,
+     * 3-second 16 Hz waveform snippet, 1-tap ground-truth labels for on-device
+     * learning, and optional link to diary_event. Bounded retention on unlabeled
+     * rows; labeled and Diary-linked rows are kept and merged across backups. */
+    public static final String SENSOR_EVENT_DDL =
+        "CREATE TABLE IF NOT EXISTS sensor_event ("
+        + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        + "uuid TEXT NOT NULL UNIQUE,"
+        + "ts_ms INTEGER NOT NULL,"
+        + "source TEXT NOT NULL,"
+        + "predicted_label TEXT NOT NULL,"
+        + "predicted_conf REAL,"
+        + "direction TEXT,"
+        + "user_label TEXT,"
+        + "reviewed INTEGER NOT NULL DEFAULT 0,"
+        + "diary_entry_id INTEGER,"
+        + "sensitivity TEXT,"
+        + "speed_kmh REAL,"
+        + "odo_km REAL,"
+        + "lat REAL,"
+        + "lon REAL,"
+        + "peak_z_g REAL,"
+        + "peak_x_g REAL,"
+        + "peak_y_g REAL,"
+        + "mean_x_g REAL,"
+        + "mean_y_g REAL,"
+        + "rms_z_g REAL,"
+        + "peak_jerk_x_gs REAL,"
+        + "peak_jerk_z_gs REAL,"
+        + "pulse_samples INTEGER,"
+        + "brake_pedal INTEGER,"
+        + "can_dv_dt REAL,"
+        + "drive_kw REAL,"
+        + "cruise INTEGER,"
+        + "waveform TEXT,"
+        + "clip_name TEXT,"
+        + "updated_ms INTEGER NOT NULL)";
+
+    private static void createSensorEvent(SQLiteDatabase db) {
+        db.execSQL(SENSOR_EVENT_DDL);
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sensor_event_ts ON sensor_event(ts_ms DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sensor_event_diary ON sensor_event(diary_entry_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sensor_event_label "
+            + "ON sensor_event(user_label) WHERE user_label IS NOT NULL");
     }
 
     private static void createAux12vReading(SQLiteDatabase db) {
@@ -798,6 +845,11 @@ public final class CarDb extends SQLiteOpenHelper {
         // v42: a day's charge totals once left out every charge whose card the
         // driver had closed (nearly all of them). Recount every day with a charge.
         if (oldVersion < 42) db.execSQL(CHARGE_DAYS_DIRTY_SQL_V42);
+        // v43: persisted IMU & dashcam events inbox with full features, waveform,
+        // 1-tap ground-truth labels, and optional link to diary_event.
+        if (oldVersion < 43) {
+            createSensorEvent(db);
+        }
     }
 
     /** v42: marks every local day that has a charge for the rollup to recount. */

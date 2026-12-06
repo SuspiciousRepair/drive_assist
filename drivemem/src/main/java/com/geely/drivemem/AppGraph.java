@@ -99,6 +99,7 @@ public final class AppGraph {
         com.geely.drivemem.car.ScreenTempHub.ensureSubscribed(app);
         CanEnergyReader.ensureStarted(app);
         com.geely.drivemem.gesture.GestureLink.ensureStarted(app);
+        com.geely.drivemem.sensors.SensorEventStore.ensureLoaded(app);
         ImuHub.ensureStarted(app);
         DashBrake.ensureSubscribed(app);
         DashPower.ensureSubscribed(app);

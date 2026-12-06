@@ -246,6 +246,14 @@ public final class TelemetryClipsSection extends LinearLayout {
     private void showJoltInfo() {
         Context c = activity;
         SpannableStringBuilder body = new SpannableStringBuilder(c.getString(R.string.cfg_diary_jolt_hint));
+        com.geely.drivemem.sensors.EventLearner learner =
+            com.geely.drivemem.sensors.SensorEventStore.learner();
+        if (learner != null) {
+            body.append("\n\n").append(learner.isActive()
+                ? c.getString(R.string.sensor_learner_active, learner.sampleCount())
+                : c.getString(R.string.sensor_learner_warming,
+                    learner.sampleCount(), com.geely.drivemem.sensors.EventLearner.MIN_SAMPLES_TO_ACTIVATE));
+        }
         JoltFeedback.Stats js = joltStats;
         if (js != null && js.total() > 0) {
             body.append("\n\n").append(CarDiaryView.fill(
@@ -513,6 +521,12 @@ public final class TelemetryClipsSection extends LinearLayout {
         headRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView listHeader = Style.header(c, c.getString(R.string.clips_list_header));
         headRow.addView(listHeader, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView eventsBtn = Style.cardButton(activity, c.getString(R.string.sensor_events_btn), false,
+            () -> SensorEventsDialog.show(activity, null, this::refresh));
+        LinearLayout.LayoutParams evLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        evLp.setMarginEnd(Style.dp(c, 10));
+        headRow.addView(eventsBtn, evLp);
         headRow.addView(heldUsbButton(clips));
         LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

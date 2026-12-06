@@ -1118,4 +1118,45 @@
     <string name="gesture_act_gate">Portón del garaje</string>
     <string name="gesture_act_back">Atrás</string>
     <string name="gesture_act_home">Abrir Drive Assist</string>
+
+    <!-- Sensor & Dashcam Events Inbox + On-device Learning -->
+    <string name="sensor_events_title">Eventos de sensores y dashcam</string>
+    <string name="sensor_events_btn">Eventos</string>
+    <string name="sensor_events_btn_count">Eventos (%1$d)</string>
+    <string name="sensor_events_empty">Aún no hay eventos de movimiento o dashcam.</string>
+    <string name="sensor_events_what_was_it">¿Qué ocurrió realmente? (1 toque para enseñar al coche)</string>
+    <string name="sensor_filter_all">Todos (%1$d)</string>
+    <string name="sensor_filter_review">Por revisar (%1$d)</string>
+    <string name="sensor_filter_labeled">Etiquetados (%1$d)</string>
+    <string name="sensor_filter_diary">En el Diario (%1$d)</string>
+    <string name="sensor_learner_active">Aprendizaje activo · %1$d etiquetados</string>
+    <string name="sensor_learner_warming">Aprendizaje local · %1$d/%2$d etiquetados</string>
+    <string name="sensor_pred_possible_impact">Posible impacto</string>
+    <string name="sensor_pred_sudden_jolt">Sacudida brusca</string>
+    <string name="sensor_pred_sharp_bump">Bache fuerte</string>
+    <string name="sensor_pred_speed_bump">Resalto / tope</string>
+    <string name="sensor_pred_curb_scrape">Bordillo / roce</string>
+    <string name="sensor_pred_hard_brake">Desaceleración fuerte</string>
+    <string name="sensor_pred_emergency_brake">Frenada de emergencia</string>
+    <string name="sensor_pred_normal_driving">Conducción normal</string>
+    <string name="sensor_lbl_hard_brake">Frenada fuerte</string>
+    <string name="sensor_lbl_pothole_bump">Bache / golpe</string>
+    <string name="sensor_lbl_speed_bump">Resalto / tope</string>
+    <string name="sensor_lbl_curb_scrape">Bordillo / roce</string>
+    <string name="sensor_lbl_real_impact">Impacto real</string>
+    <string name="sensor_lbl_normal_driving">Conducción normal</string>
+    <string name="sensor_tag_brake">Freno</string>
+    <string name="sensor_tag_regen">Regen</string>
+    <string name="sensor_pulse_samples">%1$d muestras</string>
+    <string name="sensor_learned_conf">Aprendido %1$d%%</string>
+    <string name="sensor_btn_import_diary">Importar al Diario</string>
+    <string name="sensor_btn_in_diary">En el Diario</string>
+    <string name="sensor_btn_play_clip">Ver clip</string>
+    <string name="sensor_btn_mark_ok">Marcar revisado</string>
+    <string name="sensor_labeled_toast">Guardado como %1$s · patrón actualizado</string>
+    <string name="sensor_banner_one">%1$s · hace %2$s</string>
+    <string name="sensor_banner_many">%1$d eventos por revisar · último: %2$s</string>
+    <string name="sensor_banner_review_btn">Revisar eventos</string>
+    <string name="sensor_prefill_note_full">%1$s (%2$.1f g a %3$.0f km/h)</string>
+    <string name="sensor_prefill_note_g">%1$s (%2$.1f g)</string>
 </resources>

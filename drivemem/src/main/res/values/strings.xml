@@ -1138,4 +1138,45 @@
     <string name="gesture_act_gate">Garage gate</string>
     <string name="gesture_act_back">Back</string>
     <string name="gesture_act_home">Open Drive Assist</string>
+
+    <!-- Sensor & Dashcam Events Inbox + On-device Learning -->
+    <string name="sensor_events_title">Sensor &amp; dashcam events</string>
+    <string name="sensor_events_btn">Events</string>
+    <string name="sensor_events_btn_count">Events (%1$d)</string>
+    <string name="sensor_events_empty">No recorded motion or dashcam events yet.</string>
+    <string name="sensor_events_what_was_it">What actually happened? (1-tap to teach the car)</string>
+    <string name="sensor_filter_all">All (%1$d)</string>
+    <string name="sensor_filter_review">To review (%1$d)</string>
+    <string name="sensor_filter_labeled">Labeled (%1$d)</string>
+    <string name="sensor_filter_diary">In Diary (%1$d)</string>
+    <string name="sensor_learner_active">On-device learning active · %1$d labeled</string>
+    <string name="sensor_learner_warming">On-device learning · %1$d/%2$d labeled</string>
+    <string name="sensor_pred_possible_impact">Possible impact</string>
+    <string name="sensor_pred_sudden_jolt">Sudden jolt</string>
+    <string name="sensor_pred_sharp_bump">Sharp bump</string>
+    <string name="sensor_pred_speed_bump">Speed bump</string>
+    <string name="sensor_pred_curb_scrape">Curb / scrape</string>
+    <string name="sensor_pred_hard_brake">Hard deceleration</string>
+    <string name="sensor_pred_emergency_brake">Emergency brake</string>
+    <string name="sensor_pred_normal_driving">Normal driving</string>
+    <string name="sensor_lbl_hard_brake">Hard brake</string>
+    <string name="sensor_lbl_pothole_bump">Pothole / bump</string>
+    <string name="sensor_lbl_speed_bump">Speed bump</string>
+    <string name="sensor_lbl_curb_scrape">Curb / scrape</string>
+    <string name="sensor_lbl_real_impact">Real impact</string>
+    <string name="sensor_lbl_normal_driving">Normal driving</string>
+    <string name="sensor_tag_brake">Brake</string>
+    <string name="sensor_tag_regen">Regen</string>
+    <string name="sensor_pulse_samples">%1$d samples</string>
+    <string name="sensor_learned_conf">Learned %1$d%%</string>
+    <string name="sensor_btn_import_diary">Import to Diary</string>
+    <string name="sensor_btn_in_diary">In Diary</string>
+    <string name="sensor_btn_play_clip">Play clip</string>
+    <string name="sensor_btn_mark_ok">Mark reviewed</string>
+    <string name="sensor_labeled_toast">Saved as %1$s · pattern updated</string>
+    <string name="sensor_banner_one">%1$s · %2$s ago</string>
+    <string name="sensor_banner_many">%1$d events to review · latest: %2$s</string>
+    <string name="sensor_banner_review_btn">Review events</string>
+    <string name="sensor_prefill_note_full">%1$s (%2$.1f g at %3$.0f km/h)</string>
+    <string name="sensor_prefill_note_g">%1$s (%2$.1f g)</string>
 </resources>

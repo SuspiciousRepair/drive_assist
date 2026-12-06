@@ -14,6 +14,11 @@ package com.geely.drivemem.sensors;
  */
 public final class ImuFilter {
     public static final float G = 9.80665f;
+    /** Rolling 3-second 16 Hz waveform buffer capacity (48 samples * ~62.5 ms = 3.0 s). */
+    public static final int WAVEFORM_CAP = 48;
+    /** Per-sample thresholds for pulse-width counting (matches High sensitivity floor). */
+    public static final float PULSE_HORIZ_MPS2 = 0.55f * G;
+    public static final float PULSE_VERT_MPS2 = 0.65f * G;
     private static final float GRAV_TAU_REST_S = 1.0f;
     // The head unit is rigidly bolted to the dash, so gravity only shifts slowly
     // with road grade/banking. An 8 s time constant tracks hills without washing
@@ -60,14 +65,25 @@ public final class ImuFilter {
     private boolean hasPrevHoriz;
     private long prevSampleNs;
 
-    // Speed derivative tracking for forward-axis calibration.
+    // Speed derivative tracking for forward-axis calibration and event cross-check.
     private float lastSpeedMps = Float.NaN;
     private long lastSpeedNs;
     private float lastDvDt;
     private long lastDvDtNs;
+    private float winFirstSpeedMps = Float.NaN;
+    private long winFirstSpeedNs;
+    private float winLastSpeedMps = Float.NaN;
+    private long winLastSpeedNs;
 
     // Latest instantaneous calibrated linear acceleration (m/s^2).
     private float curAx, curAy, curAz;
+
+    // Compact rolling 3-second 16 Hz waveform ring buffer (zero per-sample allocations).
+    private final float[] ringAx = new float[WAVEFORM_CAP];
+    private final float[] ringAy = new float[WAVEFORM_CAP];
+    private final float[] ringAz = new float[WAVEFORM_CAP];
+    private int ringHead;
+    private int ringLen;
 
     // 1-second summary bucket accumulators (primitive-only, zero allocations).
     private int winCount;
@@ -78,9 +94,13 @@ public final class ImuFilter {
     private float peakZ;          // signed value with largest |az|
     private float peakX;          // signed value with largest |ax|
     private float peakY;          // signed value with largest |ay|
+    private float minX;           // most negative ax in window (braking peak)
+    private float maxX;           // most positive ax in window (forward accel / rebound peak)
     private float peakMagSq;      // largest (ax^2 + ay^2 + az^2) sample in window
     private float peakVecX, peakVecY, peakVecZ; // simultaneous vector at peakMagSq
+    private float peakJerkX;      // max |d(ax)/dt| in m/s^3 (longitudinal shock sharpness)
     private float peakJerkZ;      // max |d(az)/dt| in m/s^3 (sharpness of vertical impact)
+    private int pulseSamples;     // samples exceeding notable accel floor in window
     private double sumSqJerk;
 
     public ImuFilter() {
@@ -140,10 +160,20 @@ public final class ImuFilter {
     public float ayG() { return curAy / G; }
     public float azG() { return curAz / G; }
 
-    /** Feeds vehicle speed (km/h) to estimate longitudinal dv/dt for forward-axis calibration. */
+    /** Feeds vehicle speed (km/h) to estimate longitudinal dv/dt for forward-axis calibration
+     * and event cross-checking. */
     public void onSpeedKmh(float speedKmh, long nowNs) {
-        if (!Float.isFinite(speedKmh) || speedKmh < 0f) return;
+        if (!Float.isFinite(speedKmh) || speedKmh < 0f) {
+            return;
+        }
         float v = speedKmh / 3.6f;
+        if (Float.isNaN(winFirstSpeedMps)) {
+            winFirstSpeedMps = v;
+            winFirstSpeedNs = nowNs;
+        }
+        winLastSpeedMps = v;
+        winLastSpeedNs = nowNs;
+
         if (!Float.isNaN(lastSpeedMps) && nowNs > lastSpeedNs) {
             float dt = (nowNs - lastSpeedNs) * 1e-9f;
             if (dt >= 0.35f && dt <= 2.5f) {
@@ -266,7 +296,16 @@ public final class ImuFilter {
         float az = lx * upX + ly * upY + lz * upZ;
         curAx = ax; curAy = ay; curAz = az;
 
-        // 6. Accumulate 1-second window stats.
+        // 6. Store sample in 3-second rolling waveform ring buffer (zero allocations).
+        ringAx[ringHead] = ax;
+        ringAy[ringHead] = ay;
+        ringAz[ringHead] = az;
+        ringHead = (ringHead + 1) % WAVEFORM_CAP;
+        if (ringLen < WAVEFORM_CAP) {
+            ringLen++;
+        }
+
+        // 7. Accumulate 1-second window stats.
         winCount++;
         sumRx += rx; sumRy += ry; sumRz += rz;
         sumAx += ax; sumAy += ay; sumAz += az;
@@ -274,6 +313,13 @@ public final class ImuFilter {
         if (Math.abs(az) > Math.abs(peakZ)) peakZ = az;
         if (Math.abs(ax) > Math.abs(peakX)) peakX = ax;
         if (Math.abs(ay) > Math.abs(peakY)) peakY = ay;
+        if (ax < minX) minX = ax;
+        if (ax > maxX) maxX = ax;
+        if (Math.abs(ax) >= PULSE_HORIZ_MPS2
+                || Math.abs(ay) >= PULSE_HORIZ_MPS2
+                || Math.abs(az) >= PULSE_VERT_MPS2) {
+            pulseSamples++;
+        }
         float magSq = ax * ax + ay * ay + az * az;
         if (magSq > peakMagSq) {
             peakMagSq = magSq;
@@ -285,13 +331,61 @@ public final class ImuFilter {
         if (hasPrevHoriz && dt > 0.005f) {
             float jx = (ax - prevAx) / dt;
             float jy = (ay - prevAy) / dt;
+            float absJx = Math.abs(jx);
             float jz = Math.abs(az - prevAz) / dt;
+            if (absJx > peakJerkX) peakJerkX = absJx;
             if (jz > peakJerkZ) peakJerkZ = jz;
             sumSqJerk += (double) jx * jx + (double) jy * jy;
             winJerkCount++;
         }
         prevAx = ax; prevAy = ay; prevAz = az;
         hasPrevHoriz = true;
+    }
+
+    /** Captures the rolling 3-second 16 Hz waveform snippet as compact centi-g triples
+     * ("ax,ay,az;...") ordered oldest to newest. Called only on notable events. */
+    public String snapshotWaveform() {
+        if (ringLen <= 0) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder(ringLen * 11);
+        int start = (ringHead - ringLen + WAVEFORM_CAP) % WAVEFORM_CAP;
+        for (int i = 0; i < ringLen; i++) {
+            int idx = (start + i) % WAVEFORM_CAP;
+            if (i > 0) {
+                sb.append(';');
+            }
+            sb.append(Math.round((ringAx[idx] / G) * 100f))
+              .append(',')
+              .append(Math.round((ringAy[idx] / G) * 100f))
+              .append(',')
+              .append(Math.round((ringAz[idx] / G) * 100f));
+        }
+        return sb.toString();
+    }
+
+    /** Parses a waveform encoded by {@link #snapshotWaveform()} back into {axG, ayG, azG} rows. */
+    public static float[][] parseWaveform(String encoded) {
+        if (encoded == null || encoded.trim().isEmpty()) {
+            return new float[0][0];
+        }
+        String[] parts = encoded.split(";");
+        java.util.List<float[]> rows = new java.util.ArrayList<>(parts.length);
+        for (String p : parts) {
+            String[] c = p.split(",");
+            if (c.length != 3) {
+                continue;
+            }
+            try {
+                float axG = Integer.parseInt(c[0].trim()) / 100f;
+                float ayG = Integer.parseInt(c[1].trim()) / 100f;
+                float azG = Integer.parseInt(c[2].trim()) / 100f;
+                rows.add(new float[]{axG, ayG, azG});
+            } catch (NumberFormatException ignored) {
+                // Skip malformed points
+            }
+        }
+        return rows.toArray(new float[0][]);
     }
 
     /** Immutable 1-second summary snapshot produced once per second (not per sample). */
@@ -303,7 +397,12 @@ public final class ImuFilter {
         public final float meanY, peakY;
         public final float peakVecX, peakVecY, peakVecZ;
         public final float jerkRms;
+        public final float peakJerkX;
         public final float peakJerkZ;
+        public final int pulseSamples;
+        public final float canDvDt;
+        public final float minX;
+        public final float maxX;
         public final float rawX, rawY, rawZ;
 
         Summary(int count, boolean calZ, boolean calXy,
@@ -327,12 +426,30 @@ public final class ImuFilter {
                 float meanY, float peakY, float jerkRms, float peakJerkZ,
                 float rawX, float rawY, float rawZ,
                 float peakVecX, float peakVecY, float peakVecZ) {
+            this(count, calZ, calXy, rmsZ, peakZ, meanX, peakX, meanY, peakY,
+                jerkRms, 0f, peakJerkZ, 0, Float.NaN,
+                Math.min(0f, peakX), Math.max(0f, peakX),
+                rawX, rawY, rawZ, peakVecX, peakVecY, peakVecZ);
+        }
+
+        public Summary(int count, boolean calZ, boolean calXy,
+                float rmsZ, float peakZ, float meanX, float peakX,
+                float meanY, float peakY, float jerkRms,
+                float peakJerkX, float peakJerkZ, int pulseSamples, float canDvDt,
+                float minX, float maxX,
+                float rawX, float rawY, float rawZ,
+                float peakVecX, float peakVecY, float peakVecZ) {
             this.count = count; this.calZ = calZ; this.calXy = calXy;
             this.rmsZ = rmsZ; this.peakZ = peakZ;
             this.meanX = meanX; this.peakX = peakX;
             this.meanY = meanY; this.peakY = peakY;
             this.jerkRms = jerkRms;
+            this.peakJerkX = peakJerkX;
             this.peakJerkZ = peakJerkZ;
+            this.pulseSamples = pulseSamples;
+            this.canDvDt = canDvDt;
+            this.minX = minX;
+            this.maxX = maxX;
             this.rawX = rawX; this.rawY = rawY; this.rawZ = rawZ;
             this.peakVecX = peakVecX; this.peakVecY = peakVecY; this.peakVecZ = peakVecZ;
         }
@@ -364,15 +481,18 @@ public final class ImuFilter {
 
     /** Snapshots and resets the current summary window. Returns null if no samples arrived. */
     public Summary drainWindow() {
-        if (winCount == 0) return null;
+        if (winCount == 0) {
+            return null;
+        }
         int n = winCount;
+        float dvDt = computeWindowDvDt();
         Summary s = new Summary(
             n, calZ, calXy,
             (float) Math.sqrt(sumSqZ / n), peakZ,
             (float) (sumAx / n), peakX,
             (float) (sumAy / n), peakY,
             winJerkCount > 0 ? (float) Math.sqrt(sumSqJerk / winJerkCount) : 0f,
-            peakJerkZ,
+            peakJerkX, peakJerkZ, pulseSamples, dvDt, minX, maxX,
             (float) (sumRx / n), (float) (sumRy / n), (float) (sumRz / n),
             peakVecX, peakVecY, peakVecZ
         );
@@ -380,13 +500,47 @@ public final class ImuFilter {
         return s;
     }
 
+    private float computeWindowDvDt() {
+        if (!Float.isNaN(winFirstSpeedMps) && !Float.isNaN(winLastSpeedMps)
+                && winLastSpeedNs > winFirstSpeedNs) {
+            float dt = (winLastSpeedNs - winFirstSpeedNs) * 1e-9f;
+            if (dt >= 0.25f && dt <= 2.5f) {
+                return (winLastSpeedMps - winFirstSpeedMps) / dt;
+            }
+        }
+        if (lastDvDtNs > 0L && prevSampleNs > 0L && (prevSampleNs - lastDvDtNs) < 1_500_000_000L) {
+            return lastDvDt;
+        }
+        return Float.NaN;
+    }
+
     public void resetWindow() {
-        winCount = 0; winJerkCount = 0;
-        sumRx = sumRy = sumRz = 0;
-        sumAx = sumAy = sumAz = 0;
-        sumSqZ = sumSqJerk = 0;
-        peakZ = peakX = peakY = peakJerkZ = 0f;
-        peakMagSq = peakVecX = peakVecY = peakVecZ = 0f;
+        winCount = 0;
+        winJerkCount = 0;
+        sumRx = 0;
+        sumRy = 0;
+        sumRz = 0;
+        sumAx = 0;
+        sumAy = 0;
+        sumAz = 0;
+        sumSqZ = 0;
+        sumSqJerk = 0;
+        peakZ = 0f;
+        peakX = 0f;
+        peakY = 0f;
+        minX = 0f;
+        maxX = 0f;
+        peakJerkX = 0f;
+        peakJerkZ = 0f;
+        pulseSamples = 0;
+        peakMagSq = 0f;
+        peakVecX = 0f;
+        peakVecY = 0f;
+        peakVecZ = 0f;
+        winFirstSpeedMps = Float.NaN;
+        winFirstSpeedNs = 0L;
+        winLastSpeedMps = Float.NaN;
+        winLastSpeedNs = 0L;
     }
 
     /** Resets transient IIR/window state on Park->Drive without discarding learned calibration. */
@@ -397,7 +551,12 @@ public final class ImuFilter {
         prevSampleNs = 0L;
         lastSpeedMps = Float.NaN;
         lastDvDt = 0f;
-        curAx = curAy = curAz = 0f;
+        lastDvDtNs = 0L;
+        curAx = 0f;
+        curAy = 0f;
+        curAz = 0f;
+        ringHead = 0;
+        ringLen = 0;
         resetWindow();
     }
 

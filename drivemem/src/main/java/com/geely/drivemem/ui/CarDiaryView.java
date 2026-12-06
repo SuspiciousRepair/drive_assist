@@ -26,6 +26,8 @@ import com.geely.drivemem.car.EntityBus;
 import com.geely.drivemem.sensors.Aux12vMonitor;
 import com.geely.drivemem.sensors.BatteryHeat;
 import com.geely.drivemem.sensors.ChargePeriodSummary;
+import com.geely.drivemem.sensors.SensorEvent;
+import com.geely.drivemem.sensors.SensorEventStore;
 import com.geely.drivemem.state.CarDiary;
 import com.geely.drivemem.util.CsvExport;
 import com.geely.drivemem.util.DiaryClipTrimmer;
@@ -68,6 +70,7 @@ public final class CarDiaryView extends LinearLayout {
     private TextView periodPillLabel;
     private TextView groupDropLabel;
     private ImageView groupDropIcon;
+    private TextView eventsBtn;
     private LinearLayout entriesList;
     private LinearLayout scheduleList;
     private LinearLayout hvHealthBox;
@@ -113,6 +116,7 @@ public final class CarDiaryView extends LinearLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         EntityBus.subscribe(CarDiary.EVENT_CHANGED, diaryListener);
+        EntityBus.subscribe(SensorEventStore.EVENT_CHANGED, diaryListener);
         EntityBus.subscribe("charge.cost_updated", diaryListener);
         EntityBus.subscribe("charge.completed", diaryListener);
         EntityBus.subscribe("toll.changed", diaryListener);
@@ -143,6 +147,7 @@ public final class CarDiaryView extends LinearLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         EntityBus.unsubscribe(CarDiary.EVENT_CHANGED, diaryListener);
+        EntityBus.unsubscribe(SensorEventStore.EVENT_CHANGED, diaryListener);
         EntityBus.unsubscribe("charge.cost_updated", diaryListener);
         EntityBus.unsubscribe("charge.completed", diaryListener);
         EntityBus.unsubscribe("toll.changed", diaryListener);
@@ -176,6 +181,10 @@ public final class CarDiaryView extends LinearLayout {
 
     private void openEntryDialog(CarDiary.Category cat, CarDiary.PendingJolt jolt) {
         trackEntryDialog(DiaryEntryDialog.show(getContext(), cat, jolt, cachedDue, () -> post(this::refresh)));
+    }
+
+    private void openSensorEventsDialog() {
+        trackSideDialog(SensorEventsDialog.show(getContext(), cachedDue, () -> post(this::refresh)));
     }
 
     private void buildSkeleton() {
@@ -290,6 +299,13 @@ public final class CarDiaryView extends LinearLayout {
             ViewGroup.LayoutParams.WRAP_CONTENT, Style.dp(c, TOUCH_DP));
         ppLp.leftMargin = Style.dp(c, 4);
         titleRow.addView(periodPill, ppLp);
+
+        // Sensor & dashcam events inbox button (always reachable without forcing Log/Dismiss)
+        eventsBtn = Style.cardButton(c, c.getString(R.string.sensor_events_btn), false, this::openSensorEventsDialog);
+        LinearLayout.LayoutParams evLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, Style.dp(c, TOUCH_DP));
+        evLp.leftMargin = Style.dp(c, 8);
+        titleRow.addView(eventsBtn, evLp);
 
         // Export button (USB CSV+clips / Phone QR)
         ImageView exportBtn = new ImageView(c);
@@ -482,14 +498,14 @@ public final class CarDiaryView extends LinearLayout {
             CarDiary.TcoSummary tco = CarDiary.readTcoSummary(c, periodSnap, now, entries);
             CarDiary.HvHealthSummary hv = CarDiary.readHvHealthSummary(c, now);
             Aux12vMonitor.Summary s12 = Aux12vMonitor.readSummary(c, now);
-            List<CarDiary.PendingJolt> jolts = CarDiary.pendingJolts(now);
+            List<SensorEvent> sensorEvents = SensorEventStore.readRecent(c, 50);
             // The fingerprint of what each card reads, made here, off the UI
-            // thread. The banner shows minutes since the jolt, and the list
+            // thread. The banner shows minutes since the event, and the list
             // filters by days back from today, so those count too.
             // The day counts in every card: some show days since or until.
             final long day = java.time.LocalDate.now().toEpochDay();
             final long sigSummary = Fingerprint.of(tco, day);
-            final long sigJolts = Fingerprint.of(jolts, now / 60_000L);
+            final long sigEvents = Fingerprint.of(sensorEvents, now / 60_000L);
             final long sigEntries = Fingerprint.of(entries, periodSnap, day);
             final long sigSchedule = Fingerprint.of(due, full, avgDailyKm, cfg, day);
             final long sigHv = Fingerprint.of(hv, day);
@@ -500,7 +516,7 @@ public final class CarDiaryView extends LinearLayout {
                 cachedDue = due;
                 cachedCfg = cfg;
                 if (drawn.changed("summary", sigSummary)) renderSummary(tco);
-                if (drawn.changed("jolts", sigJolts)) renderPendingJolts(jolts, now);
+                if (drawn.changed("events", sigEvents)) renderSensorEventsBanner(sensorEvents, now);
                 if (drawn.changed("entries", Fingerprint.of(sigEntries, activeGroupFilter))) renderEntries();
                 if (drawn.changed("schedule", sigSchedule)) renderSchedule(due, full, avgDailyKm, cfg);
                 if (drawn.changed("hv", sigHv)) renderHvHealth(hv);
@@ -753,17 +769,35 @@ public final class CarDiaryView extends LinearLayout {
         return sb;
     }
 
-    // ---- Pending IMU Jolts Banner (park-gate relieved) ----
+    // ---- Reviewable Sensor & Dashcam Events Banner (non-definitive, no forced Dismiss) ----
 
-    private void renderPendingJolts(List<CarDiary.PendingJolt> jolts, long nowMs) {
+    private void renderSensorEventsBanner(List<SensorEvent> events, long nowMs) {
+        Context c = getContext();
+        List<SensorEvent> attention = new ArrayList<>();
+        if (events != null) {
+            for (SensorEvent ev : events) {
+                if (ev.needsAttention()) {
+                    attention.add(ev);
+                }
+            }
+        }
+        if (eventsBtn != null) {
+            if (attention.isEmpty()) {
+                eventsBtn.setText(c.getString(R.string.sensor_events_btn));
+                eventsBtn.setTextColor(Style.TEXT);
+            } else {
+                eventsBtn.setText(c.getString(R.string.sensor_events_btn_count, attention.size()));
+                eventsBtn.setTextColor(Style.WARN);
+            }
+        }
+
         pendingBannerHost.removeAllViews();
-        if (jolts == null || jolts.isEmpty()) {
+        if (attention.isEmpty()) {
             pendingBannerHost.setVisibility(View.GONE);
             return;
         }
-        Context c = getContext();
         pendingBannerHost.setVisibility(View.VISIBLE);
-        CarDiary.PendingJolt j = jolts.get(0);
+        SensorEvent latest = attention.get(0);
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.HORIZONTAL);
@@ -772,19 +806,29 @@ public final class CarDiaryView extends LinearLayout {
         int p = Style.dp(c, 18);
         card.setPadding(p, Style.dp(c, 14), p, Style.dp(c, 14));
 
-        SpannableStringBuilder detail = new SpannableStringBuilder(fill(
-            c.getString(R.string.diary_jolt_pending, MARK_1),
-            Style.durationWithUnits(Math.max(0L, nowMs - j.tsMs), Style.UNIT_SCALE_ROW)));
-        String dirLbl = TelemetryClipsSection.directionLabel(c, j.direction);
-        if (dirLbl != null) {
+        String lbl = SensorEventsDialog.effectiveLabelText(c, latest);
+        SpannableStringBuilder detail = new SpannableStringBuilder();
+        if (attention.size() > 1) {
+            detail.append(c.getString(R.string.sensor_banner_many, attention.size(), lbl));
+        } else {
+            detail.append(fill(
+                c.getString(R.string.sensor_banner_one, lbl, MARK_1),
+                Style.durationWithUnits(Math.max(0L, nowMs - latest.tsMs), Style.UNIT_SCALE_ROW)));
+        }
+        String dirLbl = TelemetryClipsSection.directionLabel(c, latest.direction);
+        if (dirLbl != null && !"bump".equals(latest.direction)) {
             detail.append(" · ").append(dirLbl);
         }
-        if (j.speedKmh != null) {
+        if (latest.features.speedKmh != null) {
             detail.append(" · ").append(Style.valueWithUnit(
-                String.format(Locale.getDefault(), "%.0f", j.speedKmh), null, "km/h", Style.UNIT_SCALE_ROW));
+                String.format(Locale.getDefault(), "%.0f", latest.features.speedKmh),
+                null, "km/h", Style.UNIT_SCALE_ROW));
         }
-        detail.append(" · ").append(Style.valueWithUnit(
-            String.format(Locale.getDefault(), "%.1f", j.maxG()), null, "g", Style.UNIT_SCALE_ROW));
+        if (latest.maxG() > 0.05f) {
+            detail.append(" · ").append(Style.valueWithUnit(
+                String.format(Locale.getDefault(), "%.1f", latest.maxG()),
+                null, "g", Style.UNIT_SCALE_ROW));
+        }
 
         TextView msg = new TextView(c);
         msg.setText(detail);
@@ -793,18 +837,16 @@ public final class CarDiaryView extends LinearLayout {
         msg.setTypeface(null, Typeface.BOLD);
         card.addView(msg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView logBtn = Style.cardButton(c, c.getString(R.string.diary_jolt_log_btn), true,
-            () -> openEntryDialog(CarDiary.Category.INCIDENT, j));
-        card.addView(logBtn);
+        TextView reviewBtn = Style.cardButton(c, c.getString(R.string.sensor_banner_review_btn),
+            true, this::openSensorEventsDialog);
+        card.addView(reviewBtn);
 
-        card.addView(new View(c), new LinearLayout.LayoutParams(Style.dp(c, 12), 1));
-
-        TextView disBtn = Style.cardButton(c, c.getString(R.string.diary_jolt_dismiss_btn), false, () -> {
-            com.geely.drivemem.sensors.JoltFeedback.record(c, j, false);
-            CarDiary.dismissPendingJolt(j.id);
-            refresh();
-        });
-        card.addView(disBtn);
+        if (attention.size() == 1) {
+            card.addView(new View(c), new LinearLayout.LayoutParams(Style.dp(c, 12), 1));
+            TextView importBtn = Style.cardButton(c, c.getString(R.string.sensor_btn_import_diary), false, () ->
+                trackEntryDialog(DiaryEntryDialog.showForSensorEvent(c, latest, cachedDue, () -> post(this::refresh))));
+            card.addView(importBtn);
+        }
 
         pendingBannerHost.addView(card, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
