@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+- **Config → Dashcam is in a new order.** The top card has the mode, the
+  status, the storage limit and the space in use. The Event triggers card
+  has the impact force and the clip window, then the switches for emergency
+  braking, Park monitoring and the camera button. "Copy held clips to USB"
+  is now above the clip list.
+- **Each Dashcam option has an (i).** The small lines below the options are
+  gone. Touch the (i) after the name of an option to read what it does, in
+  a window with large text.
+
 ## [v0.13.5] — 2026-12-05
 
 ### Added
