@@ -15,6 +15,7 @@ import com.geely.drivemem.controls.RegenTap;
 import com.geely.drivemem.controls.TurboMode;
 import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.sensors.DashEvents;
+import com.geely.drivemem.services.DarkestOverlayService;
 import com.geely.drivemem.state.CarplayState;
 import com.geely.drivemem.state.GateState;
 import com.geely.drivemem.state.HaAction;
@@ -84,14 +85,18 @@ public final class GestureActions {
     public static final String GATE = "gate";
     /** One screen back, on Drive Assist screens. Never out of the main page. */
     public static final String BACK = "back";
+    /** Darkest mode at once, at any hour (ui/ExtraDark's Try). A touch or a
+     * gear change brings the light back. */
+    public static final String DARKEST = "darkest";
     /** "ha1".."ha4": the car only tells Home Assistant (state/HaAction). */
     public static final String HA = "ha";
 
-    /** What a swipe axis can be. SWAP does the same both ways. */
-    private static final String[] AXES = {NONE, TEMP, RULER, FAN, VOLUME, BRIGHTNESS, TRACK, SWAP, "ha1", "ha2", "ha3", "ha4"};
+    /** What a swipe axis can be. SWAP and DARKEST do the same both ways. */
+    private static final String[] AXES = {NONE, TEMP, RULER, FAN, VOLUME, BRIGHTNESS, DARKEST, TRACK, SWAP,
+            "ha1", "ha2", "ha3", "ha4"};
     /** What a tap or a pinch can run. */
     private static final String[] ALL = {NONE, RECIRC, REAR_DEFROST, PURGE, CLIMATE_OFF,
-            TURBO, REGEN, AVAS, DASHCAM_CLIP, PLAY_PAUSE,
+            TURBO, REGEN, AVAS, DASHCAM_CLIP, PLAY_PAUSE, DARKEST,
             SWAP, CARPLAY, HOME, BACK, GATE, "ha1", "ha2", "ha3", "ha4"};
     /** What a Climate card button can be. Not the rest: the card is already
      * Drive Assist's screen. */
@@ -313,7 +318,32 @@ public final class GestureActions {
                 if (step > 0) MusicState.next(); else MusicState.previous();
                 break;
             case SWAP: swapCarplay(app); break;
+            case DARKEST: darkestNow(app); break;
             default: break;
+        }
+    }
+
+    /** Which of the two Darkest modes a gesture uses: the Dashboard's own
+     * (true) only while the Dashboard is the screen in front and "On every
+     * screen" is off; the window over every app (false) everywhere else.
+     * Never the two at once: they would stack. */
+    static boolean darkestOnDashboard(boolean dashboardInFront, boolean everyScreen) {
+        return dashboardInFront && !everyScreen;
+    }
+
+    /** Darkest mode now, on the screen in front, with Config's Darkness. It
+     * does not need the mode's switch, its hours or a gear. */
+    static void darkestNow(Context app) {
+        final Activity top = AppForeground.resumedActivity();
+        if (darkestOnDashboard(top instanceof ComfortActivity, Prefs.getExtraDarkGlobal(app))) {
+            top.runOnUiThread(((ComfortActivity) top)::darkestNow);
+            return;
+        }
+        try {
+            app.startForegroundService(new Intent(app, DarkestOverlayService.class)
+                .setAction(DarkestOverlayService.ACTION_TRY));
+        } catch (Throwable t) {
+            Log.w(TAG, "gesture: darkest: " + t);
         }
     }
 
@@ -412,6 +442,9 @@ public final class GestureActions {
                 break;
             case PLAY_PAUSE:
                 MusicState.playPause();
+                break;
+            case DARKEST:
+                darkestNow(app);
                 break;
             case GATE:
                 // Only while Home Assistant offers the gate, as the gate card does.

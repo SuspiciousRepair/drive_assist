@@ -485,6 +485,9 @@ public final class Prefs {
     public static void setDiaryWipersMonths(Context ctx, int months) { file(ctx).edit().putInt("diary_wipers_months", months).apply(); }
     public static int getDiaryBattery12vMonths(Context ctx) { return file(ctx).getInt("diary_battery_12v_months", DIARY_DEF_BATTERY_12V_MONTHS); }
     public static void setDiaryBattery12vMonths(Context ctx, int months) { file(ctx).edit().putInt("diary_battery_12v_months", months).apply(); }
+    /** The 12V health the last automatic Diary alert was for (Aux12vMonitor owns it). */
+    public static String getAux12vAlerted(Context ctx) { return file(ctx).getString("aux12v_alerted", null); }
+    public static void setAux12vAlerted(Context ctx, String health) { file(ctx).edit().putString("aux12v_alerted", health).apply(); }
     /** Schedules the owner added, and overrides of built-in ones: see CarDiary.parseExtras. */
     public static String getDiaryExtraSchedules(Context ctx) { return file(ctx).getString("diary_extra_sched", ""); }
     public static void setDiaryExtraSchedules(Context ctx, String v) { file(ctx).edit().putString("diary_extra_sched", v).apply(); }

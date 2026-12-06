@@ -51,6 +51,10 @@ import com.geely.drivemem.util.Prefs;
  * so Android has finished its own ramp to 10 and does not write over it.
  * Undim asks for the car's level back as well as dropping the override.
  *
+ * A gesture can also dim at once (GestureActions.DARKEST), as Config's Try
+ * button does: at any hour, in any gear, with the mode's switch on or off.
+ * It stays dark until a touch or a gear change.
+ *
  * "Night" is the car's dark mode (Configuration.uiMode night), the same
  * signal the Auto appearance follows, AND the mode's own hours (Config,
  * default 21:00 to 06:00): the car's dark mode starts too early in the
@@ -206,7 +210,9 @@ public final class ExtraDark {
 
     public void resume() {
         enabled = runs(Prefs.getExtraDark(ctx), Prefs.getExtraDarkGlobal(ctx), overlay);
-        if (enabled) EntityBus.subscribe(GEAR_KEY, gearListener);
+        // Also with the switch off: a gear change must end a dim that a
+        // gesture made (the reverse camera must never be under the shade).
+        EntityBus.subscribe(GEAR_KEY, gearListener);
         wake();
     }
 
@@ -227,7 +233,7 @@ public final class ExtraDark {
         if (enabled) ui.postDelayed(check, DIM_AFTER_MS);
     }
 
-    /** Config's Try button: dim now, whatever the hour, the gear or the
+    /** Config's Try button, and the Darkest mode gesture: dim now, whatever the hour, the gear or the
      * quiet time, and even with the switch off, so the driver sees what the
      * mode looks like. A touch or a gear change undoes it, as always. */
     public void tryNow() {

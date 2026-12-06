@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+## [v0.13.5] — 2026-12-05
+
+### Added
+- **Darkest mode on a finger gesture (Config → Gestures).** A tap, a pinch
+  or a swipe can now make the screen dark at once, on any screen, at any
+  hour. The Darkest mode switch does not need to be on. A touch or a gear
+  change brings the light back; make the gesture again for dark again.
+
+### Fixed
+- **The Stats page no longer rebuilds itself each 30 seconds.** On today's
+  page, each car reading built all the cards, the list and the map again:
+  the page blinked, and the map lost the picked trip. Now each card changes
+  only when its own numbers change, the list only when a trip or a charge
+  changes, and the map only when a route changes.
+- **The Diary page changes only the cards that changed.** An event about
+  one thing (a toll found, a charge price saved) built every card again.
+  The status icons on the left bar are also no longer placed again each
+  10 seconds.
+- **Stats and Diary pages start at the top.** Their first row was 16 px
+  lower than the left bar and the home cards.
+- **The Diary dot goes away when you close a 12 V battery alert.** The dot
+  stayed while the battery state was Watch, also after you marked the alert
+  as resolved. Now a closed alert turns the dot off; a worse state makes a
+  new alert and the dot comes back. An app update no longer writes the same
+  alert again.
+- **The 12 V battery state no longer counts readings taken while the car
+  wakes.** A reading in the minute before the DC-DC starts is taken under
+  load and reads low. Some of these counted as rest and could cause a
+  false Watch.
+
 ## [v0.13.4] — 2026-12-04
 
 ### Added

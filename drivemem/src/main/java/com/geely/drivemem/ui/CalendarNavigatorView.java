@@ -402,7 +402,7 @@ public class CalendarNavigatorView extends View {
             b.setSpan(new android.text.style.RelativeSizeSpan(1.4f), at, b.length(), 0);
             b.append("  ").append(ranges[lv]);
         }
-        ChargeStatsView.showInfo(c, c.getString(R.string.stats_nav_scale_title), b);
+        InfoDialog.show(c, c.getString(R.string.stats_nav_scale_title), b);
     }
 
     /** One line per colour, level 0 (no driving) to 5. With no driving

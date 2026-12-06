@@ -91,11 +91,23 @@ public class DailyStatsView extends LinearLayout {
     /** Pick mode: the first and last trip to join, picked on this date. */
     private boolean pickMode;
     private String pickDate;
-    /** The picked trips, by start time: the list is rebuilt on every live
-     * tick, so the objects change. 0 = not picked. */
+    /** The picked trips, by start time: the list is rebuilt when a
+     * session changes, so the objects change. 0 = not picked. */
     private long pickA, pickB;
 
     private final EntityBus.Listener tickListener = (key, reading) -> post(this::onLiveTick);
+
+    /** One of today's parts changed in the hub (StatsHub): only that part
+     * of the page is drawn again. */
+    private final EntityBus.Listener partListener = (key, reading) -> {
+        if (reading == null || !(reading.value instanceof StatsHub.Part)) return;
+        final StatsHub.Part part = (StatsHub.Part) reading.value;
+        for (int i = 0; i < StatsHub.KEYS.length; i++) {
+            if (!StatsHub.KEYS[i].equals(key)) continue;
+            final int idx = i;
+            post(() -> onTodayPart(idx, part));
+        }
+    };
 
     /** A charge ended or its cost was edited: reload calendar and current period. */
     private final EntityBus.Listener chargeListener = (key, reading) -> {
@@ -109,6 +121,8 @@ public class DailyStatsView extends LinearLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         EntityBus.subscribe("telemetry.tick", tickListener);
+        for (String k : StatsHub.KEYS) EntityBus.subscribe(k, partListener);
+        watchHub();
         EntityBus.subscribe("charge.cost_updated", chargeListener);
         EntityBus.subscribe("charge.completed", chargeListener);
         EntityBus.subscribe("toll.changed", chargeListener);
@@ -121,12 +135,37 @@ public class DailyStatsView extends LinearLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         EntityBus.unsubscribe("telemetry.tick", tickListener);
+        for (String k : StatsHub.KEYS) EntityBus.unsubscribe(k, partListener);
+        StatsHub.watch(getContext(), this, false);
         EntityBus.unsubscribe("charge.cost_updated", chargeListener);
         EntityBus.unsubscribe("charge.completed", chargeListener);
         EntityBus.unsubscribe("toll.changed", chargeListener);
         EntityBus.unsubscribe(ParkingCost.CHANGED, chargeListener);
         EntityBus.unsubscribe(com.geely.drivemem.state.TripEditStore.CHANGED, chargeListener);
         EntityBus.unsubscribe(com.geely.drivemem.state.TripSession.CHANGED, chargeListener);
+    }
+
+    /** Today's keys update only while this page is on the screen. */
+    private void watchHub() {
+        boolean on = isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE;
+        StatsHub.watch(getContext(), this, on);
+        // A part that changed while the page was hidden was not drawn.
+        if (on) post(() -> { if (isShown() && showsToday()) syncToday(); });
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        watchHub();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        // Back from another screen (Config can change the currency or the
+        // units): draw today's parts once, with the settings of now.
+        if (visibility == VISIBLE) todayDrawn.forgetAll();
+        watchHub();
     }
 
     public DailyStatsView(Context context) {
@@ -138,7 +177,9 @@ public class DailyStatsView extends LinearLayout {
         this.onBack = onBack;
         setOrientation(LinearLayout.VERTICAL);
         int pad = Style.dp(context, 16);
-        setPadding(pad, pad, pad, 0);
+        // No top padding: the page's container already starts at the left
+        // bar's top edge, and the first card must line up with it.
+        setPadding(pad, 0, pad, 0);
 
         buildSkeleton();
         refresh();
@@ -370,7 +411,7 @@ public class DailyStatsView extends LinearLayout {
     private int loadGen, yearGen;
     private boolean loading;
 
-    private static final class Loaded {
+    static final class Loaded {
         String date;
         DailyStatsProvider.DayOverview ov;          // Day view
         DailyStatsProvider.PeriodOverview po;       // Week / Month / Year view
@@ -412,6 +453,13 @@ public class DailyStatsView extends LinearLayout {
         Loaded l = load(c, p, date, span);
         if (past) synchronized (PERIOD_CACHE) { PERIOD_CACHE.put(key, l); }
         return l;
+    }
+
+    /** Today's Day view, read from the database now. The one function
+     * behind StatsHub's keys; the same load() every other day uses. */
+    static Loaded loadToday(Context c) {
+        String date = DailyStatsProvider.todayDateStr();
+        return load(c, Period.DAY, date, StatsCalendar.period(LocalDate.parse(date), StatsCalendar.Grain.DAY));
     }
 
     private void dimCards(boolean dim) {
@@ -512,6 +560,8 @@ public class DailyStatsView extends LinearLayout {
         return RouteSet.of(trips, TripRouteActivity.HEIGHT_SMOOTH);
     }
 
+    /** Loads a period from the database and draws all of it. Not for
+     * today's Day view: that one comes from the hub, see showToday(). */
     private void loadAndShow() {
         final int gen = ++loadGen;
         final Period p = period;
@@ -528,13 +578,80 @@ public class DailyStatsView extends LinearLayout {
                 loading = false;
                 dimCards(false);
                 currentLoaded = l;
-                if (l.po == null && l.date.equals(DailyStatsProvider.todayDateStr())) {
-                    navigator.updateToday(l.ov.distanceKm);
-                }
+                todayDrawn.forgetAll();
                 renderLoaded(l);
                 android.util.Log.d(TAG, p + " " + date + ": load " + ms + " ms");
             });
         });
+    }
+
+    // ---- today, from the hub ----
+
+    /** Which of today's parts (StatsHub.KEYS) are drawn, and with what
+     * data. Empty while the cards show something else. */
+    private final Drawn todayDrawn = new Drawn();
+
+    private boolean showsToday() {
+        return period == Period.DAY && selected != null
+            && selected.toString().equals(DailyStatsProvider.todayDateStr());
+    }
+
+    /** Draws today from the hub's last read, only the parts that differ
+     * from what is drawn, and asks the hub to read again. With no read of
+     * today yet, the cards dim until the parts arrive. */
+    private void showToday() {
+        final int gen = ++loadGen;   // a period load still on its way is dropped
+        if (!syncToday()) {
+            loading = true;
+            postDelayed(() -> { if (gen == loadGen && loading) dimCards(true); }, 150);
+        }
+        StatsHub.refresh();
+    }
+
+    /** Draws the parts of the hub's last read that differ from what is
+     * drawn. False when the hub has no read of today yet. */
+    private boolean syncToday() {
+        StatsHub.Part[] parts = StatsHub.latest();
+        if (parts == null || !parts[0].data.date.equals(selected.toString())) return false;
+        for (int i = 0; i < parts.length; i++) applyTodayPart(i, parts[i]);
+        return true;
+    }
+
+    private void onTodayPart(int idx, StatsHub.Part part) {
+        if (!isShown() || !showsToday() || !part.data.date.equals(selected.toString())) return;
+        if (todayDrawn.isEmpty()) {
+            // Nothing of today is drawn yet: draw all of the read this part came from.
+            StatsHub.Part[] all = StatsHub.latest();
+            if (all == null || all[0].data != part.data) all = StatsHub.parts(part.data);
+            for (int i = 0; i < all.length; i++) applyTodayPart(i, all[i]);
+        } else {
+            applyTodayPart(idx, part);
+        }
+    }
+
+    private void applyTodayPart(int idx, StatsHub.Part part) {
+        loading = false;
+        dimCards(false);
+        currentLoaded = part.data;
+        if (!todayDrawn.changed(StatsHub.KEYS[idx], part.sig)) return;
+        Loaded l = part.data;
+        switch (StatsHub.KEYS[idx]) {
+            case StatsHub.DAY:
+                navigator.updateToday(l.ov.distanceKm);
+                renderHeader(l);
+                renderTripCard(l.ov);
+                renderConsumptionCard(l.ov);
+                break;
+            case StatsHub.CHARGING:
+                renderChargingCard(l.chargeSummary, l.ov);
+                break;
+            case StatsHub.SESSIONS:
+                rebuildSessionFilterBar(l);
+                renderFilteredSessions(l);
+                break;
+            default:
+                renderContextualMap(l);
+        }
     }
 
     private LocalDate navMin(LocalDate today) {
@@ -543,28 +660,26 @@ public class DailyStatsView extends LinearLayout {
         return min.isBefore(gridStart) ? gridStart : min;
     }
 
+    /** Only for midnight: when the day changes, the calendar and the page
+     * move to the new day. Today's numbers come from the hub
+     * (partListener), not from this tick. */
     private void onLiveTick() {
         if (!isShown() || selected == null) return;
-        String todayStr = DailyStatsProvider.todayDateStr();
-        LocalDate today = LocalDate.parse(todayStr);
-        if (lastLoadedToday != null && !lastLoadedToday.equals(today)) {
-            lastLoadedToday = today;
-            refresh();
-            return;
-        }
-        lastLoadedToday = today;
-        if (period != Period.DAY || !selected.equals(today) || loading) return;
-        loadAndShow();
+        LocalDate today = LocalDate.parse(DailyStatsProvider.todayDateStr());
+        boolean newDay = knownToday != null && !knownToday.equals(today);
+        knownToday = today;
+        if (newDay) refresh();
     }
 
-    private LocalDate lastLoadedToday;
+    /** The day that was "today" at the last tick or render. */
+    private LocalDate knownToday;
 
     private StatsCalendar.Grain grain() { return toGrain(period); }
 
     private void render() {
         if (selected == null) return;
         LocalDate today = LocalDate.parse(DailyStatsProvider.todayDateStr());
-        lastLoadedToday = today;
+        knownToday = today;
         LocalDate min = navMin(today);
         StatsCalendar.Grain g = grain();
 
@@ -572,7 +687,7 @@ public class DailyStatsView extends LinearLayout {
         setNavEnabled(navPrevBtn, StatsCalendar.canStep(selected, g, -1, min, today));
         setNavEnabled(navNextBtn, StatsCalendar.canStep(selected, g, +1, min, today));
 
-        loadAndShow();
+        if (showsToday()) showToday(); else loadAndShow();
     }
 
     private static void setNavEnabled(TextView b, boolean on) {
@@ -649,6 +764,18 @@ public class DailyStatsView extends LinearLayout {
 
     private void renderLoaded(Loaded l) {
         DailyStatsProvider.DayOverview totals = l.totals();
+        renderHeader(l);
+        renderTripCard(totals);
+        renderConsumptionCard(totals);
+        renderChargingCard(l.chargeSummary, totals);
+
+        rebuildSessionFilterBar(l);
+        renderFilteredSessions(l);
+        renderContextualMap(l);
+    }
+
+    private void renderHeader(Loaded l) {
+        DailyStatsProvider.DayOverview totals = l.totals();
         if (l.po != null) {
             navDateLabel.setText(l.po.periodLabel);
         } else if (totals.displayDate != null && !totals.displayDate.isEmpty()) {
@@ -657,14 +784,6 @@ public class DailyStatsView extends LinearLayout {
         } else {
             navDateLabel.setText("");
         }
-
-        renderTripCard(totals);
-        renderConsumptionCard(totals);
-        renderChargingCard(l.chargeSummary, totals);
-
-        rebuildSessionFilterBar(l);
-        renderFilteredSessions(l);
-        renderContextualMap(l);
     }
 
     // ---- Card 1: Driving ----

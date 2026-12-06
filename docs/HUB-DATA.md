@@ -196,6 +196,27 @@ car drove again inside the 75 s Park grace), `charge.completed`, `charge.cost_up
 `diary.changed`, `toll.changed` (a toll passage or booth was found or
 edited), `parking_cost.changed` (a parking price was saved or cleared).
 
+### Today's Stats page (`StatsHub`), only while the Stats page is on the screen
+
+| Key | What | Update |
+|---|---|---|
+| `stats.today.day` | today's totals: km, time, speeds, energy, battery, height; the header, the Driving card and the Consumption card | when one of these numbers changes |
+| `stats.today.charging` | today's charging summary; the Charging card | when a charge changes |
+| `stats.today.sessions` | today's trips, charges, Valet stays and parking prices; the sessions list | when a session or a price changes |
+| `stats.today.map` | today's routes and charge places; the map | when a route gets a point or a charge place changes |
+
+These keys are a copy for the screen, not a second count. `car.db` is the
+only truth. One function reads it (`DailyStatsView.loadToday`, the same load
+every other day uses), and the keys carry its result; nothing else writes
+them. The read runs on `StatsHub`'s own thread, on each `telemetry.tick` and
+on each event that changes a trip, a charge or a cost, and only while the
+page is on the screen. The hub sends a key only when its value changed, so
+each card is drawn again only when its own data changed. Each value is a
+`StatsHub.Part`: equal when the data of its part is equal.
+
+Other days and the Week / Month / Year views do not use the hub: the page
+reads them from `car.db` once, and again when an edit event arrives.
+
 ### Speed limit (`SpeedLimitHub`), only with "Detect tolls via OpenStreetMap" on
 
 | Key | What | Update |
