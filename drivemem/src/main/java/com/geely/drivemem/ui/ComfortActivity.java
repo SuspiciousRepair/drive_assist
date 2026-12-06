@@ -84,7 +84,6 @@ public class ComfortActivity extends Activity {
     private boolean lastPanelAvailable = false;
     private String currentPayload = "";
     private String shownPayload = null;   // the card actually on screen (null = none)
-    private int dismissedHash = 0;   // hash of the dismissed card (persisted; local, no broker)
     // comfort ruler: the on-screen scale + the step logic
     private ComfortRuler comfortRuler;
     private TextView bigOutside;
@@ -303,7 +302,6 @@ public class ComfortActivity extends Activity {
         eqAvailable = OemSound.intent(this) != null;
         skylineEnabledAtBuild = Prefs.getSkylineEnabled(this);
         skylineSeedAtBuild = Prefs.getSkylineSeed(this, com.geely.drivemem.art.Skyline.DEFAULT_SEED);
-        dismissedHash = Prefs.getPanelDismissed(this);   // the dismissal survives a restart
         // BORROWED, not owned: the ruler belongs to the process now, so an MQTT
         // tap works with this screen closed. See ComfortHub.
         comfortRuler = ComfortHub.get(this);
@@ -3504,15 +3502,19 @@ public class ComfortActivity extends Activity {
         String s = (payload == null) ? "" : payload.trim();
         currentPayload = s;
         boolean empty = s.isEmpty() || s.equals("{}");
-        // show only if there IS content AND it was NOT dismissed (a local
-        // comparison, without depending on the broker to clear it). Different
-        // content => it comes back.
-        boolean has = ComfortCardVisibility.showPanelCard(empty, s.hashCode() == dismissedHash,
+        // Show only if there IS content AND this panel has not been dismissed.
+        // Dismissal matches by panel identity (PanelState.dismissKey), so live
+        // refreshes of a dismissed card (new camera image URL, token, timestamp
+        // or wait time) stay dismissed until HA clears the panel or pushes a
+        // different one.
+        boolean has = ComfortCardVisibility.showPanelCard(empty, PanelState.isDismissed(s),
             ValetSession.isActive(this));
         if (has) {
             // THE CARD ALREADY UP DOES NOT ARRIVE AGAIN — HA republishing an
             // unchanged payload (or this screen resuming) must not reload it.
-            if (panelCard.getVisibility() == View.VISIBLE && s.equals(shownPayload)) return;
+            if (panelCard.getVisibility() == View.VISIBLE && s.equals(shownPayload)) {
+                return;
+            }
             shownPayload = s;
             card.setCardHtml(s);
         } else {
@@ -3527,19 +3529,22 @@ public class ComfortActivity extends Activity {
         }
     }
 
-    // X: dismisses the current card. Entirely OFF-LINE — it stores the hash
-    // in SharedPreferences; it only comes back when the content changes. It
-    // does not depend on the broker (neither the retained payload nor a
-    // reconnect brings it back).
+    // X: dismisses the current card by its panel identity (persisted locally so
+    // live refreshes, retained replays, and restarts do not bring it back) and
+    // notifies HA on drivemem/<vin>/panel/dismissed when connected.
     private void dismissCard() {
-        dismissedHash = currentPayload.hashCode();
-        Prefs.setPanelDismissed(this, dismissedHash);
+        PanelState.dismiss(currentPayload);
         closeCard();
     }
 
     private void closeCard() {
         shownPayload = null;   // nothing on screen: the next card enters for real
-        if (!lastPanelAvailable) return;
+        if (card != null) {
+            card.clear();
+        }
+        if (!lastPanelAvailable) {
+            return;
+        }
         lastPanelAvailable = false;
         panelCard.setVisibility(View.GONE);
         repackColumns();

@@ -123,6 +123,10 @@ public class MqttReporter {
     // DISPLAY ONLY — it does not control the car — so it stays OUTSIDE the
     // command lock.
     static final String PANEL_TOPIC = BASE_TOPIC + "/panel";
+    // app -> HA, NEVER retained: driver tapped X on the context panel, so an
+    // automation refreshing a live card (e.g. ferry camera) can stop polling
+    // and clear PANEL_TOPIC. Dismissal still works locally when offline.
+    static final String PANEL_DISMISSED_TOPIC = BASE_TOPIC + "/panel/dismissed";
     // HA -> app, retained: "is the gate worth offering right now?"
     static final String GATE_AVAIL_TOPIC = BASE_TOPIC + "/gate/available";
     // app -> HA, NEVER retained: "I just (re)connected — please re-check right
@@ -204,6 +208,7 @@ public class MqttReporter {
     private static final int MSG_GATE_AVAIL  = 4;
     private static final int MSG_GATE_TOGGLE = 14;
     private static final int MSG_HA_ACTION   = 22;
+    private static final int MSG_PANEL_DISMISSED = 23;
     private static final int MSG_CMD_LIMIT  = 5;  // no
     private static final int MSG_CMD_CHARGE = 6;  // no
     private static final int MSG_CMD_LIGHT  = 7;  // no
@@ -300,6 +305,8 @@ public class MqttReporter {
         GateState.setSender(gateSender);
         haSender = payload -> h.obtainMessage(MSG_HA_ACTION, payload).sendToTarget();
         com.geely.drivemem.state.HaAction.setSender(haSender);
+        panelDismissSender = panelId -> h.obtainMessage(MSG_PANEL_DISMISSED, panelId).sendToTarget();
+        PanelState.setDismissSender(panelDismissSender);
         // Republish the instant the CAR changes charging/park state, not
         // just on the next tick — otherwise a change the car made on its
         // own (native menu, cable unplugged) reads stale in HA for up to a
@@ -322,6 +329,7 @@ public class MqttReporter {
 
     private final GateState.Sender gateSender;
     private final com.geely.drivemem.state.HaAction.Sender haSender;
+    private final PanelState.DismissSender panelDismissSender;
     private final EntityBus.Listener chargingListener;
     private final EntityBus.Listener parkListener;
     private final EntityBus.Listener chargeCompletedListener;
@@ -482,6 +490,13 @@ public class MqttReporter {
                     else {
                         Log.w(TAG, "ha action " + m.obj + ": no broker");
                         com.geely.drivemem.state.HaAction.notSent();
+                    }
+                    break;
+                case MSG_PANEL_DISMISSED:
+                    // Best-effort, not retained: local dismissal already succeeded;
+                    // tell HA so live-refresh automations can stop polling.
+                    if (ensureConnected()) {
+                        pub(PANEL_DISMISSED_TOPIC, (String) m.obj, false, 1);
                     }
                     break;
                 case MSG_GATE_STATE:  GateState.setState((String) m.obj); break;
@@ -1396,6 +1411,7 @@ public class MqttReporter {
         GateState.setConnected(false);
         GateState.clearSender(gateSender);
         com.geely.drivemem.state.HaAction.clearSender(haSender);
+        PanelState.clearDismissSender(panelDismissSender);
         EntityBus.unsubscribe("car.is_charging", chargingListener);
         EntityBus.unsubscribe("car.park_mode", parkListener);
         EntityBus.unsubscribe("charge.completed", chargeCompletedListener);

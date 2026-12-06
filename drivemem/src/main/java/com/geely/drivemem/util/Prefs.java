@@ -268,8 +268,11 @@ public final class Prefs {
      * tile) and draw them in the theme's text colours instead. Off by default. */
     public static boolean getCardGrayscale(Context ctx) { return file(ctx).getBoolean("card_grayscale", false); }
     public static void setCardGrayscale(Context ctx, boolean v) { file(ctx).edit().putBoolean("card_grayscale", v).apply(); }
-    public static int getPanelDismissed(Context ctx) { return file(ctx).getInt("panel_dismissed", 0); }
-    public static void setPanelDismissed(Context ctx, int v) { file(ctx).edit().putInt("panel_dismissed", v).apply(); }
+    public static final String KEY_PANEL_DISMISSED = "panel_dismissed_key";
+    public static String getPanelDismissedKey(Context ctx) { return file(ctx).getString(KEY_PANEL_DISMISSED, ""); }
+    public static void setPanelDismissedKey(Context ctx, String v) {
+        file(ctx).edit().putString(KEY_PANEL_DISMISSED, v == null ? "" : v).apply();
+    }
 
     // --- Doors / windows ---
     public static final String KEY_WINDOW_ON_DOOR = "window_on_door";
@@ -656,7 +659,8 @@ public final class Prefs {
         KEY_CLUSTER_LIMIT_SHOWN,   // state of this car now: our text is on the cluster
         "update_later_vc", "update_later_vc_modehelper",
         "db_migrated_v1",
-        "panel_dismissed",
+        "panel_dismissed",                       // legacy int hash; an old install may hold it
+        KEY_PANEL_DISMISSED,
         "drive_card_dismissed_trip",             // no longer written (the drive card's × is gone); an old install may hold it
         KEY_PHONE_TOKEN,                         // a credential: phones scan again after a restore
         KEY_SECURITY_PIN_HASH, KEY_SECURITY_PIN_SALT,

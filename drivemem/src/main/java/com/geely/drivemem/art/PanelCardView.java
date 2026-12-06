@@ -62,6 +62,17 @@ public class PanelCardView extends WebView {
         render();
     }
 
+    /** Unloads the active document when the card is hidden so remote images
+     * or streams do not keep running behind a dismissed card. */
+    public void clear() {
+        if (lastDoc == null) {
+            return;
+        }
+        lastDoc = null;
+        bodyHtml = "";
+        loadUrl("about:blank");
+    }
+
     private void render() {
         String doc = "<!doctype html><html><head>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
