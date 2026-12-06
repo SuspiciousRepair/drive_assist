@@ -60,6 +60,10 @@ public final class TelemetryClipsSection extends LinearLayout {
     private final Activity activity;
     private final Runnable onRefresh;
     private final Runnable modeRecheck;
+    /** Jolt calibration counts, read off the UI thread; null until read. */
+    private volatile JoltFeedback.Stats joltStats;
+    /** Place of the calibration line inside the (i) dialog text. */
+    private static final String JOLT_STATS_MARK = "\u0000";
 
     public TelemetryClipsSection(Activity activity, Runnable onRefresh) {
         super(activity);
@@ -194,11 +198,42 @@ public final class TelemetryClipsSection extends LinearLayout {
     }
 
     private void showModesInfoDialog() {
+        // Every explanation of the page lives here, so the cards hold only
+        // controls and live data. The modes text already covers Park monitoring.
+        Context c = activity;
+        int bufS = Prefs.getDashcamBufferSec(c) >= 10 ? BUFFER_PRESETS_S[1] : BUFFER_PRESETS_S[0];
+        StringBuilder msg = new StringBuilder(c.getString(R.string.clips_modes_info_body));
+        if (ImuHub.hasSensor(c)) {
+            appendInfo(msg, R.string.clips_trigger_impact, c.getString(R.string.cfg_diary_jolt_hint));
+            msg.append(JOLT_STATS_MARK);
+        }
+        appendInfo(msg, R.string.clips_trigger_brake, c.getString(R.string.clips_trigger_brake_hint));
+        appendInfo(msg, R.string.clips_trigger_manual, c.getString(R.string.clips_trigger_manual_hint));
+        appendInfo(msg, R.string.clips_buffer_label, c.getString(R.string.clips_buffer_hint, bufS));
+        CharSequence text = msg;
+        JoltFeedback.Stats js = joltStats;
+        if (js != null && js.total() > 0) {
+            int at = msg.indexOf(JOLT_STATS_MARK);
+            SpannableStringBuilder sb = new SpannableStringBuilder(msg);
+            sb.replace(at, at + JOLT_STATS_MARK.length(), new SpannableStringBuilder(" ").append(CarDiaryView.fill(
+                c.getString(R.string.cfg_diary_jolt_fb_summary,
+                    js.dismissedCount, CarDiaryView.MARK_1, js.loggedCount),
+                Style.valueWithUnit(String.format(Locale.getDefault(), "%.2f", js.maxDismissedG),
+                    null, "g", Style.UNIT_SCALE_ROW))));
+            text = sb;
+        } else {
+            int at = msg.indexOf(JOLT_STATS_MARK);
+            if (at >= 0) msg.delete(at, at + JOLT_STATS_MARK.length());
+        }
         new AlertDialog.Builder(activity)
-            .setTitle(R.string.clips_modes_info_title)
-            .setMessage(R.string.clips_modes_info_body)
+            .setTitle(R.string.cfg_nav_clips)
+            .setMessage(text)
             .setPositiveButton(android.R.string.ok, null)
             .show();
+    }
+
+    private void appendInfo(StringBuilder msg, int nameRes, String text) {
+        msg.append("\n\n").append(activity.getString(nameRes)).append(" — ").append(text);
     }
 
     // ---- Card 2: Event triggers (consolidated from Maintenance) ----
@@ -232,33 +267,14 @@ public final class TelemetryClipsSection extends LinearLayout {
                 TextView warn = ConfigCards.hint(c, c.getString(R.string.clips_trigger_impact_off_warn));
                 warn.setTextColor(Style.WARN);
                 card.addView(warn);
-            } else {
-                card.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_hint)));
             }
 
-            // Live calibration feedback summary from Car Diary verdicts
-            final LinearLayout fbBox = new LinearLayout(c);
-            fbBox.setOrientation(VERTICAL);
-            card.addView(fbBox);
-            new Thread(() -> {
-                JoltFeedback.Stats st = JoltFeedback.readStats(c);
-                post(() -> {
-                    fbBox.removeAllViews();
-                    if (st.total() == 0) return;
-                    TextView summary = ConfigCards.hint(c, null);
-                    summary.setText(CarDiaryView.fill(
-                        c.getString(R.string.cfg_diary_jolt_fb_summary,
-                            st.dismissedCount, CarDiaryView.MARK_1, st.loggedCount),
-                        Style.valueWithUnit(String.format(Locale.getDefault(), "%.2f", st.maxDismissedG),
-                            null, "g", Style.UNIT_SCALE_ROW)));
-                    fbBox.addView(summary);
-                });
-            }, "jolt-fb-clips").start();
+            // Calibration feedback from Car Diary verdicts: read here, shown in the (i) dialog.
+            new Thread(() -> joltStats = JoltFeedback.readStats(c), "jolt-fb-clips").start();
         }
 
         card.addView(Style.toggleRow(activity, c.getString(R.string.clips_trigger_brake),
             Prefs.getDashcamBrakeTrigger(c), enabled -> Prefs.setDashcamBrakeTrigger(c, enabled)));
-        card.addView(ConfigCards.hint(c, c.getString(R.string.clips_trigger_brake_hint)));
 
         // Movement while parked is a trigger too.
         LinearLayout parkRow = Style.toggleRow(activity, c.getString(R.string.cfg_park_monitor_label),
@@ -271,11 +287,9 @@ public final class TelemetryClipsSection extends LinearLayout {
             });
         if ("off".equals(mode)) parkRow.setAlpha(0.55f);
         card.addView(parkRow);
-        card.addView(ConfigCards.hint(c, c.getString(R.string.clips_park_awake_note)));
 
         card.addView(Style.toggleRow(activity, c.getString(R.string.clips_trigger_manual),
             Prefs.getDashcamManualBtn(c), enabled -> Prefs.setDashcamManualBtn(c, enabled)));
-        card.addView(ConfigCards.hint(c, c.getString(R.string.clips_trigger_manual_hint)));
 
         addBufferRows(card, mode);
         return card;
@@ -299,7 +313,6 @@ public final class TelemetryClipsSection extends LinearLayout {
                 refresh();
             } : null;
             card.addView(ConfigCards.stepRow(c, c.getString(R.string.clips_buffer_label), valBox, down, up));
-            card.addView(ConfigCards.hint(c, c.getString(R.string.clips_buffer_hint, BUFFER_PRESETS_S[idx])));
         }
     }
 

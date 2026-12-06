@@ -269,7 +269,6 @@
     <string name="clips_trigger_brake_hint">Por encima de 15 km/h, guarda un clip ante parada de emergencia ESC o frenada brusca con el pedal.</string>
     <string name="clips_trigger_manual">Botón grabar cámara</string>
     <string name="clips_trigger_manual_hint">Muestra un botón Iniciar / Detener grabación en el panel flotante. Se protegen automáticamente.</string>
-    <string name="clips_park_awake_note">Funciona solo con el coche despierto (encendido, cargando o Modo Estacionamiento). Al suspenderse, las cámaras se apagan.</string>
     <string name="clips_storage_limit_label">Límite de espacio</string>
     <string name="clips_usb_held_count">Copiar protegidos a USB (%1$d)</string>
     <string name="clips_filter_all">Todos (%1$d)</string>
