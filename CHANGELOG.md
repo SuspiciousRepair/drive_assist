@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- **Darkest mode on a finger gesture (Config → Gestures).** A tap, a pinch
+  or a swipe can now make the screen dark at once, on any screen, at any
+  hour. The Darkest mode switch does not need to be on. A touch or a gear
+  change brings the light back; make the gesture again for dark again.
+
 ### Fixed
 - **The Stats page no longer rebuilds itself each 30 seconds.** On today's
   page, each car reading built all the cards, the list and the map again:

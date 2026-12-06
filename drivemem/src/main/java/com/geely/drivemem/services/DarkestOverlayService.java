@@ -37,9 +37,14 @@ import android.view.WindowManager;
  *
  * The car's own system bars sit above application overlays, so they get the
  * backlight floor only. Runs while Darkest mode and "On every screen" are
- * both on (ensureAll, Config); stops itself otherwise. */
+ * both on (ensureAll, Config); stops itself otherwise.
+ *
+ * The Darkest mode gesture (GestureActions.DARKEST) also starts it, with
+ * ACTION_TRY, whatever the two switches say. Then it only dims at once: its
+ * ExtraDark has no hours and no quiet time (ExtraDark.runs), and the service
+ * stops itself when the light comes back. */
 public final class DarkestOverlayService extends Service {
-    /** startService action: Config's Try button, dim now. */
+    /** startService action: Config's Try button or the gesture, dim now. */
     public static final String ACTION_TRY = "com.geely.drivemem.DARKEST_TRY";
 
     private static final String CH = "drivemem_darkest";
@@ -50,7 +55,12 @@ public final class DarkestOverlayService extends Service {
     private View view;
     private WindowManager.LayoutParams lp;
     private ExtraDark dark;
-    private boolean destroyed, granting, pendingTry;
+    private boolean destroyed, granting, pendingTry, dimmedNow;
+
+    /** The two switches want this service all the time. */
+    private boolean wanted() {
+        return Prefs.getExtraDark(this) && Prefs.getExtraDarkGlobal(this);
+    }
 
     /** Starts or stops the service to match the two switches. */
     public static void sync(Context ctx) {
@@ -69,12 +79,14 @@ public final class DarkestOverlayService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         ensureForeground();   // first, always: see OverlayService
-        if (!Prefs.getExtraDark(this) || !Prefs.getExtraDarkGlobal(this)) { stopSelf(); return START_NOT_STICKY; }
         if (intent != null && ACTION_TRY.equals(intent.getAction())) pendingTry = true;
-        if (!Settings.canDrawOverlays(this)) { requestGrantThenShow(); return START_STICKY; }
+        // Without the switches it lives only for a dim asked for now.
+        if (!wanted() && !pendingTry && !dimmedNow) { stopSelf(); return START_NOT_STICKY; }
+        final int mode = wanted() ? START_STICKY : START_NOT_STICKY;
+        if (!Settings.canDrawOverlays(this)) { requestGrantThenShow(); return mode; }
         if (view == null) show();
         takeTry();
-        return START_STICKY;
+        return mode;
     }
 
     private void takeTry() {
@@ -131,6 +143,10 @@ public final class DarkestOverlayService extends Service {
 
     /** ExtraDark.Target: the window's two shapes (see the class comment). */
     private void apply(boolean dimmed) {
+        final boolean was = dimmedNow;
+        dimmedNow = dimmed;
+        // A dim from the gesture is over and the switches are off: nothing left to do.
+        if (was && !dimmed && !destroyed && !wanted()) handler.post(this::stopSelf);
         if (dimmed) {
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
             lp.height = WindowManager.LayoutParams.MATCH_PARENT;

@@ -394,9 +394,14 @@ Set them in **Config → Gestures**:
 - A swipe setting is one of: **Temperature** (the car's temperature, 1 °C a
   swipe), **Comfort ruler** (one mark warmer or cooler), **Fan** (one level
   a swipe), **Volume**, **Screen brightness** (the car's own setting, one
-  step a swipe), **Next / previous song** (right or up is the next
-  song), the swap with CarPlay or Android Auto (the same both ways),
-  **Home Assistant 1** to **4**, or nothing.
+  step a swipe), **Darkest mode** (the same both ways), **Next / previous
+  song** (right or up is the next song), the swap with CarPlay or Android
+  Auto (the same both ways), **Home Assistant 1** to **4**, or nothing.
+- **Darkest mode** on a gesture makes the screen dark at once, on any
+  screen, at any hour and in any gear. The Darkest mode switch does not
+  need to be on. A touch or a gear change brings the light back. Make the
+  gesture again to make it dark again. It uses the Darkness you set in
+  **Config → Look**.
 - **Home Assistant 1** to **4** do nothing in the car. The car tells Home
   Assistant, and an automation there does the work (lights, a door). A tap,
   a pinch and a Climate card button can use them too. They show only with
@@ -408,7 +413,7 @@ Set them in **Config → Gestures**:
   fingers on a Drive Assist screen is a gesture and does not reach the
   buttons under it.
 - A tap or a pinch runs one action: recirculation, the rear defroster, the window purge, climate off, Turbo,
-  Regen, AVAS mute, a dashcam clip, play / pause, swap with CarPlay or
+  Regen, AVAS mute, a dashcam clip, play / pause, Darkest mode, swap with CarPlay or
   Android Auto, open CarPlay or Android Auto, open Drive Assist, Back, the
   garage gate, Home Assistant 1 to 4, or nothing. Back goes one screen back
   on Drive Assist screens, and does nothing on the main page. The garage
@@ -466,6 +471,8 @@ Set them in **Config → Gestures**:
   Darkness makes it even darker: 0 % is the lowest light only, 100 %
   turns the screen off (70 % by default). Turn on **On every screen** to
   darken every app, not only the Dashboard. Its Try button shows it at once.
+  A finger gesture can also turn it on at once: see
+  [Finger gestures](#finger-gestures).
 - **Car app translations** (Config → Integrations): better text for the car's
   own Energy, Wi-Fi, Settings and Permissions apps. The car's files are not changed; Remove
   or Cleanup takes it away. Install and Remove wait for Park.

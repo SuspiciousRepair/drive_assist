@@ -142,6 +142,7 @@ public final class TelemetryGesturesSection extends LinearLayout {
             case GestureActions.PLAY_PAUSE: return a.getString(R.string.gesture_act_play_pause);
             case GestureActions.GATE: return a.getString(R.string.gesture_act_gate);
             case GestureActions.BACK: return a.getString(R.string.gesture_act_back);
+            case GestureActions.DARKEST: return a.getString(R.string.cfg_extra_dark_label);
             case GestureActions.SWAP: return a.getString(R.string.gesture_act_swap,
                 com.geely.drivemem.state.CarplayState.phoneName(a));
             case GestureActions.REAR_DEFROST: return a.getString(R.string.gesture_act_rear_defrost);

@@ -100,6 +100,15 @@ public class GestureActionsTest {
 
     /** icon() falls to the "climate off" X for an id it does not know: a new
      * button action with no icon of its own would show that X. */
+    // The Darkest mode gesture: the Dashboard's own dim only there, and only
+    // while the window over every app is not the one in use. Never both.
+    @Test public void theDarkestGestureUsesOneDimOnly() {
+        assertTrue(GestureActions.darkestOnDashboard(true, false));
+        assertFalse(GestureActions.darkestOnDashboard(true, true));
+        assertFalse(GestureActions.darkestOnDashboard(false, false));
+        assertFalse(GestureActions.darkestOnDashboard(false, true));
+    }
+
     @Test public void everyButtonActionHasItsOwnIcon() {
         java.util.Set<Integer> seen = new java.util.HashSet<>();
         for (String a : GestureActions.BUTTONS) {

@@ -3738,6 +3738,9 @@ public class ComfortActivity extends Activity {
         takeTryDarkest(i);
     }
 
+    /** The Darkest mode gesture (GestureActions.DARKEST): dim now. */
+    public void darkestNow() { extraDark.tryNow(); }
+
     /** Reads the Try extra once, then drops it, so a later recreate() (theme
      * change) does not dim again. */
     private void takeTryDarkest(Intent i) {
