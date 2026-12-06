@@ -40,8 +40,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Dashcam config & clips panel — 3-mode selector (Off / Events / Continuous),
- * event triggers, Park awake caveat, storage limit stepper, and labeled clip rows.
+/** Dashcam config & clips panel. Left column, two cards: "Dashcam" (mode,
+ * live status, storage limit and usage) and "Event triggers" (what saves a
+ * clip, and how long the clip is). Right column: the clip list and its
+ * actions.
  *
  * Rebuilt on every entry rather than cached: the recorder runs in modehelper
  * and can close or evict segments at any moment. */
@@ -81,16 +83,15 @@ public final class TelemetryClipsSection extends LinearLayout {
         String mode = Clips.shownMode(activity);
         Clips.Status st = Clips.recorderStatus(activity);
 
-        ConfigCards.add(leftCol, buildDashcamCard(mode, st));
+        ConfigCards.add(leftCol, buildDashcamCard(mode, st, clips));
         ConfigCards.add(leftCol, buildTriggersCard(mode));
-        ConfigCards.add(leftCol, buildStorageCard(mode, clips));
 
         addClipList(rightCol, clips);
     }
 
-    // ---- Card 1: Dashcam mode + (i) dialog + live status + buffer window ----
+    // ---- Card 1: Dashcam mode + (i) dialog + live status + storage ----
 
-    private LinearLayout buildDashcamCard(String mode, Clips.Status st) {
+    private LinearLayout buildDashcamCard(String mode, Clips.Status st, List<Clips.Clip> clips) {
         Context c = activity;
         LinearLayout card = ConfigCards.card(c, null);
 
@@ -130,24 +131,7 @@ public final class TelemetryClipsSection extends LinearLayout {
         // Live recorder status indicator
         card.addView(statusRow(mode, st));
 
-        // Clip buffer window (Events mode): hardcoded ±6 s or ±10 s
-        if ("events".equals(mode)) {
-            int bufS = Prefs.getDashcamBufferSec(c);
-            int idx = bufS >= 10 ? 1 : 0;
-            CharSequence valText = Style.valueWithUnit("± " + BUFFER_PRESETS_S[idx],
-                Style.TEXT, "s", Style.UNIT_SCALE_ROW);
-            TextView valBox = ConfigCards.valueBox(c, valText, false);
-            Runnable down = idx > 0 ? () -> {
-                DashEvents.setBufferSec(activity, BUFFER_PRESETS_S[idx - 1]);
-                refresh();
-            } : null;
-            Runnable up = idx < BUFFER_PRESETS_S.length - 1 ? () -> {
-                DashEvents.setBufferSec(activity, BUFFER_PRESETS_S[idx + 1]);
-                refresh();
-            } : null;
-            card.addView(ConfigCards.stepRow(c, c.getString(R.string.clips_buffer_label), valBox, down, up));
-            card.addView(ConfigCards.hint(c, c.getString(R.string.clips_buffer_hint, BUFFER_PRESETS_S[idx])));
-        }
+        addStorageRows(card, clips);
         return card;
     }
 
@@ -276,19 +260,7 @@ public final class TelemetryClipsSection extends LinearLayout {
             Prefs.getDashcamBrakeTrigger(c), enabled -> Prefs.setDashcamBrakeTrigger(c, enabled)));
         card.addView(ConfigCards.hint(c, c.getString(R.string.clips_trigger_brake_hint)));
 
-        card.addView(Style.toggleRow(activity, c.getString(R.string.clips_trigger_manual),
-            Prefs.getDashcamManualBtn(c), enabled -> Prefs.setDashcamManualBtn(c, enabled)));
-        card.addView(ConfigCards.hint(c, c.getString(R.string.clips_trigger_manual_hint)));
-
-        return card;
-    }
-
-    // ---- Card 3: Parking (with awake caveat) & Storage stepper + bar ----
-
-    private LinearLayout buildStorageCard(String mode, List<Clips.Clip> clips) {
-        Context c = activity;
-        LinearLayout card = ConfigCards.card(c, c.getString(R.string.clips_storage_title));
-
+        // Movement while parked is a trigger too.
         LinearLayout parkRow = Style.toggleRow(activity, c.getString(R.string.cfg_park_monitor_label),
             Prefs.getParkedMonitoring(c), enabled -> {
                 Prefs.setParkedMonitoring(c, enabled);
@@ -300,6 +272,41 @@ public final class TelemetryClipsSection extends LinearLayout {
         if ("off".equals(mode)) parkRow.setAlpha(0.55f);
         card.addView(parkRow);
         card.addView(ConfigCards.hint(c, c.getString(R.string.clips_park_awake_note)));
+
+        card.addView(Style.toggleRow(activity, c.getString(R.string.clips_trigger_manual),
+            Prefs.getDashcamManualBtn(c), enabled -> Prefs.setDashcamManualBtn(c, enabled)));
+        card.addView(ConfigCards.hint(c, c.getString(R.string.clips_trigger_manual_hint)));
+
+        addBufferRows(card, mode);
+        return card;
+    }
+
+    /** Clip window (Events mode): ±6 s or ±10 s around each automatic event. */
+    private void addBufferRows(LinearLayout card, String mode) {
+        Context c = activity;
+        if ("events".equals(mode)) {
+            int bufS = Prefs.getDashcamBufferSec(c);
+            int idx = bufS >= 10 ? 1 : 0;
+            CharSequence valText = Style.valueWithUnit("± " + BUFFER_PRESETS_S[idx],
+                Style.TEXT, "s", Style.UNIT_SCALE_ROW);
+            TextView valBox = ConfigCards.valueBox(c, valText, false);
+            Runnable down = idx > 0 ? () -> {
+                DashEvents.setBufferSec(activity, BUFFER_PRESETS_S[idx - 1]);
+                refresh();
+            } : null;
+            Runnable up = idx < BUFFER_PRESETS_S.length - 1 ? () -> {
+                DashEvents.setBufferSec(activity, BUFFER_PRESETS_S[idx + 1]);
+                refresh();
+            } : null;
+            card.addView(ConfigCards.stepRow(c, c.getString(R.string.clips_buffer_label), valBox, down, up));
+            card.addView(ConfigCards.hint(c, c.getString(R.string.clips_buffer_hint, BUFFER_PRESETS_S[idx])));
+        }
+    }
+
+    // ---- Storage limit stepper + usage bar (part of card 1) ----
+
+    private void addStorageRows(LinearLayout card, List<Clips.Clip> clips) {
+        Context c = activity;
 
         // Storage limit stepper row (replaces legacy EditText + Save)
         int limitGb = Prefs.getDashcamLimitGb(c);
@@ -343,26 +350,6 @@ public final class TelemetryClipsSection extends LinearLayout {
         card.addView(ConfigCards.hint(c, c.getString(R.string.clips_usage,
             clips.size(), Clips.mb(usedBytes), Clips.mb(heldBytes), Clips.mb(freeBytes))));
 
-        int heldCount = 0;
-        for (Clips.Clip x : clips) if (x.held && x.playable()) heldCount++;
-        String usbLabel = heldCount > 0
-            ? c.getString(R.string.clips_usb_held_count, heldCount)
-            : c.getString(R.string.clips_usb_held);
-        TextView heldUsb = Style.cardButton(activity, usbLabel, false, () -> {
-            List<Clips.Clip> held = new ArrayList<>();
-            for (Clips.Clip x : Clips.list(activity)) if (x.held && x.playable()) held.add(x);
-            if (held.isEmpty()) {
-                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.clips_usb_no_held), Toast.LENGTH_LONG).show();
-                return;
-            }
-            exportToUsb(activity, held);
-        });
-        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hLp.topMargin = Style.dp(c, 6);
-        heldUsb.setLayoutParams(hLp);
-        card.addView(heldUsb);
-        return card;
     }
 
     private void applyLimitGb(int gb) {
@@ -431,9 +418,16 @@ public final class TelemetryClipsSection extends LinearLayout {
 
     private void addClipList(LinearLayout rightCol, List<Clips.Clip> clips) {
         Context c = activity;
+        LinearLayout headRow = new LinearLayout(c);
+        headRow.setOrientation(HORIZONTAL);
+        headRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView listHeader = Style.header(c, c.getString(R.string.clips_list_header));
-        listHeader.setPadding(0, 0, 0, Style.dp(c, 6));
-        rightCol.addView(listHeader);
+        headRow.addView(listHeader, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        headRow.addView(heldUsbButton(clips));
+        LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hrLp.bottomMargin = Style.dp(c, 6);
+        rightCol.addView(headRow, hrLp);
 
         int nAll = clips.size(), nEvents = 0, nParked = 0, nHeld = 0, nDiary = 0;
         for (Clips.Clip x : clips) {
@@ -470,6 +464,26 @@ public final class TelemetryClipsSection extends LinearLayout {
             return;
         }
         for (Clips.Clip x : filtered) rightCol.addView(clipRow(activity, x));
+    }
+
+    /** "Copy held clips to USB": an action on the list, so it sits in the list header. */
+    private View heldUsbButton(List<Clips.Clip> clips) {
+        Context c = activity;
+        int heldCount = 0;
+        for (Clips.Clip x : clips) if (x.held && x.playable()) heldCount++;
+        String usbLabel = heldCount > 0
+            ? c.getString(R.string.clips_usb_held_count, heldCount)
+            : c.getString(R.string.clips_usb_held);
+        TextView heldUsb = Style.cardButton(activity, usbLabel, false, () -> {
+            List<Clips.Clip> held = new ArrayList<>();
+            for (Clips.Clip x : Clips.list(activity)) if (x.held && x.playable()) held.add(x);
+            if (held.isEmpty()) {
+                com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.clips_usb_no_held), Toast.LENGTH_LONG).show();
+                return;
+            }
+            exportToUsb(activity, held);
+        });
+        return heldUsb;
     }
 
     private View filterChip(String text, int filterId) {
