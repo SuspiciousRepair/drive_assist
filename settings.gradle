@@ -20,3 +20,7 @@ rootProject.name = "drive_assist"
 include ":drivemem"
 include ":owwprobe"
 project(":owwprobe").projectDir = file("probes/owwprobe")
+if (file("probes/visionprobe/build.gradle").exists()) {
+    include ":visionprobe"
+    project(":visionprobe").projectDir = file("probes/visionprobe")
+}

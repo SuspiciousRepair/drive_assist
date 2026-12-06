@@ -42,7 +42,7 @@ final class KeyframeMotion implements AutoCloseable {
     /** False: only the light is read, no motion is looked for. */
     private final boolean motionOn;
     private final LightSink light;
-    private final MotionGate gate = new MotionGate(WIDTH, HEIGHT);
+    private final MotionGate gate = MotionGate.withDvrZones(WIDTH, HEIGHT, true);
     private final MotionEventPolicy events = new MotionEventPolicy();
     private final byte[] gray = new byte[WIDTH * HEIGHT];
     private final Object lock = new Object();
@@ -184,8 +184,13 @@ final class KeyframeMotion implements AutoCloseable {
         if (++analysed == 1 || analysed % 300 == 0)
             Log.i(TAG, "motion: analysed " + analysed + " frames, last change " + r.changedPixels + " px");
         MotionEventPolicy.Result e = events.update(now, r.active);
-        if (e.started) listener.onEventStarted(r.changedPixels);
-        else if (e.active) listener.onEventActive();
+        if (e.started) {
+            if (r.edgeView >= 0 && r.edgeChangedPixels > 0) {
+                Log.i(TAG, "motion: car-edge activity on view " + r.edgeView
+                        + " (" + r.edgeChangedPixels + " px)");
+            }
+            listener.onEventStarted(r.changedPixels);
+        } else if (e.active) listener.onEventActive();
         if (e.finished) listener.onEventFinished();
     }
 

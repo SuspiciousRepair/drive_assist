@@ -1,17 +1,22 @@
 # Parked Monitoring and Resilient Background Operation
 
-Status (checked against the code 2026-11-29): partly built. This began as a
-research draft; the body below is still that draft. Built in `modehelper`:
-the default-off Park monitoring switch (`ParkedMonitorPolicy`, 30 s settle,
-wired in `ModeHelperService`), the motion gate (`KeyframeMotion`, `MotionGate`,
-`MotionEventPolicy`, `MotionStall`), the in-memory pre-roll (`PreRoll`) and
-`_park` clips written by `DashRecorder`. The second-consumer `dvr` analysis
+Status (updated 2026-12-06): partly built. This began as a research draft;
+the body below is still that draft. Built in `modehelper`: the default-off Park
+monitoring switch (`ParkedMonitorPolicy`, 30 s settle, wired in
+`ModeHelperService`), the motion gate (`KeyframeMotion`, `MotionGate`,
+`CarEdgeZones`, `MotionEventPolicy`, `MotionStall`), the in-memory pre-roll
+(`PreRoll`), and `_park` clips written by `DashRecorder`. Built in
+`probes/visionprobe/`: an offline `yolo11n.onnx` labeller (`LabelService`) with
+YOLO box decoding + NMS (`YoloDecoder`), per-camera proximity & car-edge
+contact zones (`CameraZones`, `ZoneTracker`), class-agnostic localized
+car-edge pixel-intrusion detection (`EdgeMotionMeter`), debug overlays
+(`ZoneOverlay`), and `_valet.mp4` support. The second-consumer `dvr` analysis
 tap in the body was dropped: motion now reads the dashcam's own key frames,
 so the "simultaneous consumer" questions below no longer apply. Still open:
-the CPU object classifier (none found in the code), a local-network alert
-for an event (none found), a 12 V cutoff and a maximum armed time for
-parking mode (none found in the parked-monitoring code), charging-session
-arming, and the energy and 12 V measurement. Deep sleep stays out of scope.
+promoting the offline `visionprobe` classifier into live parked alerts, a
+local-network alert for an event, a 12 V cutoff and a maximum armed time for
+parking mode, charging-session arming, and the energy and 12 V measurement.
+Deep sleep stays out of scope.
 
 Implementation note: a default-off **Park monitoring** switch
 is now wired through Drive Assist to the normal privileged helper. When enabled,
@@ -202,3 +207,83 @@ of reliable overnight or deep-sleep object detection:
 - No vehicle-control actions from detections.
 - No cloud account or mandatory upload.
 - No claim that this is a certified security system.
+
+## Per-camera proximity & car-edge contact fence (Option B)
+
+Because the EX2 `dvr` feed is a fixed-mount 2×2 fisheye composite (view `0`
+left mirror, `1` right mirror, `2` front grille, `3` rear tailgate), the
+vehicle's own bumpers, door sills, and wheel arches sit along a stable curved
+silhouette at the bottom of each rotated view.
+
+### Implemented design
+
+- **Normalized per-view geometry (`CameraZones` in `probes/visionprobe/`,
+  mirrored in `CarEdgeZones` in `modehelper/`):** 11-knot piecewise-linear
+  car-body silhouette curves `bodyY(view, u)` defined in active-view upright
+  coordinates `(u, v) ∈ [0, 1]²` (independent of YOLO letterbox padding, and
+  mapped with 180° rotation onto `modehelper`'s raw 480×200 `dvr` luma frames).
+- **Tight contact fence (`contact`, immediate 1-keyframe trigger):** catches
+  brief touches, grazes, bag brushes, or door dings that do not linger or trip
+  a shock sensor. Evaluates all human/rider/vehicle classes (`person`,
+  `bicycle`, `motorcycle`, `car`, `bus`, `truck`, rejecting low-confidence
+  full-frame ego-car wrap boxes) against the curved band hugging the body arc.
+- **Class-agnostic localized car-edge pixel intrusion (`EdgeMotionMeter`):**
+  divides each view's tight contact strip into 8 horizontal bins with
+  per-sample flicker learning (`NOISY = 100`) so a localized hand, bag, door
+  edge, or shopping cart fires immediately even when extreme fisheye warp
+  lowers YOLO confidence, while wind-blown foliage and whole-frame exposure
+  jumps are suppressed.
+- **Outer proximity band (`proximity`, dwell-filtered `>= 2` keyframes):**
+  checks `person` foot anchors (`bottom-center`) across consecutive keyframes
+  to reject casual passersby while flagging someone lingering too close.
+- **Valet clips (`_valet.mp4`) & moving-car guard:** `LabelService` scans both
+  `dash_*_park.mp4` and `dash_*_valet.mp4` and checks multi-view outer-scene
+  change (`EdgeMotionMeter.isCarMoving`) across all four cameras per keyframe;
+  when the vehicle itself is rolling or turning, raw pixel-diff intrusion is
+  suppressed so driving motion does not false-trigger.
+- **Lightweight `modehelper` awareness:** `KeyframeMotion` constructs
+  `MotionGate.withDvrZones(480, 200, true)` using a precomputed `byte[]` mask
+  to skip static ego-car body pixels (headlight/cloud reflections on bumper,
+  doors, and plate recess) and report peak per-view car-edge change counts
+  (`edgeView`, `edgeChangedPixels`) with zero extra runtime CPU cost.
+
+### Offline validation findings
+
+Auditing `yolo11n.onnx` + `YoloDecoder` + `CameraZones` across 55 saved real
+EX2 parked shots spanning all four cameras (`v0` left: 5, `v1` right: 4, `v2`
+front: 14, `v3` rear: 32) gave:
+
+- **27 `none`, 11 `proximity`, 17 `contact`**: distant driveway/gate walkers
+  and adjacent-bay vehicles stayed `none`; bay walk-bys landed in `proximity`
+  (without empty-corner false `contact` on diagonally tilted fisheye boxes);
+  close bumper/door/charge-port approaches landed cleanly in `contact`.
+- **Edge cases identified and addressed:**
+  - Low-confidence full-frame `car` boxes wrapping our own visible fender in
+    tight parking garages were eliminated by rejecting `car`/`bus`/`truck`
+    boxes spanning `>= 88%` width down to `v2 >= 0.94` below `0.70` score.
+  - Low-light YOLO `person` hallucinations on static background objects near
+    dark rear corners appeared in single-frame offline audits; on multi-frame
+    clips, real-car logging should verify how often static background boxes
+    recur and whether static-box suppression across keyframes is warranted.
+
+### Next car-test criteria
+
+1. Build and install updated `visionprobe` (`probes/visionprobe/build-visionprobe.sh`
+   and `install-visionprobe.sh`) on the head unit; run across several normal
+   parked sessions and at least one valet session (`_valet.mp4`).
+2. Visually audit overlay `shots/` and `labels.jsonl` telemetry (`zone`,
+   `zone_reason`, `zone_class`, `dwell_frames`, `edge_motion`, `edge_peak_bin`,
+   `moving_keyframes`) across daylight, night, rain, and tight parking bays:
+   - Deliberate close approach / light touch / bag brush against each side
+     must register `contact` on the first keyframe (`contact_box`,
+     `contact_edge_motion`, or `contact_edge_intrusion`).
+   - Casual passersby walking past front, rear, or adjacent bay must remain
+     `none` (or `proximity` only when lingering `>= 2 s`).
+   - Driving segments inside `_valet.mp4` must show `moving_keyframes > 0`
+     with zero raw pixel-diff false triggers, while stationary valet touches
+     still register `contact`.
+3. Verify on-device `infer_ms` and `fill_ms` remain within the existing CPU
+   budget and check `ModeHelper` logs for `car-edge activity on view X` on
+   real parked motion events without regressing clip recording or recall.
+4. Track low-light static background false positives over a multi-night soak
+   before wiring any user-facing notification or MQTT alert.
