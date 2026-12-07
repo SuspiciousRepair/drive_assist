@@ -28,13 +28,13 @@ public final class AdbGate {
     // Privileged Wi-Fi network (SSID) where modehelper keeps ADB open indefinitely
     // and holds a partial WakeLock to prevent head unit suspend during development.
     public static final String KEY_TRUSTED_SSID = "adb_trusted_ssid";
-    public static final String DEFAULT_TRUSTED_SSID = "car";
+    /** Opt-in: empty by default so no generic Wi-Fi name automatically opens root ADB. */
+    public static final String DEFAULT_TRUSTED_SSID = "";
 
-    // Home network gateway (configurable via prefs, not hardcoded) to allow
-    // adaptation when the network changes without requiring an app rebuild.
-    // TODO: consider adding a UI to set this, in order to make this app public. home Wifi/network should be a user choice, not a hardcoded value.
+    // Home network gateway (configurable via prefs, opt-in by default so public
+    // routers on common private subnets are never trusted automatically).
     static final String KEY_HOME_GW = "adb_home_gw";
-    static final String DEFAULT_HOME_GW = "192.168.0.1";  // most common router default, not a specific network -- pii: allow
+    static final String DEFAULT_HOME_GW = "";
 
     private AdbGate() {}
 
@@ -45,7 +45,7 @@ public final class AdbGate {
         if (helperPresent(ctx)) {
             Intent i = new Intent(HELPER_SET_TRUSTED).setPackage(HELPER_PKG);
             i.putExtra("ssid", clean);
-            ctx.sendBroadcast(i);
+            ctx.sendBroadcast(HelperProof.attach(ctx, i));
             Log.i(CarAccess.TAG, "adb: broadcasted trusted SSID \"" + clean + "\" to modehelper");
         }
     }
@@ -63,7 +63,7 @@ public final class AdbGate {
         try {
             Intent i = new Intent(HELPER_SET_ALWAYS).setPackage(HELPER_PKG);
             i.putExtra("on", Prefs.getAdbAlwaysOn(ctx));
-            ctx.sendBroadcast(i);
+            ctx.sendBroadcast(HelperProof.attach(ctx, i));
         } catch (Throwable t) {
             Log.w(CarAccess.TAG, "adb: always-on sync failed: " + t);
         }
@@ -112,7 +112,7 @@ public final class AdbGate {
         Intent i = new Intent(HELPER_SET).setPackage(HELPER_PKG);
         i.putExtra("enable", on);
         i.putExtra("minutes", minutes);
-        ctx.sendBroadcast(i);
+        ctx.sendBroadcast(HelperProof.attach(ctx, i));
         Log.i(CarAccess.TAG, "adb: asked the helper to turn it " + (on ? "ON" : "OFF"));
         return true;
     }
@@ -121,8 +121,12 @@ public final class AdbGate {
      * This is the primary security guard for the MQTT path. */
     public static boolean isHome(Context ctx) {
         String want = Prefs.getHomeGateway(ctx, DEFAULT_HOME_GW);
+        if (want == null || want.trim().isEmpty()) {
+            Log.i(CarAccess.TAG, "adb: home gateway not configured — refusing remote ADB");
+            return false;
+        }
         String gw = gateway(ctx);
-        boolean home = want.equals(gw);
+        boolean home = want.trim().equals(gw);
         if (!home) Log.i(CarAccess.TAG, "adb: not home — gateway is " + gw + ", expected " + want);
         return home;
     }

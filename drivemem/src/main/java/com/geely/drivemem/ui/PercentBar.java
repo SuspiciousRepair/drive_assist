@@ -84,13 +84,11 @@ public final class PercentBar extends View {
             case MotionEvent.ACTION_DOWN:
                 dragging = true;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                // fall through: a tap moves the handle there
-            case MotionEvent.ACTION_MOVE: {
-                if (!dragging) return true;
-                int v = snap(pctAt(e.getX()));
-                if (v != value) { value = v; invalidate(); }
+                applyDragX(e.getX());
                 return true;
-            }
+            case MotionEvent.ACTION_MOVE:
+                applyDragX(e.getX());
+                return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (dragging && onChange != null) onChange.changed(value);
@@ -99,5 +97,11 @@ public final class PercentBar extends View {
             default:
                 return true;
         }
+    }
+
+    private void applyDragX(float x) {
+        if (!dragging) return;
+        int v = snap(pctAt(x));
+        if (v != value) { value = v; invalidate(); }
     }
 }

@@ -44,6 +44,8 @@ javac -d "$MH_OUT" \
   modehelper/test/com/geely/modehelper/BacklightPolicyTest.java \
   modehelper/src/com/geely/modehelper/CarCaps.java \
   modehelper/test/com/geely/modehelper/CarCapsTest.java \
+  modehelper/src/com/geely/modehelper/CarEdgeZones.java \
+  modehelper/test/com/geely/modehelper/CarEdgeZonesTest.java \
   modehelper/src/com/geely/modehelper/MotionGate.java \
   modehelper/src/com/geely/modehelper/MotionEventPolicy.java \
   modehelper/src/com/geely/modehelper/MotionStall.java \
@@ -89,11 +91,13 @@ javac -d "$MH_OUT" \
   modehelper/src/com/geely/modehelper/ClusterDayNight.java \
   modehelper/test/com/geely/modehelper/ClusterDayNightTest.java \
   modehelper/src/com/geely/modehelper/NightSchedulePolicy.java \
-  modehelper/test/com/geely/modehelper/NightSchedulePolicyTest.java
+  modehelper/test/com/geely/modehelper/NightSchedulePolicyTest.java \
+  modehelper/src/com/geely/modehelper/CallerProofPolicy.java \
+  modehelper/test/com/geely/modehelper/CallerProofPolicyTest.java
 # The dashcam's own: parked motion (gate, events, pre-roll, the stalled
 # decoder), the segment files, the recorder's state and restarts, the
 # subtitle line and its brake pedal.
-for t in MotionGate MotionEventPolicy MotionStall LightMeter ParkedMonitorPolicy PreRoll \
+for t in CarEdgeZones MotionGate MotionEventPolicy MotionStall LightMeter ParkedMonitorPolicy PreRoll \
          FragmentedMp4 SegmentFiles RecorderState RestartBackoff PowerWatch Vtt \
          SubtitleLine BrakeSignal PowerSignal InstallPolicy RecordPolicy; do
   java -cp "$MH_OUT" "com.geely.modehelper.${t}Test" >/dev/null
@@ -116,6 +120,7 @@ java -cp "$MH_OUT" com.geely.modehelper.CarplayFixPolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.SensorWakePolicyTest
 java -cp "$MH_OUT" com.geely.modehelper.ClusterDayNightTest
 java -cp "$MH_OUT" com.geely.modehelper.NightSchedulePolicyTest
+java -cp "$MH_OUT" com.geely.modehelper.CallerProofPolicyTest
 rm -rf "$MH_OUT"; MH_OUT=""   # explicit before exec replaces this shell
 echo "modehelper policy tests: OK"
 

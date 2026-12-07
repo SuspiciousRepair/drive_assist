@@ -67,7 +67,7 @@ final class ChargePowerBadgeView extends View {
     void setPower(double kw, boolean isDcfc, boolean hasVoltage, float[] curveKw) {
         double rounded = (!Double.isNaN(kw) && kw > 0) ? Math.round(kw * 10.0) / 10.0 : Double.NaN;
         float[] nextCurve = curveKw != null ? curveKw : new float[0];
-        boolean sameKw = Double.isNaN(rounded) ? Double.isNaN(powerKw) : rounded == powerKw;
+        boolean sameKw = Double.compare(rounded, powerKw) == 0;
         if (sameKw && this.isDcfc == isDcfc && this.hasVoltage == hasVoltage && Arrays.equals(this.curve, nextCurve)) {
             return;
         }

@@ -3,9 +3,6 @@ package com.geely.drivemem.sensors;
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.SyncJournal;
-import com.geely.drivemem.car.Telemetry;
-import com.geely.drivemem.state.ChargeSession;
-import com.geely.drivemem.util.DbMigration;
 import com.geely.drivemem.util.Prefs;
 
 import android.content.ContentValues;
@@ -18,11 +15,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /** Aggregates telemetry samples into daily summaries and prunes old raw data.
  *
@@ -50,7 +45,10 @@ public final class TelemetryRollup {
         java.util.Calendar cal = java.util.Calendar.getInstance();
         cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0);
         cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0);
-        try { cal.setTime(DAY_FMT.get().parse(dateStr)); } catch (Exception ignored) { /* keep today */ }
+        if (dateStr != null) {
+            try { cal.setTime(DAY_FMT.get().parse(dateStr)); }
+            catch (java.text.ParseException e) { Log.w(TAG, "rollup: bad date " + dateStr); }
+        }
         long start = cal.getTimeInMillis();
         cal.add(java.util.Calendar.DAY_OF_MONTH, 1);
         return new long[]{start, cal.getTimeInMillis()};

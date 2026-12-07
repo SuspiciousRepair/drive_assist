@@ -25,7 +25,6 @@ import com.geely.drivemem.util.DiaryClipTrimmer;
 import com.geely.drivemem.util.Prefs;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -641,7 +640,9 @@ public final class CarDiary {
                 long firstTrackedMs = java.time.LocalDate.parse(firstDateIso)
                     .atStartOfDay(zone).toInstant().toEpochMilli();
                 if (allTime || firstTrackedMs > start) start = firstTrackedMs;
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                Log.w(CarAccess.TAG, "diary prorationStartMs parse failed: " + t);
+            }
         }
         if (start <= 0) start = Math.max(0L, winEndMs - (long) (30 * MS_PER_DAY));
         return start;
@@ -933,6 +934,28 @@ public final class CarDiary {
         }
     }
 
+    /** One-time lossless migration hook called by SensorEventStore on startup. */
+    public static synchronized List<PendingJolt> drainLegacyPendingJoltsForMigration(Context ctx) {
+        if (ctx != null && appCtx == null) {
+            appCtx = ctx.getApplicationContext();
+        }
+        loadJoltsLocked();
+        if (pendingJolts.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<PendingJolt> drained = new ArrayList<>(pendingJolts);
+        pendingJolts.clear();
+        if (appCtx != null) {
+            try {
+                appCtx.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+                    .edit().remove(KEY_PENDING_JOLTS).apply();
+            } catch (Throwable ignored) {
+                // Best-effort cleanup of legacy pref
+            }
+        }
+        return drained;
+    }
+
     static synchronized void clearPendingJoltsForTest() {
         pendingJolts.clear();
     }
@@ -1106,6 +1129,17 @@ public final class CarDiary {
             Double odoKm, Double outsideTempC, Double lat, Double lon,
             Double cost, String title, String note, String tags,
             String metaJson, String pendingJoltId, Runnable onDone) {
+        insertIncidentWithOptionalClip(ctx, tsMs, captureClip, flagForDealer,
+            odoKm, outsideTempC, lat, lon, cost, title, note, tags, metaJson,
+            pendingJoltId, null, null, onDone);
+    }
+
+    public static void insertIncidentWithOptionalClip(
+            Context ctx, long tsMs, boolean captureClip, boolean flagForDealer,
+            Double odoKm, Double outsideTempC, Double lat, Double lon,
+            Double cost, String title, String note, String tags,
+            String metaJson, String pendingJoltId, Long sensorEventId,
+            com.geely.drivemem.sensors.SensorEvent.UserLabel fallbackLabel, Runnable onDone) {
         if (ctx == null) {
             return;
         }
@@ -1136,6 +1170,11 @@ public final class CarDiary {
                 System.currentTimeMillis());
             insertedRowId.set(rowId);
         }, () -> {
+            long rowId = insertedRowId.get();
+            if (sensorEventId != null && sensorEventId > 0L && rowId > 0L) {
+                com.geely.drivemem.sensors.SensorEventStore.linkDiaryEntry(
+                    app, sensorEventId, rowId, null, fallbackLabel, null);
+            }
             if (pendingJoltId != null) {
                 dismissPendingJolt(pendingJoltId);
             } else {
@@ -1144,7 +1183,6 @@ public final class CarDiary {
             if (onDone != null) {
                 onDone.run();
             }
-            long rowId = insertedRowId.get();
             if (captureClip && rowId > 0) {
                 runAsync(() -> {
                     // The dashcam segment covering tsMs is usually still RECORDING
@@ -1187,6 +1225,7 @@ public final class CarDiary {
             if (rows > 0) {
                 String entryUuid = (uuid != null && !uuid.isEmpty()) ? uuid : uuidForId(db, rowId);
                 SyncJournal.recordUpsert(db, SyncJournal.COL_DIARY_ENTRY, entryUuid, now);
+                com.geely.drivemem.sensors.SensorEventStore.updateClipNameForDiaryEntry(db, rowId, name);
             }
         }, () -> {
             // Entry deleted while the clip was being cut: do not leave the file behind.
@@ -1364,6 +1403,7 @@ public final class CarDiary {
                     }
                 }
             }
+            com.geely.drivemem.sensors.SensorEventStore.unlinkDiaryEntry(db, id);
             db.delete("diary_event", "parent_id = ?", new String[]{String.valueOf(id)});
             db.delete("diary_event", "id = ?", new String[]{String.valueOf(id)});
             for (String u : uuids) {
@@ -1616,7 +1656,9 @@ public final class CarDiary {
                     return new LastFullCharge(ts, days, km);
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(CarAccess.TAG, "diary lastFullCharge failed: " + t);
+        }
         return null;
     }
 
@@ -1625,8 +1667,15 @@ public final class CarDiary {
      * whose alert entry the owner did not close yet. */
     public static boolean hasAttentionDot(Context ctx) {
         long now = System.currentTimeMillis();
-        if (!pendingJolts(now).isEmpty()) return true;
-        if (ctx == null) return false;
+        if (!pendingJolts(now).isEmpty()) {
+            return true;
+        }
+        if (ctx == null) {
+            return false;
+        }
+        if (com.geely.drivemem.sensors.SensorEventStore.countAttention(ctx) > 0) {
+            return true;
+        }
         Aux12vMonitor.Summary s12 = Aux12vMonitor.readSummary(ctx, now);
         if (Aux12vMonitor.needsAttention(ctx, s12.health)) return true;
         List<Entry> entries = readEntries(ctx);
@@ -2164,7 +2213,9 @@ public final class CarDiary {
                     }
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(CarAccess.TAG, "diary avgDailyKm failed: " + t);
+        }
         return DEFAULT_AVG_DAILY_KM;
     }
 

@@ -119,22 +119,33 @@ public class Installer {
     private static File download(Context ctx, String url) throws Exception {
         File out = new File(ctx.getCacheDir(), "update-" + System.currentTimeMillis() + ".apk");
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000); c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "ModeHelper");
-        int code = c.getResponseCode();
-        if (code != 200) { Log.w(TAG, "install: HTTP " + code); return null; }
-        long total = 0;
-        try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(out)) {
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                total += n;
-                if (total > MAX_BYTES) { Log.w(TAG, "install: too big, aborted"); return null; }
-                o.write(buf, 0, n);
+        try {
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "ModeHelper");
+            int code = c.getResponseCode();
+            if (code != 200) {
+                Log.w(TAG, "install: HTTP " + code);
+                return null;
             }
+            long total = 0;
+            try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(out)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > MAX_BYTES) {
+                        Log.w(TAG, "install: too big, aborted");
+                        return null;
+                    }
+                    o.write(buf, 0, n);
+                }
+            }
+            Log.i(TAG, "install: downloaded " + (total / 1024) + " KB");
+            return out;
+        } finally {
+            c.disconnect();
         }
-        Log.i(TAG, "install: downloaded " + (total / 1024) + " KB");
-        return out;
     }
 
     // The three checks that make an exported installer safe to expose.

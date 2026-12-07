@@ -54,6 +54,10 @@ public class CleanupReceiver extends BroadcastReceiver {
     static final int ADB_WIPE_MINUTES = 2;
 
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null || !CallerProof.fromDriveAssist(i)) {
+            Log.w(TAG, "cleanup: ignored unauthenticated CLEANUP broadcast");
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         final boolean closeAdb = i.getBooleanExtra("close_adb", false);
         final PendingResult pr = goAsync();

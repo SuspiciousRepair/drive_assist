@@ -68,7 +68,7 @@ public final class DbUpgradeCopy {
     /** Deletes a database file and its -wal, -shm and -journal files. */
     static void deleteDb(File f) {
         for (String sfx : new String[]{"", "-wal", "-shm", "-journal"}) {
-            new File(f.getPath() + sfx).delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(new File(f.getPath() + sfx));
         }
     }
 }

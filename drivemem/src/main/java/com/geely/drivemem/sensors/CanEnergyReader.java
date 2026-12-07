@@ -143,8 +143,24 @@ public final class CanEnergyReader {
                                 CarActor.Reading br = BRAKE.current();
                                 Integer bv = (br.status == CarActor.Reading.Status.OK && br.value instanceof Number)
                                     ? ((Number) br.value).intValue() : null;
-                                if (SAFETY.shouldTriggerEscHaz(raw, liveSpeedKmh(), bv, System.currentTimeMillis())) {
-                                    DashEvents.triggerEvent(cctx, "brake", "EMERGENCY BRAKE (ESC)", System.currentTimeMillis());
+                                long evMs = System.currentTimeMillis();
+                                Float spd = liveSpeedKmh();
+                                if (SAFETY.shouldTriggerEscHaz(raw, spd, bv, evMs)) {
+                                    DashEvents.triggerEvent(cctx, "brake", "EMERGENCY BRAKE (ESC)", evMs);
+                                    LocationHub.Fix fix = LocationHub.get(cctx);
+                                    SensorEvent.Features feat = new SensorEvent.Features(
+                                        0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0, bv, null, liveDriveKw(), spd);
+                                    SensorEventStore.record(cctx, new SensorEvent(
+                                        0L, java.util.UUID.randomUUID().toString(), evMs,
+                                        SensorEvent.SOURCE_ESC_BRAKE,
+                                        SensorEvent.PredictedLabel.EMERGENCY_BRAKE, null,
+                                        null, null, false, null,
+                                        com.geely.drivemem.util.Prefs.getDiaryJoltSensitivity(cctx),
+                                        com.geely.drivemem.state.CarDiary.latestOdometerKm(cctx),
+                                        fix != null ? fix.lat : null,
+                                        fix != null ? fix.lon : null,
+                                        com.geely.drivemem.car.CruiseHub.latest(),
+                                        feat, null, null, evMs));
                                 }
                             }
                             return;

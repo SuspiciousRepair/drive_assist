@@ -3,7 +3,6 @@ package com.geely.modehelper;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInstaller;
 import android.util.Log;
 
 /** Receives install requests (INSTALL_APK action) with an APK URL. Exported to be
@@ -14,7 +13,15 @@ public class InstallReceiver extends BroadcastReceiver {
     public static final String INSTALL_APK = "com.geely.modehelper.INSTALL_APK";
 
     @Override public void onReceive(Context ctx, Intent i) {
-        if (!INSTALL_APK.equals(i.getAction())) return;
+        if (i == null || !INSTALL_APK.equals(i.getAction())) return;
+        if (!CallerProof.fromDriveAssist(i)) {
+            Log.w(TAG, "install: ignored unauthenticated INSTALL_APK broadcast");
+            return;
+        }
+        handleTrusted(ctx, i);
+    }
+
+    static void handleTrusted(Context ctx, Intent i) {
         String url = i.getStringExtra("url");
         boolean force = i.getBooleanExtra("force", false);
         Log.i(TAG, "install: asked for " + url + (force ? " (forced)" : ""));

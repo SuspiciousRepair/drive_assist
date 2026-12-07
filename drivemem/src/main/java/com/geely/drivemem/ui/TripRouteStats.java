@@ -98,7 +98,7 @@ public final class TripRouteStats {
         if (km.length == 0) return -1;
         int lo = 0, hi = km.length - 1;
         while (lo < hi) {
-            int mid = (lo + hi) / 2;
+            int mid = (lo + hi) >>> 1;
             if (km[mid] < target) lo = mid + 1; else hi = mid;
         }
         if (lo > 0 && Math.abs(km[lo - 1] - target) <= Math.abs(km[lo] - target)) lo--;

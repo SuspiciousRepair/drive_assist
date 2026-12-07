@@ -28,6 +28,7 @@ import com.geely.drivemem.state.CarState;
 import com.geely.drivemem.state.CarplayState;
 import com.geely.drivemem.state.ChargeSession;
 import com.geely.drivemem.state.DomainConfig;
+import com.geely.drivemem.state.PanelState;
 import com.geely.drivemem.state.ParkSession;
 import com.geely.drivemem.state.ParkingState;
 import com.geely.drivemem.state.TollTracker;
@@ -81,6 +82,7 @@ public final class AppGraph {
         CarDiary.ensureSubscribed(app);
         TollTracker.ensureSubscribed(app);
         CarplayState.ensureSubscribed(app);
+        PanelState.init(app);
         SecurityLock.ensureSubscribed(app);
     }
 
@@ -99,6 +101,7 @@ public final class AppGraph {
         com.geely.drivemem.car.ScreenTempHub.ensureSubscribed(app);
         CanEnergyReader.ensureStarted(app);
         com.geely.drivemem.gesture.GestureLink.ensureStarted(app);
+        com.geely.drivemem.sensors.SensorEventStore.ensureLoaded(app);
         ImuHub.ensureStarted(app);
         DashBrake.ensureSubscribed(app);
         DashPower.ensureSubscribed(app);

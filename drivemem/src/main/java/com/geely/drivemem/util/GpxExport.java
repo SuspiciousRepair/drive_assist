@@ -119,7 +119,7 @@ public final class GpxExport {
     public static List<MonthFiles> writeAllDays(Context ctx) throws IOException {
         File d = dir(ctx);
         File[] old = d.listFiles();
-        if (old != null) for (File f : old) f.delete();
+        if (old != null) for (File f : old) FileOps.deleteQuietly(f);
         TimeZone tz = TimeZone.getDefault();
         List<MonthFiles> out = new ArrayList<>();
         for (String ym : months(ctx)) {

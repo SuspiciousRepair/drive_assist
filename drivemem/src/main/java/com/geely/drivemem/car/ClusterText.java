@@ -47,7 +47,7 @@ public final class ClusterText {
     /** Most characters one line carries (5 bits of length). */
     static final int MAX_CHARS = 31;
 
-    private static Context app;
+    private static volatile Context app;
     private static boolean subscribed;
     // Car thread only.
     private static String shown;   // our song line on the cluster now, null = not ours

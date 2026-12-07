@@ -34,7 +34,7 @@ public final class BackupReceiver extends BroadcastReceiver {
         final String action = intent.getAction();
         final String file = intent.getStringExtra("file");
         final String pw = intent.getStringExtra("password");
-        new Thread(() -> {
+        AppExecutors.runIo(() -> {
             try {
                 if (ACTION_BACKUP.equals(action)) {
                     if (pw != null && !AppBackup.hasPassword(app)) AppBackup.setPassword(app, pw.toCharArray());
@@ -46,6 +46,6 @@ public final class BackupReceiver extends BroadcastReceiver {
             } catch (Throwable t) {
                 Log.w(CarAccess.TAG, "backup: failed: " + t);
             }
-        }, "backup-adb").start();
+        });
     }
 }

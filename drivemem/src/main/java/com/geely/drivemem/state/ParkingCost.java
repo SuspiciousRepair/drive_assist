@@ -18,7 +18,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /** What parking cost: a parked gap between two sessions (a car park or paid
  * street parking), or one Valet stay. One row per priced stop in

@@ -4,7 +4,6 @@ import android.content.Context;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -278,13 +277,13 @@ public final class Clips {
 
     public static File dir(Context c) {
         File d = new File(c.getExternalFilesDir(null), "dashcam");
-        if (!d.exists()) d.mkdirs();
+        FileOps.ensureDir(d);
         return d;
     }
 
     public static File keepDir(Context c) {
         File d = new File(dir(c), KEEP);
-        if (!d.exists()) d.mkdirs();
+        FileOps.ensureDir(d);
         return d;
     }
 
@@ -343,12 +342,18 @@ public final class Clips {
     }
 
     public static void markPending(Context c, Clip recording) {
-        try { new File(dir(c), recordingStem(recording) + PENDING_SUFFIX).createNewFile(); }
-        catch (Exception ignored) {}
+        try {
+            File marker = new File(dir(c), recordingStem(recording) + PENDING_SUFFIX);
+            if (!marker.createNewFile() && !marker.exists()) {
+                android.util.Log.w(com.geely.drivemem.car.CarAccess.TAG, "clips: could not mark pending " + marker.getName());
+            }
+        } catch (java.io.IOException e) {
+            android.util.Log.w(com.geely.drivemem.car.CarAccess.TAG, "clips: markPending failed: " + e);
+        }
     }
 
     public static void clearPending(Context c, Clip recording) {
-        new File(dir(c), recordingStem(recording) + PENDING_SUFFIX).delete();
+        FileOps.deleteQuietly(new File(dir(c), recordingStem(recording) + PENDING_SUFFIX));
     }
 
     public static boolean isPending(Context c, Clip recording) {
@@ -367,9 +372,9 @@ public final class Clips {
             File mp4 = new File(dir(c), stem + ".mp4");
             if (mp4.exists()) {
                 hold(c, new Clip(mp4, false, Kind.DONE), true);
-                f.delete();
+                FileOps.deleteQuietly(f);
             } else if (stale(dir(c), stem)) {
-                f.delete();
+                FileOps.deleteQuietly(f);
             }
         }
     }
@@ -403,7 +408,8 @@ public final class Clips {
         if (!f.isFile()) return null;
         String state = null, stem = null, error = "", mode = "";
         long beat = 0, manualSince = 0;
-        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 int eq = line.indexOf('=');
@@ -416,7 +422,7 @@ public final class Clips {
                 else if (k.equals("mode")) mode = v;
                 else if (k.equals("manual_since")) manualSince = parseLong(v, 0L);
             }
-        } catch (Exception e) { return null; }
+        } catch (java.io.IOException e) { return null; }
         return new String[] {state, stem, String.valueOf(beat), error, mode, String.valueOf(manualSince)};
     }
 
@@ -475,22 +481,22 @@ public final class Clips {
         // The clip moves first. If the sidecar move fails we lose telemetry, not
         // footage — the same precedence the recorder uses when it renames.
         if (!clip.mp4.renameTo(mp4)) return false;
-        if (clip.vtt.exists()) clip.vtt.renameTo(new File(target, clip.vtt.getName()));
-        if (clip.thumb.exists()) clip.thumb.renameTo(new File(target, clip.thumb.getName()));
+        if (clip.vtt.exists()) FileOps.renameQuietly(clip.vtt, new File(target, clip.vtt.getName()));
+        if (clip.thumb.exists()) FileOps.renameQuietly(clip.thumb, new File(target, clip.thumb.getName()));
         return true;
     }
 
     public static void delete(Clip clip) {
-        clip.mp4.delete();
-        if (clip.vtt.exists()) clip.vtt.delete();
-        if (clip.thumb.exists()) clip.thumb.delete();
+        FileOps.deleteQuietly(clip.mp4);
+        if (clip.vtt.exists()) FileOps.deleteQuietly(clip.vtt);
+        if (clip.thumb.exists()) FileOps.deleteQuietly(clip.thumb);
         // An orphan is one lost segment wearing three filenames. Deleting the row
         // has to take all of them, or the leftovers reappear as a ghost.
         if (clip.kind == Kind.ORPHAN) {
             File d = clip.mp4.getParentFile();
             String stem = name(clip.mp4);
-            new File(d, stem + ".mp4.tmp").delete();
-            new File(d, stem + ".vtt.tmp").delete();
+            FileOps.deleteQuietly(new File(d, stem + ".mp4.tmp"));
+            FileOps.deleteQuietly(new File(d, stem + ".vtt.tmp"));
         }
     }
 
@@ -526,10 +532,11 @@ public final class Clips {
     static int cueCount(File vtt) {
         if (!vtt.exists()) return -1;
         int n = 0;
-        try (BufferedReader r = new BufferedReader(new FileReader(vtt))) {
+        try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(vtt), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) if (line.contains(" --> ")) n++;
-        } catch (Exception ignored) { return -1; }
+        } catch (java.io.IOException ignored) { return -1; }
         return n;
     }
 

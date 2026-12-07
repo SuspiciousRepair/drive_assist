@@ -305,18 +305,16 @@ public final class Obd2Reader {
                 dir = app.getFilesDir();
             }
             java.io.File f = new java.io.File(dir, name);
-            if (f.exists() && f.length() > cap) {
-                f.delete(); // rotate: start over, don't grow forever
+            if (f.exists() && f.length() > cap && !f.delete()) {
+                Log.w(TAG, "obd2: could not rotate " + name);
             }
             boolean fresh = !f.exists();
-            java.io.FileWriter w = new java.io.FileWriter(f, true);
-            try {
+            try (java.io.Writer w = new java.io.OutputStreamWriter(
+                    new java.io.FileOutputStream(f, true), java.nio.charset.StandardCharsets.UTF_8)) {
                 if (fresh) {
                     w.write(header + "\n");
                 }
                 w.write(line + "\n");
-            } finally {
-                w.close();
             }
         } catch (Throwable t) {
             Log.w(TAG, "obd2: " + name + " write: " + t);

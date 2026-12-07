@@ -1,7 +1,6 @@
 package com.geely.drivemem.util;
 
 import com.geely.drivemem.car.CarAccess;
-import com.geely.drivemem.services.TelemetryService;
 
 import android.content.Context;
 import android.util.Log;

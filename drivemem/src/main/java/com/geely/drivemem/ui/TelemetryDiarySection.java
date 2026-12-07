@@ -190,25 +190,39 @@ public final class TelemetryDiarySection extends LinearLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             fblp.topMargin = Style.dp(c, 12);
             joltCard.addView(fbBox, fblp);
-            new Thread(() -> {
+            com.geely.drivemem.util.AppExecutors.runIo(() -> {
                 com.geely.drivemem.sensors.JoltFeedback.Stats st =
                     com.geely.drivemem.sensors.JoltFeedback.readStats(c);
+                com.geely.drivemem.sensors.EventLearner learner =
+                    com.geely.drivemem.sensors.SensorEventStore.learner();
                 post(() -> {
                     fbBox.removeAllViews();
+                    if (learner != null) {
+                        fbBox.addView(ConfigCards.hint(c, learner.isActive()
+                            ? c.getString(R.string.sensor_learner_active, learner.sampleCount())
+                            : c.getString(R.string.sensor_learner_warming,
+                                learner.sampleCount(), com.geely.drivemem.sensors.EventLearner.MIN_SAMPLES_TO_ACTIVATE)));
+                    }
                     if (st.total() == 0) {
                         fbBox.addView(ConfigCards.hint(c, c.getString(R.string.cfg_diary_jolt_fb_empty)));
-                        return;
+                    } else {
+                        // The g figure goes in as number + smaller unit (STYLE-GUIDE "Numbers and units").
+                        TextView summary = ConfigCards.hint(c, null);
+                        summary.setText(CarDiaryView.fill(
+                            c.getString(R.string.cfg_diary_jolt_fb_summary,
+                                st.dismissedCount, CarDiaryView.MARK_1, st.loggedCount),
+                            Style.valueWithUnit(String.format(java.util.Locale.getDefault(), "%.2f", st.maxDismissedG),
+                                null, "g", Style.UNIT_SCALE_ROW)));
+                        fbBox.addView(summary);
                     }
-                    // The g figure goes in as number + smaller unit (STYLE-GUIDE "Numbers and units").
-                    TextView summary = ConfigCards.hint(c, null);
-                    summary.setText(CarDiaryView.fill(
-                        c.getString(R.string.cfg_diary_jolt_fb_summary,
-                            st.dismissedCount, CarDiaryView.MARK_1, st.loggedCount),
-                        Style.valueWithUnit(String.format(java.util.Locale.getDefault(), "%.2f", st.maxDismissedG),
-                            null, "g", Style.UNIT_SCALE_ROW)));
-                    fbBox.addView(summary);
+                    TextView evBtn = Style.cardButton(c, c.getString(R.string.sensor_banner_review_btn), false,
+                        () -> SensorEventsDialog.show(c, null, this::rebuild));
+                    LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    elp.topMargin = Style.dp(c, 8);
+                    fbBox.addView(evBtn, elp);
                 });
-            }, "jolt-fb-read").start();
+            });
         }
     }
 

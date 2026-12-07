@@ -35,7 +35,8 @@ public final class DbMerge {
         "telemetry_sample", "trip", "charge_session", "park_session",
         "comfort_event", "battery_health_reading", "charge_stop_event",
         "valet_session", "trip_energy_segment", "trip_point",
-        "diary_event", "aux_12v_reading", "toll_booth", "toll_passage", "parking_cost", "trip_edit"};
+        "diary_event", "aux_12v_reading", "toll_booth", "toll_passage",
+        "parking_cost", "trip_edit", "sensor_event"};
 
     /** column -> table it points at, per table. */
     static final Map<String, Map<String, String>> REFS = new LinkedHashMap<>();
@@ -68,6 +69,9 @@ public final class DbMerge {
         Map<String, String> edit = new LinkedHashMap<>();
         edit.put("trip_id", "trip");
         REFS.put("trip_edit", edit);
+        Map<String, String> sensor = new LinkedHashMap<>();
+        sensor.put("diary_entry_id", "diary_event");
+        REFS.put("sensor_event", sensor);
     }
 
     /** What happened, per table. offsets: how far each table's live ids moved,
@@ -136,10 +140,11 @@ public final class DbMerge {
             String cl = commonColumns(db, t);
             if ("diary_event".equals(t) && db.columns("main", t).contains("uuid")
                     && db.columns("old", t).contains("uuid")) {
-                mergeDiary(db, cl, r);
+                mergeDiary(db, cl, r, skipped);
                 continue;
             }
-            if (("toll_booth".equals(t) || "toll_passage".equals(t) || "parking_cost".equals(t))
+            if (("toll_booth".equals(t) || "toll_passage".equals(t) || "parking_cost".equals(t)
+                    || "sensor_event".equals(t))
                     && db.columns("main", t).contains("uuid")
                     && db.columns("old", t).contains("uuid")) {
                 mergeUniqueUuid(db, t, cl, r, skipped);
@@ -164,6 +169,7 @@ public final class DbMerge {
         remapChildRefsForDuplicates(db, tables, "charge_stop_event", "session_id", "charge_session", "uid", r, skipped);
         remapChildRefsForDuplicates(db, tables, "parking_cost", "valet_id", "valet_session", "uid", r, skipped);
         remapChildRefsForDuplicates(db, tables, "toll_passage", "booth_id", "toll_booth", "uuid", r, skipped);
+        remapChildRefsForDuplicates(db, tables, "sensor_event", "diary_entry_id", "diary_event", "uuid", r, skipped);
         if (!db.columns("main", "daily_stat").isEmpty() && !db.columns("old", "daily_stat").isEmpty()) {
             String cl = commonColumns(db, "daily_stat");
             db.exec("INSERT OR IGNORE INTO main.daily_stat (" + cl + ") SELECT " + cl + " FROM old.daily_stat");
@@ -196,7 +202,7 @@ public final class DbMerge {
     /** diary_event has UNIQUE(uuid). An entry that is on both sides (a backup
      * restored onto a car that still has it) stays once, as the live row, and
      * the backup's follow-up rows that point at it move to the live row. */
-    private static void mergeDiary(Sql db, String cl, Result r) throws Exception {
+    private static void mergeDiary(Sql db, String cl, Result r, Map<String, Long> skipped) throws Exception {
         long off = r.offsets.get("diary_event");
         String liveUuids = "(SELECT uuid FROM main.diary_event WHERE id > ? AND uuid IS NOT NULL)";
         long dup = db.queryLong("SELECT COUNT(*) FROM old.diary_event WHERE uuid IN " + liveUuids, off);
@@ -204,6 +210,7 @@ public final class DbMerge {
             + " FROM old.diary_event WHERE uuid IS NULL OR uuid NOT IN "
             + "(SELECT uuid FROM main.diary_event WHERE uuid IS NOT NULL)");
         if (dup == 0) return;
+        skipped.put("diary_event", dup);
         r.added.put("diary_event", r.added.get("diary_event") - dup);
         if (!db.columns("main", "diary_event").contains("parent_id")
                 || !db.columns("old", "diary_event").contains("parent_id")) return;

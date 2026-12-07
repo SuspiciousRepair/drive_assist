@@ -4,10 +4,8 @@ import com.geely.drivemem.R;
 
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.net.MqttReporter;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -63,9 +61,13 @@ public class ComfortRuler {
 
     public ComfortRuler(Context ctx) {
         this.ctx = ctx.getApplicationContext();
+        this.h = new Handler(startRulerThread().getLooper());
+    }
+
+    private static HandlerThread startRulerThread() {
         HandlerThread t = new HandlerThread("ruler");
         t.start();
-        this.h = new Handler(t.getLooper());
+        return t;
     }
 
     /** Sets a callback to run on the main thread whenever the ruler state changes. */

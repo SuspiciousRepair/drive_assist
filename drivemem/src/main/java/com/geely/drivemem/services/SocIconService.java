@@ -2,11 +2,9 @@ package com.geely.drivemem.services;
 
 import com.geely.drivemem.R;
 
-import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.EntityBus;
 import com.geely.drivemem.util.Beat;
-import com.geely.drivemem.util.Style;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -19,7 +17,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.Icon;
 import android.os.IBinder;
-import android.util.Log;
 
 /** Battery State of Charge icon in status bar. Draws the percentage as digits
  * alongside a battery glyph filled to the current charge level. */

@@ -27,7 +27,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.geely.drivemem.R;
 import com.geely.drivemem.controls.GeelySwitch;
@@ -36,13 +35,10 @@ import com.geely.drivemem.util.Prefs;
 import com.geely.drivemem.util.Style;
 
 import java.text.SimpleDateFormat;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumMap;
@@ -147,20 +143,28 @@ public final class DiaryEntryDialog {
                                    CarDiary.PendingJolt jolt,
                                    List<CarDiary.DueStatus> dueList,
                                    Runnable onSaved) {
-        return new Builder(c, null, initialCat, jolt, dueList, onSaved).show();
+        return new Builder(c, null, initialCat, jolt, null, dueList, onSaved).show();
+    }
+
+    public static AlertDialog showForSensorEvent(Context c,
+                                                 com.geely.drivemem.sensors.SensorEvent sensorEvent,
+                                                 List<CarDiary.DueStatus> dueList,
+                                                 Runnable onSaved) {
+        return new Builder(c, null, CarDiary.Category.INCIDENT, null, sensorEvent, dueList, onSaved).show();
     }
 
     public static AlertDialog showEdit(Context c, CarDiary.Entry existing,
                                        List<CarDiary.DueStatus> dueList,
                                        Runnable onSaved) {
         if (existing == null) return null;
-        return new Builder(c, existing, existing.category, null, dueList, onSaved).show();
+        return new Builder(c, existing, existing.category, null, null, dueList, onSaved).show();
     }
 
     private static final class Builder {
         private final Context c;
         private final CarDiary.Entry editing;
         private final CarDiary.PendingJolt jolt;
+        private final com.geely.drivemem.sensors.SensorEvent sensorEvent;
         private final Runnable onSaved;
         private final DateTimeFormatter shortDateFmt = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault());
         private final DateTimeFormatter shortYearDateFmt = DateTimeFormatter.ofPattern("d MMM yy", Locale.getDefault());
@@ -233,10 +237,12 @@ public final class DiaryEntryDialog {
         private AlertDialog calDialog;
 
         Builder(Context c, CarDiary.Entry editing, CarDiary.Category initialCat,
-                CarDiary.PendingJolt jolt, List<CarDiary.DueStatus> dueList, Runnable onSaved) {
+                CarDiary.PendingJolt jolt, com.geely.drivemem.sensors.SensorEvent sensorEvent,
+                List<CarDiary.DueStatus> dueList, Runnable onSaved) {
             this.c = c;
             this.editing = editing;
             this.jolt = jolt;
+            this.sensorEvent = sensorEvent;
             this.onSaved = onSaved;
 
             if (dueList != null) {
@@ -291,6 +297,12 @@ public final class DiaryEntryDialog {
                         if (!t.isEmpty()) selectedTags.add(noiseKeyOf(c, t));
                     }
                 }
+            } else if (sensorEvent != null) {
+                this.selectedCat = CarDiary.Category.INCIDENT;
+                this.selectedGroup = CarDiary.Group.NOTES;
+                this.selectedDate = Instant.ofEpochMilli(sensorEvent.tsMs)
+                    .atZone(ZoneId.systemDefault()).toLocalDate();
+                this.showingClasses = false;
             } else if (jolt != null) {
                 this.selectedCat = CarDiary.Category.INCIDENT;
                 this.selectedGroup = CarDiary.Group.NOTES;
@@ -451,6 +463,18 @@ public final class DiaryEntryDialog {
                 c.getString(R.string.diary_hint_note_short), 18f, false);
             if (editing != null && editing.note != null) {
                 noteInput.setText(editing.note);
+            } else if (sensorEvent != null) {
+                String lbl = SensorEventsDialog.effectiveLabelText(c, sensorEvent);
+                Float spd = sensorEvent.features.speedKmh;
+                String pre;
+                if (spd != null && sensorEvent.maxG() > 0.05f) {
+                    pre = c.getString(R.string.sensor_prefill_note_full, lbl, sensorEvent.maxG(), spd);
+                } else if (sensorEvent.maxG() > 0.05f) {
+                    pre = c.getString(R.string.sensor_prefill_note_g, lbl, sensorEvent.maxG());
+                } else {
+                    pre = lbl;
+                }
+                noteInput.setText(pre);
             } else if (jolt != null) {
                 String pre = jolt.speedKmh != null
                     ? c.getString(R.string.diary_jolt_prefill_note, jolt.maxG(), jolt.speedKmh)
@@ -534,9 +558,29 @@ public final class DiaryEntryDialog {
          * fields, Save) is not shown, only the empty pane. With an item picked,
          * the date bar is still hidden for a jolt incident (it has its own time).
          * One place sets these, so no later rebuild shows a part again. */
+        private boolean hasMotionEvent() {
+            return sensorEvent != null || jolt != null;
+        }
+
+        private long motionEventTsMs() {
+            return sensorEvent != null ? sensorEvent.tsMs : jolt.tsMs;
+        }
+
+        private Double motionEventOdoKm() {
+            return sensorEvent != null ? sensorEvent.odoKm : jolt.odoKm;
+        }
+
+        private float motionEventMaxG() {
+            return sensorEvent != null ? sensorEvent.maxG() : jolt.maxG();
+        }
+
+        private Float motionEventSpeedKmh() {
+            return sensorEvent != null ? sensorEvent.features.speedKmh : jolt.speedKmh;
+        }
+
         private void syncPaneVisibility() {
             if (paneBox == null) return;
-            boolean joltIncident = jolt != null && selectedCat == CarDiary.Category.INCIDENT;
+            boolean joltIncident = hasMotionEvent() && selectedCat == CarDiary.Category.INCIDENT;
             for (int i = 0; i < paneBox.getChildCount(); i++) {
                 View v = paneBox.getChildAt(i);
                 if (showingClasses) v.setVisibility(View.INVISIBLE);
@@ -805,7 +849,7 @@ public final class DiaryEntryDialog {
         }
 
         private LocalDate joltDate() {
-            return Instant.ofEpochMilli(jolt.tsMs).atZone(ZoneId.systemDefault()).toLocalDate();
+            return Instant.ofEpochMilli(motionEventTsMs()).atZone(ZoneId.systemDefault()).toLocalDate();
         }
 
         /** Save is off while the odometer for the picked date is still being read. */
@@ -867,9 +911,9 @@ public final class DiaryEntryDialog {
                 rebuildPaneHeader();
                 return;
             }
-            if (jolt != null && jolt.odoKm != null && jolt.odoKm > 0
+            if (hasMotionEvent() && motionEventOdoKm() != null && motionEventOdoKm() > 0
                     && selectedDate.equals(joltDate())) {
-                resolvedOdoKm = jolt.odoKm;
+                resolvedOdoKm = motionEventOdoKm();
                 resolvedOdoExact = true;
                 setOdoPending(false);
                 rebuildPaneHeader();
@@ -912,7 +956,7 @@ public final class DiaryEntryDialog {
         private void rebuildAdaptive() {
             // A jolt has its own time: the entry and its clip use it, so there
             // is no date to pick while the category is Incident.
-            boolean joltIncident = jolt != null && selectedCat == CarDiary.Category.INCIDENT;
+            boolean joltIncident = hasMotionEvent() && selectedCat == CarDiary.Category.INCIDENT;
             syncPaneVisibility();
             if (joltIncident && !selectedDate.equals(joltDate())) applyDate(joltDate());
 
@@ -934,7 +978,7 @@ public final class DiaryEntryDialog {
             } else if (selectedCat == CarDiary.Category.NOISE) {
                 adaptiveBox.setVisibility(View.VISIBLE);
                 buildNoiseTags();
-            } else if (selectedCat == CarDiary.Category.INCIDENT && jolt != null) {
+            } else if (selectedCat == CarDiary.Category.INCIDENT && hasMotionEvent()) {
                 adaptiveBox.setVisibility(View.VISIBLE);
                 buildIncidentControls();
             } else if (selectedCat == CarDiary.Category.SERVICE) {
@@ -1237,24 +1281,31 @@ public final class DiaryEntryDialog {
         }
 
         private void buildIncidentControls() {
-            if (jolt != null) {
+            if (hasMotionEvent()) {
                 LinearLayout jRow = new LinearLayout(c);
                 jRow.setOrientation(LinearLayout.HORIZONTAL);
                 jRow.setGravity(Gravity.CENTER_VERTICAL);
                 jRow.setPadding(Style.dp(c, 2), 0, 0, Style.dp(c, 12));
 
                 String timeStr = new SimpleDateFormat("HH:mm", Locale.getDefault())
-                    .format(new Date(jolt.tsMs));
+                    .format(new Date(motionEventTsMs()));
                 SpannableStringBuilder sb = new SpannableStringBuilder();
                 sb.append("▲  ");
                 sb.setSpan(new ForegroundColorSpan(Style.WARN), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.append(timeStr).append(" · ");
-                sb.append(Style.valueWithUnit(
-                    String.format(Locale.US, "%.1f", jolt.maxG()), Style.TEXT, "g", Style.UNIT_SCALE_ROW));
-                if (jolt.speedKmh != null) {
+                if (sensorEvent != null) {
+                    sb.append(SensorEventsDialog.effectiveLabelText(c, sensorEvent)).append(" · ");
+                }
+                sb.append(timeStr);
+                if (motionEventMaxG() > 0.05f) {
                     sb.append(" · ");
                     sb.append(Style.valueWithUnit(
-                        String.format(Locale.US, "%.0f", jolt.speedKmh), Style.TEXT, "km/h", Style.UNIT_SCALE_ROW));
+                        String.format(Locale.US, "%.1f", motionEventMaxG()), Style.TEXT, "g", Style.UNIT_SCALE_ROW));
+                }
+                Float spd = motionEventSpeedKmh();
+                if (spd != null) {
+                    sb.append(" · ");
+                    sb.append(Style.valueWithUnit(
+                        String.format(Locale.US, "%.0f", spd), Style.TEXT, "km/h", Style.UNIT_SCALE_ROW));
                 }
 
                 TextView jb = new TextView(c);
@@ -1564,10 +1615,10 @@ public final class DiaryEntryDialog {
                     .toInstant().toEpochMilli();
             } else if (editing != null && selectedDate.equals(originalDate)) {
                 tsMs = editing.tsMs;
-            } else if (jolt != null && selectedCat == CarDiary.Category.INCIDENT) {
-                // An incident logged from a jolt is the jolt: same time, and the
-                // clip is cut around that time (never around noon of a picked day).
-                tsMs = jolt.tsMs;
+            } else if (hasMotionEvent() && selectedCat == CarDiary.Category.INCIDENT) {
+                // An incident logged from a motion event uses the event's exact time,
+                // so the 5 s clip is cut around that time (never around noon of a picked day).
+                tsMs = motionEventTsMs();
             } else if (isToday) {
                 tsMs = System.currentTimeMillis();
             } else {
@@ -1587,6 +1638,9 @@ public final class DiaryEntryDialog {
             if (jolt != null && cat != CarDiary.Category.INCIDENT) {
                 com.geely.drivemem.sensors.JoltFeedback.record(app, jolt, true);
                 CarDiary.dismissPendingJolt(jolt.id);
+            }
+            if (sensorEvent != null && cat != CarDiary.Category.INCIDENT) {
+                com.geely.drivemem.sensors.SensorEventStore.markReviewed(app, sensorEvent.id, null);
             }
 
             if (editing != null) {
@@ -1633,16 +1687,22 @@ public final class DiaryEntryDialog {
             } else if (cat == CarDiary.Category.TRAFFIC_TICKET) {
                 CarDiary.insertTicket(app, tsMs, ticketMin, odo, cost, note, onSaved);
             } else if (cat == CarDiary.Category.INCIDENT) {
-                Double lat = jolt != null ? jolt.lat : null;
-                Double lon = jolt != null ? jolt.lon : null;
-                String meta = jolt != null ? CarDiary.buildJoltMeta(jolt.maxG(), jolt.speedKmh) : null;
-                boolean captureClip = (jolt != null && saveClip && !noDashcam(app));
+                Double lat = sensorEvent != null ? sensorEvent.lat : (jolt != null ? jolt.lat : null);
+                Double lon = sensorEvent != null ? sensorEvent.lon : (jolt != null ? jolt.lon : null);
+                String meta = hasMotionEvent()
+                    ? CarDiary.buildJoltMeta(motionEventMaxG(), motionEventSpeedKmh()) : null;
+                boolean captureClip = (hasMotionEvent() && saveClip && !noDashcam(app));
                 if (jolt != null) {
                     com.geely.drivemem.sensors.JoltFeedback.record(app, jolt, true);
                 }
+                Long sensorEventId = sensorEvent != null ? sensorEvent.id : null;
+                // Do not fabricate a REAL_IMPACT training label on Diary import: a driver
+                // may log a pothole, curb scrape, or near-miss brake into Car Diary before
+                // (or without) explicitly tagging the sensor pattern for EventLearner.
                 CarDiary.insertIncidentWithOptionalClip(
                     app, tsMs, captureClip, true, odo, outC, lat, lon, cost,
-                    null, note, tags, meta, jolt != null ? jolt.id : null, onSaved);
+                    null, note, tags, meta, jolt != null ? jolt.id : null,
+                    sensorEventId, null, onSaved);
             } else {
                 String meta = null;
                 String pmeta = postponeMeta(cat);

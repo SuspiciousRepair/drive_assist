@@ -102,7 +102,7 @@ public final class PhoneServer {
             catch (Throwable t) { break; }
             if (!PhoneAccess.isPrivate(s.getInetAddress())) { close(s); continue; }
             if (!slots.tryAcquire()) {
-                try { Http.send(s.getOutputStream(), 503, "text/plain", "busy".getBytes()); }
+                try { Http.send(s.getOutputStream(), 503, "text/plain", "busy".getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
                 catch (Throwable ignored) {}
                 close(s);
                 continue;
@@ -129,13 +129,13 @@ public final class PhoneServer {
         OutputStream out = new BufferedOutputStream(s.getOutputStream(), 64 * 1024);
         Http.Request r;
         try { r = Http.read(in); }
-        catch (Http.BadRequest e) { Http.send(out, e.code, "text/plain", e.getMessage().getBytes()); return; }
+        catch (Http.BadRequest e) { Http.send(out, e.code, "text/plain", e.getMessage().getBytes(java.nio.charset.StandardCharsets.UTF_8)); return; }
 
         // The mode may have changed (left home Wi-Fi, QR screen closed for
         // too long) since the last watchdog tick: check it on every request.
         if (!PhoneAccess.shouldRun(app)) {
             Http.html(out, 403, PhonePages.message(app, PhonePages.Msg.CLOSED));
-            new Thread(() -> ensure(app)).start();
+            com.geely.drivemem.util.AppExecutors.runIo(() -> ensure(app));
             return;
         }
         if ("/favicon.ico".equals(r.path)) { Http.send(out, 404, "text/plain", new byte[0]); return; }
@@ -168,7 +168,7 @@ public final class PhoneServer {
             String origin = r.headers.get("origin");
             String host = r.headers.get("host");
             if (origin != null && host != null && !origin.equals("http://" + host)) {
-                Http.send(out, 403, "text/plain", "origin".getBytes());
+                Http.send(out, 403, "text/plain", "origin".getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 return;
             }
             if ("/settings".equals(r.path) && r.boundary == null) {
@@ -330,7 +330,7 @@ public final class PhoneServer {
             final char[] pass = pw == null || pw.isEmpty() ? null : pw.toCharArray();
             restoreError = null;
             Log.i(TAG, "phone: restore upload " + size + " bytes");
-            Thread t = new Thread(() -> {
+            com.geely.drivemem.util.AppExecutors.runIo(() -> {
                 try {
                     // on success the app restarts here
                     AppBackup.restore(app, dest, pass, AppBackup.Origin.PHONE);
@@ -345,15 +345,14 @@ public final class PhoneServer {
                     Log.w(TAG, "phone: restore: " + e);
                     restoreError = app.getString(R.string.backup_restore_failed, String.valueOf(e.getMessage()));
                 } finally {
-                    dest.delete();
+                    com.geely.drivemem.util.FileOps.deleteQuietly(dest);
                     restoring.set(false);
                 }
-            }, "phone-restore");
-            t.start();
+            });
             started = true;
             Http.redirect(out, "/restore");
         } finally {
-            if (!started) { dest.delete(); restoring.set(false); }
+            if (!started) { com.geely.drivemem.util.FileOps.deleteQuietly(dest); restoring.set(false); }
         }
     }
 

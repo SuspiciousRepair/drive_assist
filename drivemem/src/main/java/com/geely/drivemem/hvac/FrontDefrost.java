@@ -50,8 +50,11 @@ public final class FrontDefrost {
             if (t == null) return;
             ComfortRuler r = ComfortHub.peek();
             int pointer = r == null ? 0 : r.pointer();
-            CarAccess car = CarActor.get(app).rawAccess();
-            ComfortEvents.event(app, "defrost", ComfortEvents.snap(car, pointer), t);
+            final String transition = t;
+            CarActor.get(app).runOnCarThread(() -> {
+                CarAccess car = CarActor.get(app).rawAccess();
+                ComfortEvents.event(app, "defrost", ComfortEvents.snap(car, pointer), transition);
+            });
             if (r != null) r.maintenance();
         });
     }

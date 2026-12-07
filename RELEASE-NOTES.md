@@ -12,6 +12,15 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.6 — 2026-12-07
+
+- New: Events list in Car Diary and Dashcam. Review motion and braking events with a 3-second graph, tap to confirm or correct what happened so detection adapts to your roads, or save any event to Car Diary with its clip.
+- Changed: Config, Dashcam is in a clearer order, and each option has an (i) button that explains what it does in large text.
+- Changed: Park monitoring ignores reflections on the car body and watches the area right next to the car.
+- Changed: better distinction between hard braking and real impacts, including braking over bumps or in turns.
+- Fixed: Valet Mode now records continuously whenever the car moves in Events mode, instead of only saving small clips while parked.
+- Fixed: a closed Home Assistant panel stays closed when its live picture refreshes.
+
 ## v0.13.5 — 2026-12-05
 
 - New: a finger gesture can make the screen dark at once. A touch brings the light back. Pick Darkest mode in Config, Gestures.

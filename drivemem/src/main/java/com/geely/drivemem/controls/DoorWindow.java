@@ -3,7 +3,6 @@ package com.geely.drivemem.controls;
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.EntityBus;
-import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.util.Prefs;
 
 import android.content.Context;

@@ -8,7 +8,6 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.View;
 
-import com.geely.drivemem.R;
 import com.geely.drivemem.util.Style;
 
 import java.util.Locale;
@@ -115,7 +114,7 @@ final class EfficiencyBadgeView extends View {
     /** kWh/100 km, or 0/NaN for "not yet" (under 200 m). */
     void setValue(double kwh100, boolean estimated) {
         double v = kwh100 != 0 ? Math.round(kwh100 * 10) / 10.0 : Double.NaN;
-        boolean same = Double.isNaN(v) ? Double.isNaN(value) : v == value;
+        boolean same = Double.compare(v, value) == 0;
         if (same && estimated == this.estimated) return;
         value = v;
         this.estimated = estimated;

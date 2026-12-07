@@ -37,6 +37,7 @@ final class ValetTimelineView extends View {
 
     void setTicks(long[] tickMs) {
         this.ticks = tickMs != null ? tickMs : new long[0];
+        this.tickX = new float[this.ticks.length];
         invalidate();
     }
 
@@ -72,7 +73,6 @@ final class ValetTimelineView extends View {
             cv.drawRoundRect(r, Style.dp(c, 3), Style.dp(c, 3), fill);
         }
         if (ticks.length > 0) {
-            tickX = new float[ticks.length];
             float tw = Style.dp(c, 4), th = Style.dp(c, 30), tr = Style.dp(c, 2);
             float tTop = top - Style.dp(c, 4);
             double span = Math.max(1, ve - vs);
@@ -83,8 +83,6 @@ final class ValetTimelineView extends View {
                 r.set(cx - tw / 2, tTop, cx + tw / 2, tTop + th);
                 cv.drawRoundRect(r, tr, tr, fill);
             }
-        } else {
-            tickX = new float[0];
         }
         float base = top + barH + Style.dp(c, 24);
         text.setTextAlign(Paint.Align.LEFT);

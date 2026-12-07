@@ -1,6 +1,5 @@
 package com.geely.drivemem.controls;
 
-import com.geely.drivemem.art.PanelCardView;
 import com.geely.drivemem.car.CarAccess;
 
 import android.content.Context;

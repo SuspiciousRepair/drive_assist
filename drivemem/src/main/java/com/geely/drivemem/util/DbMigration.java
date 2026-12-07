@@ -2,8 +2,6 @@ package com.geely.drivemem.util;
 
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarDb;
-import com.geely.drivemem.sensors.OdoStats;
-import com.geely.drivemem.services.TelemetryService;
 import com.geely.drivemem.state.ChargeSession;
 
 import android.content.ContentValues;
@@ -123,7 +121,8 @@ public final class DbMigration {
         if (!f.exists()) return;
         java.io.BufferedReader r = null;
         try {
-            r = new java.io.BufferedReader(new java.io.FileReader(f));
+            r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8));
             String line; boolean first = true;
             while ((line = r.readLine()) != null) {
                 if (first) { first = false; continue; }   // header

@@ -32,7 +32,7 @@ public final class DiaryClipTrimmer {
         File base = ctx.getExternalFilesDir(null);
         if (base == null) base = ctx.getFilesDir();
         File d = new File(base, DIR_NAME);
-        if (!d.exists()) d.mkdirs();
+        FileOps.ensureDir(d);
         return d;
     }
 
@@ -52,9 +52,9 @@ public final class DiaryClipTrimmer {
         // clip_name can arrive through a backup merge: never follow a path.
         if (clipName.contains("/") || clipName.contains("\\") || clipName.contains("..")) return;
         File f = new File(dir(ctx), clipName);
-        if (f.exists()) f.delete();
+        FileOps.deleteQuietly(f);
         File vtt = new File(dir(ctx), Clips.name(f) + ".vtt");
-        if (vtt.exists()) vtt.delete();
+        FileOps.deleteQuietly(vtt);
     }
 
     /** Finds the closed dashcam clip covering targetWallMs and extracts a lossless
@@ -91,7 +91,7 @@ public final class DiaryClipTrimmer {
             return outName;
         }
         Log.w(CarAccess.TAG, "diary clip: trim produced empty output from " + match.mp4.getName());
-        if (outFile.exists()) outFile.delete();
+        FileOps.deleteQuietly(outFile);
         return null;
     }
 
@@ -258,7 +258,7 @@ public final class DiaryClipTrimmer {
             w.write(out.toString());
             return true;
         } catch (Throwable t) {
-            if (dstVtt.exists()) dstVtt.delete();
+            FileOps.deleteQuietly(dstVtt);
             return false;
         }
     }
@@ -277,8 +277,8 @@ public final class DiaryClipTrimmer {
             long s = dot < 0 ? Long.parseLong(secStr) : Long.parseLong(secStr.substring(0, dot));
             long ms = 0L;
             if (dot >= 0) {
-                String frac = secStr.substring(dot + 1);
-                while (frac.length() < 3) frac += "0";
+                StringBuilder frac = new StringBuilder(secStr.substring(dot + 1));
+                while (frac.length() < 3) frac.append('0');
                 ms = Long.parseLong(frac.substring(0, 3));
             }
             return ((h * 3600L + m * 60L + s) * 1000L + ms) * 1000L;

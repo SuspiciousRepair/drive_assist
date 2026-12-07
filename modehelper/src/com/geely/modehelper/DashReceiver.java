@@ -11,6 +11,15 @@ import android.util.Log;
  * and bounded by the ring buffer. */
 public class DashReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null) return;
+        if (!CallerProof.fromDriveAssist(i)) {
+            Log.w(CarMode.TAG, "dashcam: ignored unauthenticated DASHCAM broadcast");
+            return;
+        }
+        handleTrusted(ctx, i);
+    }
+
+    static void handleTrusted(Context ctx, Intent i) {
         int on = i.getIntExtra("on", -1);
         String mode = i.getStringExtra("mode");
         Log.i(CarMode.TAG, "dashcam: broadcast mode=" + mode + " on=" + on);

@@ -33,6 +33,10 @@ public class WifiKeepOnReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent intent) {
         final Context app = ctx.getApplicationContext();
         if (intent != null && ACTION_SET.equals(intent.getAction())) {
+            if (!CallerProof.fromDriveAssist(intent)) {
+                Log.w(TAG, "wifi-keepon: ignored unauthenticated SET_WIFI_KEEPON");
+                return;
+            }
             boolean on = intent.getBooleanExtra("on", true);
             if (on != enabled(app)) {
                 app.getSharedPreferences("modehelper", Context.MODE_PRIVATE)
@@ -41,6 +45,10 @@ public class WifiKeepOnReceiver extends BroadcastReceiver {
             }
             if (on) ensureOn(app);
             return;   // the alarm chain is already running; do not start a second one
+        }
+        if (!CallerProof.fromDriveAssistOrSelf(intent)) {
+            Log.w(TAG, "wifi-keepon: ignored unauthenticated check broadcast");
+            return;
         }
         try { ensureOn(app); }
         finally { scheduleNext(app); }
@@ -83,7 +91,8 @@ public class WifiKeepOnReceiver extends BroadcastReceiver {
     }
 
     private static PendingIntent alarm(Context ctx) {
-        Intent i = new Intent(ctx, WifiKeepOnReceiver.class).setAction(ACTION_CHECK);
+        Intent i = CallerProof.attachSelf(ctx,
+            new Intent(ctx, WifiKeepOnReceiver.class).setAction(ACTION_CHECK));
         return PendingIntent.getBroadcast(ctx, ALARM_ID, i,
             PendingIntent.FLAG_UPDATE_CURRENT
                 | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_IMMUTABLE : 0));

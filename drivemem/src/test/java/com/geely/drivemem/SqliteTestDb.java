@@ -134,6 +134,7 @@ public final class SqliteTestDb {
             com.geely.drivemem.car.CarDb.TOLL_REGION_DDL,
             com.geely.drivemem.car.CarDb.PARKING_COST_DDL,
             com.geely.drivemem.car.CarDb.TRIP_EDIT_DDL,
+            com.geely.drivemem.car.CarDb.SENSOR_EVENT_DDL,
 
             "CREATE TABLE daily_stat (" +
                 "date TEXT PRIMARY KEY," +

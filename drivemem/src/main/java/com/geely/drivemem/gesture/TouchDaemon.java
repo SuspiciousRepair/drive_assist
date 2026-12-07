@@ -6,7 +6,6 @@ import android.net.LocalSocket;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -69,7 +68,8 @@ public final class TouchDaemon {
 
     /** /proc/bus/input/devices: the eventN of the first device named "...touch...". */
     static String findTouchscreen() throws IOException {
-        try (BufferedReader r = new BufferedReader(new FileReader("/proc/bus/input/devices"))) {
+        try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream("/proc/bus/input/devices"), java.nio.charset.StandardCharsets.UTF_8))) {
             return parseTouchscreen(r);
         }
     }

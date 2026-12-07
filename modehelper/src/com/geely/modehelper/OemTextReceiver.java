@@ -27,6 +27,10 @@ public class OemTextReceiver extends BroadcastReceiver {
     static final String STATUS = "com.geely.modehelper.OEM_TEXT_STATUS";
 
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null || !CallerProof.fromDriveAssist(i)) {
+            android.util.Log.w("ModeHelper", "oem text: ignored unauthenticated broadcast");
+            return;
+        }
         String a = i.getAction();
         String code;
         if (INSTALL.equals(a) || REMOVE.equals(a)) {

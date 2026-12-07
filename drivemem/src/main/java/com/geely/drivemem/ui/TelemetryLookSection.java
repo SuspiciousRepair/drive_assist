@@ -112,7 +112,7 @@ public final class TelemetryLookSection extends LinearLayout {
             }));
             skylineBtnRow.addView(action(activity, activity.getString(R.string.cfg_skyline_cycle), 0xFF6A4CFF, () -> {
                 if (fSkylineSeed != null && !fSkylineSeed.isEnabled()) return;
-                long seed = new java.util.Random().nextLong() & Long.MAX_VALUE;
+                long seed = java.util.concurrent.ThreadLocalRandom.current().nextLong() & Long.MAX_VALUE;
                 prefs.edit().putLong("skyline_seed", seed).apply();
                 if (fSkylineSeed != null) fSkylineSeed.setText(String.valueOf(seed));
                 com.geely.drivemem.util.BigToast.makeText(activity, activity.getString(R.string.cfg_saved), Toast.LENGTH_SHORT).show();

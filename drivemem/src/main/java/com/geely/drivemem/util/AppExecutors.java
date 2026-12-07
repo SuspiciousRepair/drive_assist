@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * replacing ad-hoc per-class single-thread executors.
  */
 public final class AppExecutors {
-    private static final ExecutorService DEFAULT_IO = newPool("app-io", 2);
-    private static final ExecutorService DEFAULT_NET = newPool("app-net", 2);
+    private static final ExecutorService DEFAULT_IO = newPool("app-io", 4);
+    private static final ExecutorService DEFAULT_NET = newPool("app-net", 4);
 
     private static volatile Executor ioOverride;
     private static volatile Executor netOverride;

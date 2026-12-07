@@ -147,10 +147,16 @@ public final class HelperSync {
         send(ctx, base().putExtra("screen_brightness_step", step));
     }
 
+    /** Wakes modehelper right away when Valet mode starts or ends, so the
+     * dashcam does not wait for the next 4 s poll tick to see valet.active. */
+    public static void setValet(Context ctx, boolean active) {
+        send(ctx, base().putExtra("valet", active));
+    }
+
     private static Intent base() { return new Intent(SET_MODE).setPackage(Updater.HELPER_PKG); }
 
     private static void send(Context ctx, Intent i) {
-        try { ctx.sendBroadcast(i); }
+        try { ctx.sendBroadcast(HelperProof.attach(ctx, i)); }
         catch (Throwable t) { Log.w(CarAccess.TAG, "helper sync: " + t); }
     }
 }

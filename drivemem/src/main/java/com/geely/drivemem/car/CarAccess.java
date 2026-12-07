@@ -1,14 +1,11 @@
 package com.geely.drivemem.car;
 
-import com.geely.drivemem.hvac.ComfortRuler;
 import com.geely.drivemem.util.Modes;
 
 import android.car.Car;
 import android.car.hardware.CarPropertyValue;
 import android.car.hardware.property.CarPropertyManager;
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 
 /**
@@ -276,22 +273,22 @@ public class CarAccess {
             Integer back = readAmbientColorArea(a);
             if (back == null) {                       // cannot check; take the write
                 colorArea = a;
-                ambientNote = String.format("#%06X sent to area %d (no read-back)", v, a);
+                ambientNote = String.format(java.util.Locale.US, "#%06X sent to area %d (no read-back)", v, a);
                 Log.i(TAG, "ambient light: " + ambientNote);
                 return true;
             }
             if ((back & 0xFFFFFF) == v) {
                 colorArea = a;
-                ambientNote = String.format("#%06X confirmed on area %d", v, a);
+                ambientNote = String.format(java.util.Locale.US, "#%06X confirmed on area %d", v, a);
                 Log.i(TAG, "ambient light: " + ambientNote);
                 return true;
             }
-            ambientNote = String.format("area %d took #%06X but still reads #%06X",
+            ambientNote = String.format(java.util.Locale.US, "area %d took #%06X but still reads #%06X",
                                         a, v, back & 0xFFFFFF);
             Log.w(TAG, "ambient light: " + ambientNote);
         }
         if (!accepted) {
-            ambientNote = String.format("no area accepted #%06X", v);
+            ambientNote = String.format(java.util.Locale.US, "no area accepted #%06X", v);
             Log.w(TAG, "ambient light: " + ambientNote);
         }
         return false;

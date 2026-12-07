@@ -51,7 +51,7 @@ public final class BackupDialogs {
             return;
         }
         com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_running), Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             String msg;
             try {
                 List<File> w = AppBackup.backupNow(a);
@@ -69,7 +69,7 @@ public final class BackupDialogs {
                 com.geely.drivemem.util.BigToast.makeText(a, m, Toast.LENGTH_LONG).show();
                 if (after != null) after.run();
             });
-        }, "backup-now").start();
+        });
     }
 
     /** Sets or changes the backup password: typed twice, 6 characters or
@@ -112,7 +112,7 @@ public final class BackupDialogs {
                     return;
                 }
                 ok.setEnabled(false);
-                new Thread(() -> {
+                com.geely.drivemem.util.AppExecutors.runIo(() -> {
                     String err = null;
                     try { AppBackup.setPassword(a, p1.toCharArray()); } catch (Throwable t) { err = String.valueOf(t.getMessage()); }
                     final String e = err;
@@ -122,7 +122,7 @@ public final class BackupDialogs {
                             : a.getString(R.string.backup_failed, e), Toast.LENGTH_LONG).show();
                         if (e == null && then != null) then.run();
                     });
-                }, "backup-password").start();
+                });
             });
             // The car keyboard covers the lower half of the screen, OK
             // included: its Enter key goes to the next box, then presses OK.
@@ -196,7 +196,7 @@ public final class BackupDialogs {
             com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
             return;
         }
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             List<AppBackup.Found> found = AppBackup.list();
             a.runOnUiThread(() -> {
                 if (a.isFinishing()) return;
@@ -216,7 +216,7 @@ public final class BackupDialogs {
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
             });
-        }, "backup-list").start();
+        });
     }
 
     private static void confirm(Activity a, AppBackup.Found f) {
@@ -233,10 +233,10 @@ public final class BackupDialogs {
             com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_park_first), Toast.LENGTH_LONG).show();
             return;
         }
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             if (AppBackup.needsPassword(a, f.file)) a.runOnUiThread(() -> askPassword(a, f, false));
             else a.runOnUiThread(() -> restoreWith(a, f, null));
-        }, "backup-check").start();
+        });
     }
 
     private static void restoreWith(Activity a, AppBackup.Found f, char[] password) {
@@ -245,7 +245,7 @@ public final class BackupDialogs {
             return;
         }
         com.geely.drivemem.util.BigToast.makeText(a, a.getString(R.string.backup_restoring), Toast.LENGTH_LONG).show();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             try {
                 AppBackup.restore(a, f.file, password);   // restarts the app on success
             } catch (BackupCrypto.WrongPassword | AppBackup.NeedPassword t) {
@@ -261,7 +261,7 @@ public final class BackupDialogs {
                     .setPositiveButton(android.R.string.ok, null)
                     .show());
             }
-        }, "backup-restore").start();
+        });
     }
 
     /** From ComfortActivity.onResume: after a restore, say what came back;
@@ -280,7 +280,7 @@ public final class BackupDialogs {
         if (AppBackup.offerDone(a) || !CarState.isParked()) return;
         if (!AppBackup.looksFresh(a)) { AppBackup.setOfferDone(a); return; }
         offerLookup = true;
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             List<AppBackup.Found> found = AppBackup.list();
             a.runOnUiThread(() -> {
                 offerLookup = false;
@@ -297,7 +297,7 @@ public final class BackupDialogs {
                     .create();
                 offer.show();
             });
-        }, "backup-offer").start();
+        });
     }
 
     /** DRIVING SAFETY: the car left Park. */

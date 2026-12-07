@@ -2,7 +2,6 @@ package com.geely.drivemem.sensors;
 
 import android.content.Context;
 import android.os.SystemClock;
-import android.util.Log;
 
 import com.geely.drivemem.car.CarAccess;
 

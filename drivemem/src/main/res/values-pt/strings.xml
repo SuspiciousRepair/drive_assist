@@ -347,7 +347,6 @@
     <string name="clips_trigger_brake_hint">Acima de 15 km/h, salva um clipe em parada de emergência do ESC ou frenagem brusca com o pedal.</string>
     <string name="clips_trigger_manual">Botão gravar da câmera</string>
     <string name="clips_trigger_manual_hint">Mostra um botão Iniciar / Parar gravação no painel flutuante. Gravações ficam protegidas.</string>
-    <string name="clips_storage_title">Estacionamento e espaço</string>
     <string name="clips_park_awake_note">Funciona apenas com o carro acordado (ligado, carregando ou Modo Estacionamento). Quando o carro dorme, as câmeras desligam.</string>
     <string name="clips_storage_limit_label">Limite de espaço</string>
     <string name="clips_usb_held_count">Copiar guardados para USB (%1$d)</string>
@@ -1125,4 +1124,45 @@
     <string name="gesture_act_gate">Portão da garagem</string>
     <string name="gesture_act_back">Voltar</string>
     <string name="gesture_act_home">Abrir o Drive Assist</string>
+
+    <!-- Sensor & Dashcam Events Inbox + On-device Learning -->
+    <string name="sensor_events_title">Eventos de sensores e dashcam</string>
+    <string name="sensor_events_btn">Eventos</string>
+    <string name="sensor_events_btn_count">Eventos (%1$d)</string>
+    <string name="sensor_events_empty">Nenhum evento de movimento ou dashcam registrado.</string>
+    <string name="sensor_events_what_was_it">O que realmente aconteceu? (1 toque para ensinar o carro)</string>
+    <string name="sensor_filter_all">Todos (%1$d)</string>
+    <string name="sensor_filter_review">Para revisar (%1$d)</string>
+    <string name="sensor_filter_labeled">Classificados (%1$d)</string>
+    <string name="sensor_filter_diary">No Diário (%1$d)</string>
+    <string name="sensor_learner_active">Aprendizado ativo · %1$d classificados</string>
+    <string name="sensor_learner_warming">Aprendizado local · %1$d/%2$d classificados</string>
+    <string name="sensor_pred_possible_impact">Possível impacto</string>
+    <string name="sensor_pred_sudden_jolt">Tranco brusco</string>
+    <string name="sensor_pred_sharp_bump">Buraco / solavanco</string>
+    <string name="sensor_pred_speed_bump">Lombada</string>
+    <string name="sensor_pred_curb_scrape">Guia / raspada</string>
+    <string name="sensor_pred_hard_brake">Desaceleração forte</string>
+    <string name="sensor_pred_emergency_brake">Frenagem de emergência</string>
+    <string name="sensor_pred_normal_driving">Direção normal</string>
+    <string name="sensor_lbl_hard_brake">Frenagem forte</string>
+    <string name="sensor_lbl_pothole_bump">Buraco / solavanco</string>
+    <string name="sensor_lbl_speed_bump">Lombada</string>
+    <string name="sensor_lbl_curb_scrape">Guia / raspada</string>
+    <string name="sensor_lbl_real_impact">Impacto real</string>
+    <string name="sensor_lbl_normal_driving">Direção normal</string>
+    <string name="sensor_tag_brake">Freio</string>
+    <string name="sensor_tag_regen">Regen</string>
+    <string name="sensor_pulse_samples">%1$d amostras</string>
+    <string name="sensor_learned_conf">Aprendido %1$d%%</string>
+    <string name="sensor_btn_import_diary">Importar ao Diário</string>
+    <string name="sensor_btn_in_diary">No Diário</string>
+    <string name="sensor_btn_play_clip">Ver clipe</string>
+    <string name="sensor_btn_mark_ok">Marcar revisado</string>
+    <string name="sensor_labeled_toast">Salvo como %1$s · padrão atualizado</string>
+    <string name="sensor_banner_one">%1$s · há %2$s</string>
+    <string name="sensor_banner_many">%1$d eventos para revisar · último: %2$s</string>
+    <string name="sensor_banner_review_btn">Revisar eventos</string>
+    <string name="sensor_prefill_note_full">%1$s (%2$.1f g a %3$.0f km/h)</string>
+    <string name="sensor_prefill_note_g">%1$s (%2$.1f g)</string>
 </resources>

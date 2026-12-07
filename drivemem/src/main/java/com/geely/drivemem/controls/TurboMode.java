@@ -1,10 +1,6 @@
 package com.geely.drivemem.controls;
 
 import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.hvac.ComfortHub;
-import com.geely.drivemem.net.MqttReporter;
-import com.geely.drivemem.state.GateState;
-import com.geely.drivemem.ui.TelemetryActivity;
 import com.geely.drivemem.util.Modes;
 import com.geely.drivemem.util.Prefs;
 

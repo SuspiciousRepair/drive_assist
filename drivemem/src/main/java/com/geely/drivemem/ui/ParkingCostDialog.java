@@ -42,7 +42,7 @@ public final class ParkingCostDialog {
     public static void open(Context context, long startMs, Long endMs, Long valetId,
                             ParkingCost.Row existing, Runnable onUpdated) {
         Context app = context.getApplicationContext();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             List<ParkingCost.Row> history = ParkingCost.placed(app);
             if (valetId != null) history.removeIf(r -> r.valetId == null);
             else history.removeIf(r -> r.valetId != null);
@@ -53,7 +53,7 @@ public final class ParkingCostDialog {
                 if (context instanceof Activity && ((Activity) context).isFinishing()) return;
                 show(context, startMs, endMs, valetId, existing, history, here, onUpdated);
             });
-        }, "parking-dialog").start();
+        });
     }
 
     /** Right after Valet ends in Park: when an earlier Valet stay here had a
@@ -62,7 +62,7 @@ public final class ParkingCostDialog {
     public static void offerAfterValet(Context context, long valetId) {
         if (valetId <= 0) return;
         Context app = context.getApplicationContext();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             long[] span = ParkingCost.valetSpan(app, valetId);
             if (span == null || ParkingCost.forValet(app, valetId) != null) return;
             List<ParkingCost.Row> history = ParkingCost.placed(app);
@@ -75,7 +75,7 @@ public final class ParkingCostDialog {
                 if (context instanceof Activity && ((Activity) context).isFinishing()) return;
                 show(context, span[0], span[1], valetId, null, history, here, null);
             });
-        }, "parking-valet").start();
+        });
     }
 
     /** A 12 dp space in a row (Style.gap is a vertical space). */

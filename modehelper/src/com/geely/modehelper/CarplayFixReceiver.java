@@ -25,6 +25,10 @@ public class CarplayFixReceiver extends BroadcastReceiver {
     static final String STATUS = "com.geely.modehelper.CARPLAY_FIX_STATUS";
 
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null || !CallerProof.fromDriveAssist(i)) {
+            android.util.Log.w("ModeHelper", "carplay fix: ignored unauthenticated broadcast");
+            return;
+        }
         String a = i.getAction();
         String code;
         if (ON.equals(a) || OFF.equals(a)) {

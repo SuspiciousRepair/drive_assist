@@ -1,6 +1,5 @@
 package com.geely.drivemem.car;
 
-import com.geely.drivemem.ui.TelemetryActivity;
 import com.geely.drivemem.util.Modes;
 
 import java.util.Collections;

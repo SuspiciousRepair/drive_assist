@@ -17,6 +17,9 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 // System helper (uid system), no UI. Runs continuously, watching drive mode and
 // WiFi state. Polls at 4-second intervals to:
@@ -39,6 +42,7 @@ public class ModeHelperService extends Service {
     private volatile boolean running = false;
     private Thread poll;
     private BroadcastReceiver rx;
+    private final List<BroadcastReceiver> dynamicReceivers = new ArrayList<>();
     private android.database.ContentObserver lockSoundWatch;
     private volatile int lastGear = -999;   // read by BT_PAIR on the main thread
     private long lastLog = 0;
@@ -227,311 +231,333 @@ public class ModeHelperService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int startId) {
         startAsForeground();
-        if (!lightLoaded) {
-            lightLoaded = true;
-            try {
-                lightWanted = getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean(PREF_LIGHT_WANTED, false)
-                    && cameras() == CarCaps.Cameras.YES;
-                syncLightWatch();
-            } catch (Throwable t) { Log.w(TAG, "light wanted: " + t); }
-        }
-        if (i != null && ACTION_DASHCAM.equals(i.getAction())) {
-            int on = i.getIntExtra("on", -1);
-            String mode = RecordPolicy.modeFromBroadcast(i.getStringExtra("mode"), on);
-            // Persisted BEFORE acting, so superviseDash() never sees an
-            // owner's stop as a recorder that died on its own.
-            if (mode != null) {
+        loadLightWantedOnce();
+        if (i != null) {
+            String action = i.getAction();
+            if (ACTION_DASHCAM.equals(action)) {
+                handleDashcamCommand(i);
+            } else if (ACTION_PARKED_MONITORING.equals(action)) {
+                boolean enabled = i.getIntExtra("on", 0) == 1;
                 getSharedPreferences("modehelper", MODE_PRIVATE).edit()
-                    .putString("dashcam_mode", mode)
-                    .putBoolean("dashcam_on", !RecordPolicy.MODE_OFF.equals(mode))
-                    .commit();
-            } else {
-                mode = dashcamMode();
-            }
-            boolean wantOn = !RecordPolicy.MODE_OFF.equals(mode);
-            CarCaps.Cameras cam = wantOn ? cameras() : CarCaps.Cameras.YES;
-            if (cam != CarCaps.Cameras.YES) {
-                // No 360 cameras, no dashcam (CarCaps). The wish above is kept:
-                // if the car's row was only not read yet, maybeAutoStart()
-                // starts the recorder when it is.
-                Log.i(TAG, "dashcam: not started, 360 cameras " + cam);
-            } else {
-                // Never block the system-uid main thread with stopAndWait(5_000):
-                // wake the poll loop so superviseDash() applies the mode off-thread.
-                dashAutoStarted = true;
-                if (RecordPolicy.MODE_OFF.equals(mode)) manualRequested = false;
-                dashWakeNow = true;
-                synchronized (tickLock) { tickLock.notifyAll(); }
-                Log.i(TAG, "dashcam: mode queued -> " + mode);
-            }
-        }
-        if (i != null && ACTION_PARKED_MONITORING.equals(i.getAction())) {
-            boolean enabled = i.getIntExtra("on", 0) == 1;
-            getSharedPreferences("modehelper", MODE_PRIVATE).edit()
-                .putBoolean("parked_monitoring", enabled).apply();
-            Log.i(TAG, "parked runtime: enabled=" + enabled);
-        }
-        if (ACTION_BT_PAIR.equals(i != null ? i.getAction() : null)) {
-            ensureBtListener();
-            final String addr = i.getStringExtra("addr"), pin = i.getStringExtra("pin");
-            if (addr != null && BtPinPolicy.needsMount(pin)) {
-                // A PIN other than 0000 needs the PIN file mount, and that
-                // restarts Bluetooth: only in Park.
-                if (lastGear != CarMode.GEAR_PARK) Log.w(TAG, "btpair: not in Park (gear " + lastGear + "), not pairing");
-                else BtPinPair.start(getApplicationContext(), addr, pin, () -> pairByAddress(addr, pin));
-            } else {
-                pairByAddress(addr, pin);
+                    .putBoolean("parked_monitoring", enabled).apply();
+                Log.i(TAG, "parked runtime: enabled=" + enabled);
+            } else if (ACTION_BT_PAIR.equals(action)) {
+                handleBtPairCommand(i);
             }
         }
         if (rx == null) {
-            rx = new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    if (SET_MODE.equals(it.getAction())) {
-                        // Each preference is independent and optional — drivemem may
-                        // send drive/regen together (its existing "Save" action) and
-                        // aeb/avas from a different screen entirely, on its own. Only
-                        // touch what's actually present, so one doesn't clobber another.
-                        SharedPreferences.Editor e = getSharedPreferences("modehelper", MODE_PRIVATE).edit();
-                        StringBuilder log = new StringBuilder("default from drivemem:");
-                        boolean setDrive = false, setRegen = false;
-                        if (it.hasExtra("drive")) {
-                            int d = it.getIntExtra("drive", CarMode.DRIVE_ECO);
-                            if (CarMode.validDrive(d)) {
-                                e.putInt("drive", d); setDrive = true; log.append(" drive=").append(d);
-                            }
-                        }
-                        if (it.hasExtra("regen")) {
-                            int r = it.getIntExtra("regen", CarMode.REGEN_MID);
-                            if (CarMode.validRegen(r)) {
-                                e.putInt("regen", r); setRegen = true; log.append(" regen=").append(r);
-                            }
-                        }
-                        if (it.hasExtra("aeb")) {
-                            boolean aeb = it.getBooleanExtra("aeb", true);
-                            e.putBoolean("aeb", aeb); log.append(" aeb=").append(aeb);
-                        }
-                        if (it.hasExtra("avas")) {
-                            int avas = it.getIntExtra("avas", 1);
-                            e.putInt("avas", avas); log.append(" avas=").append(avas);
-                        }
-                        if (it.hasExtra("parked_monitoring")) {
-                            boolean enabled = it.getBooleanExtra("parked_monitoring", false);
-                            e.putBoolean("parked_monitoring", enabled);
-                            log.append(" parked_monitoring=").append(enabled);
-                        }
-                        if (it.hasExtra(CanReader.PREF_ENABLED)) {
-                            boolean can = it.getBooleanExtra(CanReader.PREF_ENABLED, false);
-                            CanReader.setEnabled(getApplicationContext(), can);
-                            log.append(" can_energy=").append(can);
-                        }
-                        if (it.hasExtra(GestureReader.PREF_ENABLED)) {
-                            boolean g = it.getBooleanExtra(GestureReader.PREF_ENABLED, false);
-                            GestureReader.setEnabled(getApplicationContext(), g);
-                            log.append(" gestures=").append(g);
-                        }
-                        // The brightness gesture: one step of the car's own
-                        // screen brightness setting (a plain app cannot write it).
-                        if (it.hasExtra(EXTRA_BRIGHTNESS_STEP)) {
-                            try {
-                                android.content.ContentResolver cr = getContentResolver();
-                                int next = BacklightPolicy.stepSetting(
-                                    android.provider.Settings.System.getInt(cr,
-                                        android.provider.Settings.System.SCREEN_BRIGHTNESS, -1),
-                                    it.getIntExtra(EXTRA_BRIGHTNESS_STEP, 0));
-                                if (next >= 0) {
-                                    android.provider.Settings.System.putInt(cr,
-                                        android.provider.Settings.System.SCREEN_BRIGHTNESS, next);
-                                    log.append(" screen_brightness=").append(next);
-                                }
-                            } catch (Throwable t) { Log.w(TAG, "screen brightness: " + t); }
-                        }
-                        // "Sun" / "Sun and cameras": the car's two schedule
-                        // times, or its own times back (NightSchedule).
-                        try {
-                            String night = NightSchedule.onSetMode(getApplicationContext(), it);
-                            if (night != null) carEvent(night);
-                        } catch (Throwable t) { Log.w(TAG, "night schedule: " + t); }
-                        // "Sun and cameras": the cameras' light level goes
-                        // to Drive Assist while it is picked. Every message
-                        // about the schedule says whether it is.
-                        if (it.hasExtra(NightSchedule.EXTRA_LIGHT) || it.hasExtra(NightSchedule.EXTRA_CAR)
-                                || it.hasExtra(EXTRA_NIGHT_CAMERA)) {
-                            // Only on a car that says it has the cameras.
-                            lightWanted = it.getBooleanExtra(EXTRA_NIGHT_CAMERA, false)
-                                && cameras() == CarCaps.Cameras.YES;
-                            e.putBoolean(PREF_LIGHT_WANTED, lightWanted);
-                            syncLightWatch();
-                        }
-                        if (it.hasExtra("dashcam_limit_gb")) {
-                            int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
-                            e.putInt("dashcam_limit_gb", gb);
-                            log.append(" dashcam_limit_gb=").append(gb);
-                        }
-                        if (it.hasExtra("dashcam_buffer_s")) {
-                            int bs = RecordPolicy.normalizeBufferSec(
-                                it.getIntExtra("dashcam_buffer_s", RecordPolicy.DEFAULT_BUFFER_S));
-                            e.putInt("dashcam_buffer_s", bs);
-                            if (dash != null) dash.setBufferSec(bs);
-                            log.append(" dashcam_buffer_s=").append(bs);
-                        }
-                        if (it.hasExtra("dashcam_mode")) {
-                            String m = RecordPolicy.modeFromBroadcast(it.getStringExtra("dashcam_mode"), -1);
-                            if (m != null) {
-                                e.putString("dashcam_mode", m);
-                                e.putBoolean("dashcam_on", !RecordPolicy.MODE_OFF.equals(m));
-                                log.append(" dashcam_mode=").append(m);
-                            }
-                        }
-                        e.apply();
-                        // State signals raised only AFTER apply(), so the poll thread
-                        // can never consume them and read the previous value (review #7).
-                        synchronized (tickLock) {
-                            if (setDrive) {
-                                manualDriveSet = true;
-                                driveHoldUntil = 0L;
-                            }
-                            if (setRegen) {
-                                manualRegenSet = true;
-                                regenHeld = false;
-                                regenHoldSawHigh = false;
-                            }
-                            if (it.hasExtra("drive_hold_ms")) {
-                                long ms = it.getLongExtra("drive_hold_ms", 0L);
-                                driveHoldUntil = ms > 0L
-                                    ? SystemClock.elapsedRealtime() + Math.min(ms, MAX_DRIVE_HOLD_MS)
-                                    : 0L;
-                                log.append(" drive_hold_ms=").append(ms);
-                            }
-                            if (it.hasExtra("regen_hold")) {
-                                boolean hold = it.getBooleanExtra("regen_hold", false);
-                                regenHeld = hold;
-                                regenHoldSawHigh = false;
-                                if (hold) regenHoldSince = SystemClock.elapsedRealtime();
-                                log.append(" regen_hold=").append(hold);
-                            }
-                        }
-                        if (it.getBooleanExtra("apply_now", false)) {
-                            if (it.hasExtra("aeb"))  applyAebNow = true;
-                            if (it.hasExtra("avas")) applyAvasNow = true;
-                            log.append(" apply_now");
-                        }
-                        if (it.getBooleanExtra("avas_toggle", false)) {
-                            toggleAvasNow = true; log.append(" avas_toggle");
-                        }
-                        if (it.getBooleanExtra("avas_query", false)) {
-                            reportAvasNow = true; log.append(" avas_query");
-                        }
-                        Log.i(TAG, log.toString());
-                        synchronized (tickLock) { tickLock.notifyAll(); }
-                    }
-                }
-            };
-            registerReceiver(rx, new IntentFilter(SET_MODE));
-            // A new pick in the car's own lock sound Settings takes our
-            // lock sound off (LockSoundReceiver.settingChanged).
-            try {
-                lockSoundWatch = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
-                    @Override public void onChange(boolean self) { LockSoundReceiver.settingChanged(ModeHelperService.this); }
-                };
-                getContentResolver().registerContentObserver(
-                    android.provider.Settings.System.getUriFor(LockSoundPolicy.SETTING), false, lockSoundWatch);
-            } catch (Throwable t) { Log.w(TAG, "lock sound watch: " + t); }
-            // Car going off, earliest first: the head unit's own
-            // ACTION_SHUTDOWN_HU (the cameras stop at that moment), then screen
-            // off three seconds later, then the suspend. Close the segment at
-            // the first of them. Seen on the car 2026-09-26 22:20:20/22:20:23.
-            IntentFilter off = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-            off.addAction(ACTION_SHUTDOWN_HU);
-            registerReceiver(new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    String why = ACTION_SHUTDOWN_HU.equals(it.getAction()) ? "head unit shutdown" : "screen off";
-                    if (ACTION_SHUTDOWN_HU.equals(it.getAction())) closeRestore(why);
-                    manualRequested = false;
-                    if (dash != null && dash.isRunning()) {
-                        dash.stopManual();
-                        dash.closeSegmentNow(why);
-                    }
-                }
-            }, off);
-            // The brake pedal for the dashcam subtitle, from Drive Assist's
-            // CAN reader: a few messages a minute, and one every 2 s while
-            // the pedal is down. See BrakeSignal.
-            registerReceiver(new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    // Only Drive Assist: see BrakeSignal.
-                    String from = null;
-                    try {
-                        android.app.PendingIntent pi = it.getParcelableExtra(BrakeSignal.EXTRA_FROM);
-                        if (pi != null) from = pi.getCreatorPackage();
-                    } catch (Throwable ignored) {}
-                    if (!BrakeSignal.fromDriveAssist(from)) {
-                        Log.w(TAG, "dash brake ignored: not from Drive Assist (" + from + ")");
-                        return;
-                    }
-                    BrakeSignal.SHARED.report(it.getIntExtra(BrakeSignal.EXTRA, -1), SystemClock.elapsedRealtime());
-                }
-            }, new IntentFilter(BrakeSignal.ACTION));
-            // The battery power for the dashcam subtitle, from Drive Assist's
-            // hub: when the whole-kW value changes, and every 4 s out of
-            // Park. See PowerSignal.
-            registerReceiver(new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    String from = null;
-                    try {
-                        android.app.PendingIntent pi = it.getParcelableExtra(BrakeSignal.EXTRA_FROM);
-                        if (pi != null) from = pi.getCreatorPackage();
-                    } catch (Throwable ignored) {}
-                    if (!BrakeSignal.fromDriveAssist(from)) {
-                        Log.w(TAG, "dash power ignored: not from Drive Assist (" + from + ")");
-                        return;
-                    }
-                    PowerSignal.SHARED.report(it.getIntExtra(PowerSignal.EXTRA, PowerSignal.UNKNOWN),
-                        SystemClock.elapsedRealtime());
-                }
-            }, new IntentFilter(PowerSignal.ACTION));
-            // Authenticated dashcam event & manual long-recording control from Drive Assist.
-            registerReceiver(new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    String from = null;
-                    try {
-                        android.app.PendingIntent pi = it.getParcelableExtra(BrakeSignal.EXTRA_FROM);
-                        if (pi != null) from = pi.getCreatorPackage();
-                    } catch (Throwable ignored) {}
-                    if (!BrakeSignal.fromDriveAssist(from)) {
-                        Log.w(TAG, "dash event ignored: not from Drive Assist (" + from + ")");
-                        return;
-                    }
-                    handleDashEvent(
-                        it.getStringExtra(RecordPolicy.EXTRA_ACTION),
-                        it.getStringExtra(RecordPolicy.EXTRA_TAG),
-                        it.getStringExtra(RecordPolicy.EXTRA_CUE));
-                }
-            }, new IntentFilter(RecordPolicy.ACTION_EVENT));
-            IntentFilter down = new IntentFilter(Intent.ACTION_SHUTDOWN);
-            down.addAction(Intent.ACTION_REBOOT);
-            registerReceiver(new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    stopForShutdown(String.valueOf(it.getAction()));
-                }
-            }, down);
-            // The car's own day/night message to the cluster: logged, so the
-            // log shows whether it came after a start (ClusterDayNight).
-            registerReceiver(new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent it) {
-                    synchronized (cluster) { cluster.themeMessage(android.os.SystemClock.elapsedRealtime()); }
-                    carEvent("cluster: theme message from the car, head unit "
-                        + ClusterDayNight.name(ClusterDayNight.modeFor(uiMode())));
-                }
-            }, new IntentFilter(ClusterDayNight.THEME_CHANGED));
-            // OEM translations: a crash of a car app we patched takes its copy away.
-            try { OemText.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "oem text watch: " + t); }
-            try { CarplayFix.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "carplay fix watch: " + t); }
-            // A BT_PAIR PIN mount left by a helper that died half-way comes off.
-            try { BtPinPair.cleanStale(getApplicationContext()); } catch (Throwable t) { Log.w(TAG, "btpair clean: " + t); }
+            registerServiceReceivers();
         }
         cleanupInstaller();
-        if (!running) { running = true; poll = new Thread(this::pollLoop, "helper-poll"); poll.start(); }
+        if (!running) {
+            running = true;
+            poll = new Thread(this::pollLoop, "helper-poll");
+            poll.start();
+        }
         return START_STICKY;
+    }
+
+    private void loadLightWantedOnce() {
+        if (lightLoaded) return;
+        lightLoaded = true;
+        try {
+            lightWanted = getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean(PREF_LIGHT_WANTED, false)
+                && cameras() == CarCaps.Cameras.YES;
+            syncLightWatch();
+        } catch (Throwable t) {
+            Log.w(TAG, "light wanted: " + t);
+        }
+    }
+
+    private void handleDashcamCommand(Intent i) {
+        int on = i.getIntExtra("on", -1);
+        String mode = RecordPolicy.modeFromBroadcast(i.getStringExtra("mode"), on);
+        // Persisted BEFORE acting, so superviseDash() never sees an
+        // owner's stop as a recorder that died on its own.
+        if (mode != null) {
+            getSharedPreferences("modehelper", MODE_PRIVATE).edit()
+                .putString("dashcam_mode", mode)
+                .putBoolean("dashcam_on", !RecordPolicy.MODE_OFF.equals(mode))
+                .commit();
+        } else {
+            mode = dashcamMode();
+        }
+        boolean wantOn = !RecordPolicy.MODE_OFF.equals(mode);
+        CarCaps.Cameras cam = wantOn ? cameras() : CarCaps.Cameras.YES;
+        if (cam != CarCaps.Cameras.YES) {
+            // No 360 cameras, no dashcam (CarCaps). The wish above is kept:
+            // if the car's row was only not read yet, maybeAutoStart()
+            // starts the recorder when it is.
+            Log.i(TAG, "dashcam: not started, 360 cameras " + cam);
+        } else {
+            // Never block the system-uid main thread with stopAndWait(5_000):
+            // wake the poll loop so superviseDash() applies the mode off-thread.
+            dashAutoStarted = true;
+            if (RecordPolicy.MODE_OFF.equals(mode)) manualRequested = false;
+            dashWakeNow = true;
+            synchronized (tickLock) { tickLock.notifyAll(); }
+            Log.i(TAG, "dashcam: mode queued -> " + mode);
+        }
+    }
+
+    private void handleBtPairCommand(Intent i) {
+        ensureBtListener();
+        final String addr = i.getStringExtra("addr"), pin = i.getStringExtra("pin");
+        if (addr != null && BtPinPolicy.needsMount(pin)) {
+            // A PIN other than 0000 needs the PIN file mount, and that
+            // restarts Bluetooth: only in Park.
+            if (lastGear != CarMode.GEAR_PARK) Log.w(TAG, "btpair: not in Park (gear " + lastGear + "), not pairing");
+            else BtPinPair.start(getApplicationContext(), addr, pin, () -> pairByAddress(addr, pin));
+        } else {
+            pairByAddress(addr, pin);
+        }
+    }
+
+    private void registerTrackedReceiver(BroadcastReceiver receiver, IntentFilter filter) {
+        registerReceiver(receiver, filter);
+        dynamicReceivers.add(receiver);
+    }
+
+    private void registerServiceReceivers() {
+        rx = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                if (it != null && SET_MODE.equals(it.getAction())) {
+                    if (!CallerProof.fromDriveAssist(it)) {
+                        Log.w(TAG, "set_mode ignored: not from Drive Assist (" + CallerProof.creatorOf(it) + ")");
+                        return;
+                    }
+                    handleSetModeBroadcast(it);
+                }
+            }
+        };
+        registerTrackedReceiver(rx, new IntentFilter(SET_MODE));
+        // A new pick in the car's own lock sound Settings takes our
+        // lock sound off (LockSoundReceiver.settingChanged).
+        try {
+            lockSoundWatch = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+                @Override public void onChange(boolean self) { LockSoundReceiver.settingChanged(ModeHelperService.this); }
+            };
+            getContentResolver().registerContentObserver(
+                android.provider.Settings.System.getUriFor(LockSoundPolicy.SETTING), false, lockSoundWatch);
+        } catch (Throwable t) { Log.w(TAG, "lock sound watch: " + t); }
+        // Car going off, earliest first: the head unit's own
+        // ACTION_SHUTDOWN_HU (the cameras stop at that moment), then screen
+        // off three seconds later, then the suspend. Close the segment at
+        // the first of them. Seen on the car 2026-09-26 22:20:20/22:20:23.
+        IntentFilter off = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        off.addAction(ACTION_SHUTDOWN_HU);
+        registerTrackedReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                String why = ACTION_SHUTDOWN_HU.equals(it.getAction()) ? "head unit shutdown" : "screen off";
+                if (ACTION_SHUTDOWN_HU.equals(it.getAction())) closeRestore(why);
+                manualRequested = false;
+                if (dash != null && dash.isRunning()) {
+                    dash.stopManual();
+                    dash.closeSegmentNow(why);
+                }
+            }
+        }, off);
+        // The brake pedal for the dashcam subtitle, from Drive Assist's CAN reader.
+        registerTrackedReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                if (!CallerProof.fromDriveAssist(it)) {
+                    Log.w(TAG, "dash brake ignored: not from Drive Assist (" + CallerProof.creatorOf(it) + ")");
+                    return;
+                }
+                BrakeSignal.SHARED.report(it.getIntExtra(BrakeSignal.EXTRA, -1), SystemClock.elapsedRealtime());
+            }
+        }, new IntentFilter(BrakeSignal.ACTION));
+        // The battery power for the dashcam subtitle, from Drive Assist's hub.
+        registerTrackedReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                if (!CallerProof.fromDriveAssist(it)) {
+                    Log.w(TAG, "dash power ignored: not from Drive Assist (" + CallerProof.creatorOf(it) + ")");
+                    return;
+                }
+                PowerSignal.SHARED.report(it.getIntExtra(PowerSignal.EXTRA, PowerSignal.UNKNOWN),
+                    SystemClock.elapsedRealtime());
+            }
+        }, new IntentFilter(PowerSignal.ACTION));
+        // Authenticated dashcam event & manual long-recording control from Drive Assist.
+        registerTrackedReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                if (!CallerProof.fromDriveAssist(it)) {
+                    Log.w(TAG, "dash event ignored: not from Drive Assist (" + CallerProof.creatorOf(it) + ")");
+                    return;
+                }
+                handleDashEvent(
+                    it.getStringExtra(RecordPolicy.EXTRA_ACTION),
+                    it.getStringExtra(RecordPolicy.EXTRA_TAG),
+                    it.getStringExtra(RecordPolicy.EXTRA_CUE));
+            }
+        }, new IntentFilter(RecordPolicy.ACTION_EVENT));
+        IntentFilter down = new IntentFilter(Intent.ACTION_SHUTDOWN);
+        down.addAction(Intent.ACTION_REBOOT);
+        registerTrackedReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                stopForShutdown(String.valueOf(it.getAction()));
+            }
+        }, down);
+        // The car's own day/night message to the cluster: logged, so the
+        // log shows whether it came after a start (ClusterDayNight).
+        registerTrackedReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent it) {
+                synchronized (cluster) { cluster.themeMessage(android.os.SystemClock.elapsedRealtime()); }
+                carEvent("cluster: theme message from the car, head unit "
+                    + ClusterDayNight.name(ClusterDayNight.modeFor(uiMode())));
+            }
+        }, new IntentFilter(ClusterDayNight.THEME_CHANGED));
+        // OEM translations: a crash of a car app we patched takes its copy away.
+        try { OemText.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "oem text watch: " + t); }
+        try { CarplayFix.watchCrashes(this); } catch (Throwable t) { Log.w(TAG, "carplay fix watch: " + t); }
+        // A BT_PAIR PIN mount left by a helper that died half-way comes off.
+        try { BtPinPair.cleanStale(getApplicationContext()); } catch (Throwable t) { Log.w(TAG, "btpair clean: " + t); }
+    }
+
+    private void handleSetModeBroadcast(Intent it) {
+        // Each preference is independent and optional — drivemem may send
+        // drive/regen together and aeb/avas from another screen on its own.
+        SharedPreferences.Editor e = getSharedPreferences("modehelper", MODE_PRIVATE).edit();
+        StringBuilder log = new StringBuilder("default from drivemem:");
+        boolean setDrive = false, setRegen = false;
+        if (it.hasExtra("drive")) {
+            int d = it.getIntExtra("drive", CarMode.DRIVE_ECO);
+            if (CarMode.validDrive(d)) {
+                e.putInt("drive", d); setDrive = true; log.append(" drive=").append(d);
+            }
+        }
+        if (it.hasExtra("regen")) {
+            int r = it.getIntExtra("regen", CarMode.REGEN_MID);
+            if (CarMode.validRegen(r)) {
+                e.putInt("regen", r); setRegen = true; log.append(" regen=").append(r);
+            }
+        }
+        if (it.hasExtra("aeb")) {
+            boolean aeb = it.getBooleanExtra("aeb", true);
+            e.putBoolean("aeb", aeb); log.append(" aeb=").append(aeb);
+        }
+        if (it.hasExtra("avas")) {
+            int avas = it.getIntExtra("avas", 1);
+            e.putInt("avas", avas); log.append(" avas=").append(avas);
+        }
+        if (it.hasExtra("parked_monitoring")) {
+            boolean enabled = it.getBooleanExtra("parked_monitoring", false);
+            e.putBoolean("parked_monitoring", enabled);
+            log.append(" parked_monitoring=").append(enabled);
+        }
+        if (it.hasExtra(CanReader.PREF_ENABLED)) {
+            boolean can = it.getBooleanExtra(CanReader.PREF_ENABLED, false);
+            CanReader.setEnabled(getApplicationContext(), can);
+            log.append(" can_energy=").append(can);
+        }
+        if (it.hasExtra(GestureReader.PREF_ENABLED)) {
+            boolean g = it.getBooleanExtra(GestureReader.PREF_ENABLED, false);
+            GestureReader.setEnabled(getApplicationContext(), g);
+            log.append(" gestures=").append(g);
+        }
+        if (it.hasExtra(EXTRA_BRIGHTNESS_STEP)) {
+            applyScreenBrightnessStep(it.getIntExtra(EXTRA_BRIGHTNESS_STEP, 0), log);
+        }
+        try {
+            String night = NightSchedule.onSetMode(getApplicationContext(), it);
+            if (night != null) carEvent(night);
+        } catch (Throwable t) { Log.w(TAG, "night schedule: " + t); }
+        if (it.hasExtra(NightSchedule.EXTRA_LIGHT) || it.hasExtra(NightSchedule.EXTRA_CAR)
+                || it.hasExtra(EXTRA_NIGHT_CAMERA)) {
+            lightWanted = it.getBooleanExtra(EXTRA_NIGHT_CAMERA, false)
+                && cameras() == CarCaps.Cameras.YES;
+            e.putBoolean(PREF_LIGHT_WANTED, lightWanted);
+            syncLightWatch();
+        }
+        boolean wakeDash = applyDashcamSetModeExtras(it, e, log);
+        e.apply();
+        // State signals raised only AFTER apply(), so the poll thread
+        // can never consume them and read the previous value (review #7).
+        synchronized (tickLock) {
+            if (wakeDash) dashWakeNow = true;
+            if (setDrive) {
+                manualDriveSet = true;
+                driveHoldUntil = 0L;
+            }
+            if (setRegen) {
+                manualRegenSet = true;
+                regenHeld = false;
+                regenHoldSawHigh = false;
+            }
+            if (it.hasExtra("drive_hold_ms")) {
+                long ms = it.getLongExtra("drive_hold_ms", 0L);
+                driveHoldUntil = ms > 0L
+                    ? SystemClock.elapsedRealtime() + Math.min(ms, MAX_DRIVE_HOLD_MS)
+                    : 0L;
+                log.append(" drive_hold_ms=").append(ms);
+            }
+            if (it.hasExtra("regen_hold")) {
+                boolean hold = it.getBooleanExtra("regen_hold", false);
+                regenHeld = hold;
+                regenHoldSawHigh = false;
+                if (hold) regenHoldSince = SystemClock.elapsedRealtime();
+                log.append(" regen_hold=").append(hold);
+            }
+        }
+        if (it.getBooleanExtra("apply_now", false)) {
+            if (it.hasExtra("aeb"))  applyAebNow = true;
+            if (it.hasExtra("avas")) applyAvasNow = true;
+            log.append(" apply_now");
+        }
+        if (it.getBooleanExtra("avas_toggle", false)) {
+            toggleAvasNow = true; log.append(" avas_toggle");
+        }
+        if (it.getBooleanExtra("avas_query", false)) {
+            reportAvasNow = true; log.append(" avas_query");
+        }
+        Log.i(TAG, log.toString());
+        synchronized (tickLock) { tickLock.notifyAll(); }
+    }
+
+    private void applyScreenBrightnessStep(int step, StringBuilder log) {
+        try {
+            android.content.ContentResolver cr = getContentResolver();
+            int next = BacklightPolicy.stepSetting(
+                android.provider.Settings.System.getInt(cr,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS, -1),
+                step);
+            if (next >= 0) {
+                android.provider.Settings.System.putInt(cr,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS, next);
+                log.append(" screen_brightness=").append(next);
+            }
+        } catch (Throwable t) { Log.w(TAG, "screen brightness: " + t); }
+    }
+
+    private boolean applyDashcamSetModeExtras(Intent it, SharedPreferences.Editor e, StringBuilder log) {
+        boolean wakeDash = false;
+        if (it.hasExtra("dashcam_limit_gb")) {
+            int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
+            e.putInt("dashcam_limit_gb", gb);
+            log.append(" dashcam_limit_gb=").append(gb);
+        }
+        if (it.hasExtra("dashcam_buffer_s")) {
+            int bs = RecordPolicy.normalizeBufferSec(
+                it.getIntExtra("dashcam_buffer_s", RecordPolicy.DEFAULT_BUFFER_S));
+            e.putInt("dashcam_buffer_s", bs);
+            if (dash != null) dash.setBufferSec(bs);
+            log.append(" dashcam_buffer_s=").append(bs);
+        }
+        if (it.hasExtra("dashcam_mode")) {
+            String m = RecordPolicy.modeFromBroadcast(it.getStringExtra("dashcam_mode"), -1);
+            if (m != null) {
+                e.putString("dashcam_mode", m);
+                e.putBoolean("dashcam_on", !RecordPolicy.MODE_OFF.equals(m));
+                log.append(" dashcam_mode=").append(m);
+            }
+        }
+        if (it.hasExtra("valet")) {
+            boolean v = it.getBooleanExtra("valet", false);
+            if (dash != null) dash.setValetActive(v);
+            wakeDash = true;
+            log.append(" valet=").append(v);
+        }
+        return wakeDash;
     }
 
     // How long a just-launched installer gets before it's treated as a
@@ -600,10 +626,12 @@ public class ModeHelperService extends Service {
                 // Car app translations wait for Park to restart the car's apps.
                 try { OemText.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "oem text gear: " + t); }
                 try { CarplayFix.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "carplay fix gear: " + t); }
+                // Update park settle + motion watch BEFORE superviseDash so leaving Park
+                // wakes a paused recorder on the same tick instead of waiting 4 s more.
+                updateParkedMonitoring(parked);
                 maybeAutoStart();
                 superviseDash();
                 maybeWatchPower();
-                updateParkedMonitoring(parked);
                 // Home Wi-Fi wakelock follows the car's own Parking Mode schedule.
                 WifiGuardReceiver.onParkMode(this, car.isReady() ? car.readIntProp(CarMode.PARK_MODE, 0) : null);
                 if (g != null) {
@@ -688,6 +716,10 @@ public class ModeHelperService extends Service {
         return getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean("parked_monitoring", false);
     }
 
+    private boolean valetActive() {
+        return DashRecorder.isValetActive();
+    }
+
     private synchronized void applyDashcamMode(String mode) {
         if (RecordPolicy.MODE_OFF.equals(mode)) {
             manualRequested = false;
@@ -704,12 +736,15 @@ public class ModeHelperService extends Service {
                 return;
             }
         }
+        boolean valet = valetActive();
         boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled,
-            parkedMonitoringEnabled(), lightWanted);
+            parkedMonitoringEnabled(), lightWanted, valet);
         if (!shouldRun) {
             if (dash != null) {
                 dash.setRecordMode(mode);
                 dash.setBufferSec(dashcamBufferSec());
+                dash.setParkSettled(parkSettled);
+                dash.setValetActive(valet);
                 if (dash.isRunning()) dash.stopAndWait(5_000, "paused_park");
             }
             RecorderState.write(DashRecorder.dir(), "paused_park", "", System.currentTimeMillis(), null, mode, 0L);
@@ -720,6 +755,8 @@ public class ModeHelperService extends Service {
         syncLightWatch();
         dash.setRecordMode(mode);
         dash.setBufferSec(dashcamBufferSec());
+        dash.setParkSettled(parkSettled);
+        dash.setValetActive(valet);
         dash.setMotionWatch(motionArmed);
         if (!dash.isRunning()) dash.start();
         Log.i(TAG, "dashcam: mode=" + mode + " -> " + (dash.isRunning() ? "RUNNING" : "stopped"));
@@ -736,6 +773,8 @@ public class ModeHelperService extends Service {
             syncLightWatch();
             dash.setRecordMode(dashcamMode());
             dash.setBufferSec(dashcamBufferSec());
+            dash.setParkSettled(parkSettled);
+            dash.setValetActive(valetActive());
             dash.setMotionWatch(false);
             if (!dash.isRunning()) dash.start();
             dash.startManual();
@@ -757,12 +796,15 @@ public class ModeHelperService extends Service {
         if (!dashAutoStarted || shuttingDown) return;
         String mode = dashcamMode();
         boolean manual = manualRequested || (dash != null && dash.isManualActive());
+        boolean valet = valetActive();
         boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled,
-            parkedMonitoringEnabled(), lightWanted);
+            parkedMonitoringEnabled(), lightWanted, valet);
         long now = SystemClock.uptimeMillis();
         if (dash != null) {
             dash.setRecordMode(mode);
             dash.setBufferSec(dashcamBufferSec());
+            dash.setParkSettled(parkSettled);
+            dash.setValetActive(valet);
         }
         if (!wantRun) {
             if (dash != null && dash.isRunning()) {
@@ -786,6 +828,8 @@ public class ModeHelperService extends Service {
         syncLightWatch();
         dash.setRecordMode(mode);
         dash.setBufferSec(dashcamBufferSec());
+        dash.setParkSettled(parkSettled);
+        dash.setValetActive(valet);
         dash.setMotionWatch(motionArmed);
         dash.start();
         if (manualRequested) dash.startManual();
@@ -932,7 +976,10 @@ public class ModeHelperService extends Service {
             motionArmed = armed;
             Log.i(TAG, "parked motion: " + (armed ? "armed" : "disarmed " + state));
         }
-        if (dash != null) dash.setMotionWatch(armed);
+        if (dash != null) {
+            dash.setParkSettled(parkSettled);
+            dash.setMotionWatch(armed);
+        }
     }
 
     // Stop on the way down, so the last segment gets its index and its
@@ -1117,7 +1164,7 @@ public class ModeHelperService extends Service {
             if (ad == null) { Log.w(TAG, "btpair: no adapter"); return; }
             BluetoothDevice dev = ad.getRemoteDevice(addr);
             Log.i(TAG, "btpair: " + addr + " current bond state = " + bondName(dev.getBondState()));
-            if (pin != null) pendingPin = pin.getBytes();
+            if (pin != null) pendingPin = pin.getBytes(StandardCharsets.UTF_8);
             boolean started = dev.createBond();
             Log.i(TAG, "btpair: createBond(" + addr + ") = " + started);
             // Race against the framework's own auto-guessed PIN (observed via
@@ -1126,7 +1173,7 @@ public class ModeHelperService extends Service {
             // before the native PIN_REQUEST event even arrives, is the only
             // shot at winning that race through public API.
             if (pin != null) {
-                boolean setOk = dev.setPin(pin.getBytes());
+                boolean setOk = dev.setPin(pin.getBytes(StandardCharsets.UTF_8));
                 Log.i(TAG, "btpair: speculative setPin(" + pin + ") = " + setOk);
             }
         } catch (Throwable t) { Log.w(TAG, "btpair: " + t); }
@@ -1139,7 +1186,7 @@ public class ModeHelperService extends Service {
         btRxRegistered = true;
         IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         f.addAction(BluetoothDevice.ACTION_PAIRING_REQUEST);
-        registerReceiver(new BroadcastReceiver() {
+        registerTrackedReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent it) {
                 BluetoothDevice dev = it.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                 String addr = dev != null ? dev.getAddress() : "?";
@@ -1156,9 +1203,9 @@ public class ModeHelperService extends Service {
                     Log.i(TAG, "btpair: " + addr + " pairing request, variant=" + variant);
                     try {
                         if (variant == BluetoothDevice.PAIRING_VARIANT_PIN) {
-                            byte[] p = pendingPin != null ? pendingPin : "1234".getBytes();
+                            byte[] p = pendingPin != null ? pendingPin : "1234".getBytes(StandardCharsets.UTF_8);
                             boolean ok = dev.setPin(p);
-                            Log.i(TAG, "btpair: setPin(" + new String(p) + ") = " + ok);
+                            Log.i(TAG, "btpair: setPin(" + new String(p, StandardCharsets.UTF_8) + ") = " + ok);
                         } else {
                             boolean ok = dev.setPairingConfirmation(true);
                             Log.i(TAG, "btpair: setPairingConfirmation(true) = " + ok);
@@ -1245,7 +1292,18 @@ public class ModeHelperService extends Service {
     @Override public void onDestroy() {
         stopForShutdown("service destroyed");
         running = false;
-        if (rx != null) { try { unregisterReceiver(rx); } catch (Throwable ignored) {} rx = null; }
+        synchronized (tickLock) { tickLock.notifyAll(); }
+        Thread p = poll;
+        if (p != null) {
+            p.interrupt();
+            poll = null;
+        }
+        for (BroadcastReceiver r : dynamicReceivers) {
+            try { unregisterReceiver(r); } catch (Throwable ignored) {}
+        }
+        dynamicReceivers.clear();
+        rx = null;
+        btRxRegistered = false;
         if (lockSoundWatch != null) {
             try { getContentResolver().unregisterContentObserver(lockSoundWatch); } catch (Throwable ignored) {}
             lockSoundWatch = null;

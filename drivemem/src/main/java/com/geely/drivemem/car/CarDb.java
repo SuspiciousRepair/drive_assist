@@ -1,16 +1,9 @@
 package com.geely.drivemem.car;
 
-import com.geely.drivemem.hvac.ComfortEvents;
 import com.geely.drivemem.sensors.DrivingConsumption;
 import com.geely.drivemem.sensors.EnergySource;
-import com.geely.drivemem.sensors.OdoStats;
-import com.geely.drivemem.sensors.TelemetryRollup;
-import com.geely.drivemem.sensors.TelemetrySampler;
 import com.geely.drivemem.state.ChargeCurveCodec;
 import com.geely.drivemem.state.ChargeSession;
-import com.geely.drivemem.state.ParkSession;
-import com.geely.drivemem.state.TripSession;
-import com.geely.drivemem.util.DbMigration;
 
 import android.content.Context;
 import android.database.Cursor;
@@ -38,7 +31,7 @@ public final class CarDb extends SQLiteOpenHelper {
     // to OPEN a db newer than requested (onDowngrade, not onUpgrade), and
     // every write failed until this was bumped past 14. See the v15 entry in
     // onUpgrade below for what v15 itself actually does.
-    private static final int VERSION = 42;
+    private static final int VERSION = 43;
 
     public static final String SYNC_META_COLUMNS_V41 = "uid TEXT, updated_ms INTEGER";
     public static final String UPDATED_MS_COLUMN_V41 = "updated_ms INTEGER";
@@ -113,6 +106,21 @@ public final class CarDb extends SQLiteOpenHelper {
         super(ctx, name, null, VERSION);
         this.app = ctx.getApplicationContext();
         this.live = NAME.equals(name);
+        if (this.live) {
+            setWriteAheadLoggingEnabled(true);
+        }
+    }
+
+    @Override public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        if (live) {
+            db.enableWriteAheadLogging();
+        }
+        try (Cursor c = db.rawQuery("PRAGMA busy_timeout = 5000", null)) {
+            c.moveToFirst();
+        } catch (Throwable t) {
+            Log.w("CarDb", "busy_timeout setup failed: " + t);
+        }
     }
 
     private final Context app;
@@ -242,6 +250,7 @@ public final class CarDb extends SQLiteOpenHelper {
         createTollTables(db);
         createParkingCost(db);
         createTripEdit(db);
+        createSensorEvent(db);
 
         createDailyStat(db);
         createSyncTablesAndIndexes(db);
@@ -505,103 +514,117 @@ public final class CarDb extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_diary_cat_ts ON diary_event(category, ts_ms)");
     }
 
+    /** Persisted IMU & dashcam events inbox with full physical features,
+     * 3-second 16 Hz waveform snippet, 1-tap ground-truth labels for on-device
+     * learning, and optional link to diary_event. Bounded retention on unlabeled
+     * rows; labeled and Diary-linked rows are kept and merged across backups. */
+    public static final String SENSOR_EVENT_DDL =
+        "CREATE TABLE IF NOT EXISTS sensor_event ("
+        + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        + "uuid TEXT NOT NULL UNIQUE,"
+        + "ts_ms INTEGER NOT NULL,"
+        + "source TEXT NOT NULL,"
+        + "predicted_label TEXT NOT NULL,"
+        + "predicted_conf REAL,"
+        + "direction TEXT,"
+        + "user_label TEXT,"
+        + "reviewed INTEGER NOT NULL DEFAULT 0,"
+        + "diary_entry_id INTEGER,"
+        + "sensitivity TEXT,"
+        + "speed_kmh REAL,"
+        + "odo_km REAL,"
+        + "lat REAL,"
+        + "lon REAL,"
+        + "peak_z_g REAL,"
+        + "peak_x_g REAL,"
+        + "peak_y_g REAL,"
+        + "mean_x_g REAL,"
+        + "mean_y_g REAL,"
+        + "rms_z_g REAL,"
+        + "peak_jerk_x_gs REAL,"
+        + "peak_jerk_z_gs REAL,"
+        + "pulse_samples INTEGER,"
+        + "brake_pedal INTEGER,"
+        + "can_dv_dt REAL,"
+        + "drive_kw REAL,"
+        + "cruise INTEGER,"
+        + "waveform TEXT,"
+        + "clip_name TEXT,"
+        + "updated_ms INTEGER NOT NULL)";
+
+    private static void createSensorEvent(SQLiteDatabase db) {
+        db.execSQL(SENSOR_EVENT_DDL);
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sensor_event_ts ON sensor_event(ts_ms DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sensor_event_diary ON sensor_event(diary_entry_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sensor_event_label "
+            + "ON sensor_event(user_label) WHERE user_label IS NOT NULL");
+    }
+
     private static void createAux12vReading(SQLiteDatabase db) {
         db.execSQL(AUX_12V_READING_DDL);
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_aux12v_ts ON aux_12v_reading(ts_ms)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // v1 -> v2: dropped daily_odometer (folded into telemetry_sample).
-        // v2 -> v3: added telemetry_sample.altitude_m; dropped the snapshot
-        // columns from park_session/trip (pure telemetry_sample duplication,
-        // see their own comments in onCreate); added trip.ascent_m/descent_m.
-        // v3 -> v4: added telemetry_sample.instant_power_kw_est (the SOC-delta
-        // estimate — see Telemetry.java).
-        // Early versions used drop-and-recreate; later versions with persistent
-        // data require ALTER TABLE migrations (see v5 -> v6 below).
         if (oldVersion < 4) {
-            db.execSQL("DROP TABLE IF EXISTS telemetry_sample");
-            db.execSQL("DROP TABLE IF EXISTS charge_session");
-            db.execSQL("DROP TABLE IF EXISTS daily_odometer");
-            db.execSQL("DROP TABLE IF EXISTS park_session");
-            db.execSQL("DROP TABLE IF EXISTS trip");
-            db.execSQL("DROP TABLE IF EXISTS comfort_event");
-            db.execSQL("DROP TABLE IF EXISTS battery_health_reading");
-            onCreate(db);
+            dropAndRecreatePreV4(db);
             return;
         }
-        // v4 -> v5: added daily_odo. Unlike earlier upgrades, this runs on a
-        // database with irreplaceable driving history; drop-and-recreate would
-        // destroy data. TelemetryRollup backfills daily_odo from existing
-        // telemetry_sample rows on first run; migration only needs to create the table.
+        upgradeV4To11(db, oldVersion);
+        upgradeV12To25(db, oldVersion);
+        upgradeV26To35(db, oldVersion);
+        upgradeV36To42(db, oldVersion);
+    }
+
+    private void dropAndRecreatePreV4(SQLiteDatabase db) {
+        // Early versions (< v4) used drop-and-recreate; later versions with persistent
+        // data require incremental ALTER TABLE migrations.
+        db.execSQL("DROP TABLE IF EXISTS telemetry_sample");
+        db.execSQL("DROP TABLE IF EXISTS charge_session");
+        db.execSQL("DROP TABLE IF EXISTS daily_odometer");
+        db.execSQL("DROP TABLE IF EXISTS park_session");
+        db.execSQL("DROP TABLE IF EXISTS trip");
+        db.execSQL("DROP TABLE IF EXISTS comfort_event");
+        db.execSQL("DROP TABLE IF EXISTS battery_health_reading");
+        onCreate(db);
+    }
+
+    private static void upgradeV4To11(SQLiteDatabase db, int oldVersion) {
         if (oldVersion < 5) {
             db.execSQL("CREATE TABLE IF NOT EXISTS daily_odo ("
                 + "date TEXT PRIMARY KEY,"
                 + "first_odo_km REAL NOT NULL, last_odo_km REAL NOT NULL)");
         }
-        // v5 -> v6: daily_odo -> daily_stat, wider (see createDailyStat's own
-        // comment). Dropping daily_odo here is safe DESPITE the v4->v5
-        // comment's warning about real history: daily_odo's own rows are not
-        // themselves irreplaceable data, only a cache TelemetryRollup derives
-        // from telemetry_sample -- and TelemetryRollup only ever prunes a raw
-        // day AFTER daily_odo/daily_stat has it, so every day daily_odo has
-        // frozen so far is still sitting in telemetry_sample too, untouched.
-        // Dropping and letting TelemetryRollup recompute into the new,
-        // richer table loses nothing.
         if (oldVersion < 6) {
             db.execSQL("DROP TABLE IF EXISTS daily_odo");
             createDailyStat(db);
         }
-        // v6 -> v7: added daily_stat.discharge_kwh (energy consumed per day,
-        // integrated from instant_power_kw_est — see TelemetryRollup). Simply
-        // adding the column would leave already-frozen days with false "0 kWh"
-        // values indistinguishable from actual zeros. Instead, clear daily_stat
-        // rows to force TelemetryRollup to recompute them on next run with
-        // discharge_kwh included. This is safe because telemetry_sample retains
-        // the raw data for all historical days within the retention window.
         if (oldVersion < 7) {
             db.execSQL("ALTER TABLE daily_stat ADD COLUMN discharge_kwh REAL NOT NULL DEFAULT 0");
             db.execSQL("DELETE FROM daily_stat");
         }
-        // v7 -> v8: added 3 distinct power metrics across telemetry_sample, trip, and daily_stat:
-        // 1. Power (net: power_kw / instant_power_kw_est, energy_net_kwh, net_kwh)
-        // 2. Power spent (power_spent_kw, energy_spent_kwh, discharge_kwh, spent_kwh)
-        // 3. Regen (power_regen_kw, energy_regen_kwh, regen_kwh)
         if (oldVersion < 8) {
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN power_spent_kw REAL");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN power_regen_kw REAL");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN energy_spent_kwh REAL");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN energy_regen_kwh REAL");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN energy_net_kwh REAL");
-
             db.execSQL("ALTER TABLE trip ADD COLUMN spent_kwh REAL");
             db.execSQL("ALTER TABLE trip ADD COLUMN net_kwh REAL");
-
             db.execSQL("ALTER TABLE daily_stat ADD COLUMN regen_kwh REAL NOT NULL DEFAULT 0");
             db.execSQL("ALTER TABLE daily_stat ADD COLUMN net_kwh REAL NOT NULL DEFAULT 0");
-
             db.execSQL("DELETE FROM daily_stat");
         }
-        // v8 -> v9: added cost tracking for charging sessions (cost, dismissed) and daily charge cost
         if (oldVersion < 9) {
             db.execSQL("ALTER TABLE charge_session ADD COLUMN cost REAL");
             db.execSQL("ALTER TABLE charge_session ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0");
             db.execSQL("ALTER TABLE daily_stat ADD COLUMN charge_cost REAL NOT NULL DEFAULT 0");
         }
-        // v9 -> v10: driving energy now excludes gear=P (4), while retaining
-        // zero-speed samples in a driving gear for stopped traffic. Invalidate
-        // only summaries that still have raw telemetry available. Older frozen
-        // days may already have had their raw rows pruned; deleting those rows
-        // would permanently erase their history rather than improve it.
         if (oldVersion < 10) {
             db.execSQL("DELETE FROM daily_stat WHERE date IN ("
                 + "SELECT DISTINCT date(ts_ms/1000,'unixepoch','localtime') "
                 + "FROM telemetry_sample)");
         }
-        // v10 -> v11: persist the session's peak charger voltage. Voltage
-        // remains stable while DC current tapers, making it a more reliable
-        // AC/DC discriminator than average power. Backfill sessions whose raw
-        // samples are still available; older rows intentionally stay unknown.
         if (oldVersion < 11) {
             db.execSQL("ALTER TABLE charge_session ADD COLUMN max_charge_v REAL");
             db.execSQL("UPDATE charge_session SET max_charge_v = ("
@@ -610,194 +633,97 @@ public final class CarDb extends SQLiteOpenHelper {
                 + "AND charge_session.end_sample_id) "
                 + "WHERE start_sample_id IS NOT NULL AND end_sample_id IS NOT NULL");
         }
-        // v11 -> v12: explicit Valet intervals group their underlying trips
-        // in Daily Stats while leaving the original trip rows untouched.
+    }
+
+    private static void rebuildValetSessionTable(SQLiteDatabase db, String tmpName) {
+        db.execSQL("ALTER TABLE valet_session RENAME TO " + tmpName);
+        createValetSession(db);
+        db.execSQL("INSERT INTO valet_session (id,start_ms,end_ms,start_odo_km,end_odo_km,"
+            + "start_soc,end_soc,max_speed_kmh,max_power_kw) SELECT id,start_ms,end_ms,"
+            + "start_odo_km,end_odo_km,start_soc,end_soc,max_speed_kmh,max_power_kw FROM " + tmpName);
+        db.execSQL("DROP TABLE " + tmpName);
+    }
+
+    private static void upgradeV12To25(SQLiteDatabase db, int oldVersion) {
         if (oldVersion < 12) createValetSession(db);
-        // v12 briefly required end_ms at activation time, which made durable
-        // active rows impossible. Rebuild the new table with a nullable end.
-        if (oldVersion < 13) {
-            db.execSQL("ALTER TABLE valet_session RENAME TO valet_session_v12");
-            createValetSession(db);
-            db.execSQL("INSERT INTO valet_session (id,start_ms,end_ms,start_odo_km,end_odo_km,"
-                + "start_soc,end_soc,max_speed_kmh,max_power_kw) SELECT id,start_ms,end_ms,"
-                + "start_odo_km,end_odo_km,start_soc,end_soc,max_speed_kmh,max_power_kw FROM valet_session_v12");
-            db.execSQL("DROP TABLE valet_session_v12");
-        }
+        if (oldVersion < 13) rebuildValetSessionTable(db, "valet_session_v12");
         if (oldVersion < 14) createChargeStopEvent(db);
-        // v15 repairs the v13 migration helper, which accidentally recreated
-        // end_ms as NOT NULL and therefore rejected activation-time rows.
-        if (oldVersion < 15) {
-            db.execSQL("ALTER TABLE valet_session RENAME TO valet_session_v14");
-            createValetSession(db);
-            db.execSQL("INSERT INTO valet_session (id,start_ms,end_ms,start_odo_km,end_odo_km,"
-                + "start_soc,end_soc,max_speed_kmh,max_power_kw) SELECT id,start_ms,end_ms,"
-                + "start_odo_km,end_odo_km,start_soc,end_soc,max_speed_kmh,max_power_kw FROM valet_session_v14");
-            db.execSQL("DROP TABLE valet_session_v14");
-        }
-        // v16: battery temperature, from the OBD2 dongle (Obd2Reader
-        // .freshBattTempC()) -- there was previously no column for it at
-        // all, so nothing to backfill; it only starts recording from here.
-        if (oldVersion < 16) {
-            db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN battery_temp_c REAL");
-        }
-        // v17: on at least one real device, valet_session's end_ms is STILL
-        // NOT NULL even though user_version already reads 16 -- the v15 fix
-        // above only runs when oldVersion < 15, but this device's
-        // user_version was already bumped past 15 by an earlier out-of-band
-        // build (see the VERSION-10 note near the top of this file) before
-        // the v15 fix existed, so it was silently skipped forever and every
-        // valet activation has been failing on the NOT NULL constraint since.
-        // Re-run the identical rebuild under a version number no device has
-        // seen yet, unconditionally.
-        if (oldVersion < 17) {
-            db.execSQL("ALTER TABLE valet_session RENAME TO valet_session_v16");
-            createValetSession(db);
-            db.execSQL("INSERT INTO valet_session (id,start_ms,end_ms,start_odo_km,end_odo_km,"
-                + "start_soc,end_soc,max_speed_kmh,max_power_kw) SELECT id,start_ms,end_ms,"
-                + "start_odo_km,end_odo_km,start_soc,end_soc,max_speed_kmh,max_power_kw FROM valet_session_v16");
-            db.execSQL("DROP TABLE valet_session_v16");
-        }
-        // v17 -> v18: preserve the VHAL's decimal SoC beside the established
-        // whole-percent display value. It supports explicitly-estimated
-        // no-OBD trip totals without changing existing UI/HA semantics.
-        if (oldVersion < 18) {
-            db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN battery_raw_pct REAL");
-        }
+        if (oldVersion < 15) rebuildValetSessionTable(db, "valet_session_v14");
+        if (oldVersion < 16) db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN battery_temp_c REAL");
+        if (oldVersion < 17) rebuildValetSessionTable(db, "valet_session_v16");
+        if (oldVersion < 18) db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN battery_raw_pct REAL");
         if (oldVersion < 19) {
             db.execSQL("ALTER TABLE trip ADD COLUMN energy_source TEXT");
             db.execSQL("ALTER TABLE trip ADD COLUMN estimated_net_kwh REAL");
         }
         if (oldVersion < 20) createTripEnergySegment(db);
-        // v20 -> v21: was this sample's energy measured (OBD2) or estimated
-        // (VHAL SoC-delta)? See EnergySource. Nullable, forward-only -- no
-        // backfill for pre-migration rows, since the split for that history
-        // was never captured (that's the bug this migration fixes, not
-        // something recoverable). energy_spent_est_kwh/energy_regen_est_kwh
-        // are the SoC-delta estimate, now recorded every tick regardless of
-        // whether OBD2 was available that tick, so a mid-trip disconnect
-        // doesn't cold-start the estimate and any period can be
-        // reconstructed on a consistent all-estimated basis later.
-        //
-        // NOT FULLY UNRECOVERABLE, THOUGH -- for a row dated on/after
-        // 2026-09-13 (when telemetry_sample.battery_temp_c was added, v16
-        // below), that column is itself proof OBD2 was connected: it is the
-        // one column ChargeCurrentCurveDialog documents as "genuinely
-        // OBD2-exclusive" -- VHAL never fills it. So if a user reports the
-        // same "really measured, shown as estimated" bug for data from that
-        // window, a targeted migration can reclassify any row where
-        // energy_source says estimated but battery_temp_c IS NOT NULL,
-        // instead of telling them it's gone. Rows before 2026-09-13 still
-        // have nothing to cross-check against -- those genuinely are gone.
-        // Not written as a migration here because nobody has hit it a
-        // second time yet; do this only in response to an actual report.
         if (oldVersion < 21) {
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN energy_measured INTEGER");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN energy_spent_est_kwh REAL");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN energy_regen_est_kwh REAL");
             db.execSQL("ALTER TABLE daily_stat ADD COLUMN energy_source TEXT");
         }
-        // v21 -> v22: makes good on the "NOT FULLY UNRECOVERABLE" comment
-        // above -- a user reported the exact "OBD2 connected, shown as
-        // estimated" bug for real, on data young enough for the
-        // battery_temp_c cross-check to apply. See repairEstimatedFlag().
         if (oldVersion < 22) repairEstimatedFlag(db);
-        // v23: every battery_temp_c stored so far is the byte of OBD2 DID
-        // 4B3C, which is not a temperature (it read 67 on a 20 C cold
-        // start). Clear it so no chart shows it. The column also marks a
-        // row as OBD2-measured (MEASURED_ROW_SQL), so move that fact into
-        // energy_measured first -- no row's energy source changes.
         if (oldVersion < 23) clearBogusBatteryTemp(db);
-        // v24: odometer read 0 while the car woke up, and that 0 was saved.
-        // A day that started with it showed the whole odometer as the day's
-        // distance. Remove the zeros and repair the days frozen from them.
         if (oldVersion < 24) for (String sql : REPAIR_ZERO_ODO_SQL) db.execSQL(sql);
-        // v25: a charge left plugged in after 100% kept counting the car's
-        // frozen current and voltage (see ChargeSession.FULL_TAIL_MS). Take
-        // that tail out of the charges whose samples are still kept.
         if (oldVersion < 25) removeFrozenFullTail(db);
-        // v26: "Exact energy" (CAN via roadcastd). climate_kw is the climate
-        // system's electrical power; charge_session.kwh_battery is what went
-        // INTO the battery (CAN V x I), next to kwh, which is the wall side.
-        // Both NULL unless the CAN reader was live. Forward-only.
+    }
+
+    private static void upgradeV26To35(SQLiteDatabase db, int oldVersion) {
         if (oldVersion < 26) {
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN climate_kw REAL");
             db.execSQL("ALTER TABLE charge_session ADD COLUMN kwh_battery REAL");
         }
-        // v27: drive mode and regen level per sample, for efficiency per
-        // mode. NULL on rows written before this version.
         if (oldVersion < 27) {
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN drive_mode INTEGER");
             db.execSQL("ALTER TABLE telemetry_sample ADD COLUMN regen_mode INTEGER");
         }
-        // v28: trip routes (trip_point) and where each charge was. The v27
-        // trip_mode_segment summary goes: the modes are kept raw on the
-        // samples and on the points instead, and analysed later.
         if (oldVersion < 28) {
             db.execSQL("DROP TABLE IF EXISTS trip_mode_segment");
             createTripPoint(db);
             db.execSQL("ALTER TABLE charge_session ADD COLUMN lat REAL");
             db.execSQL("ALTER TABLE charge_session ADD COLUMN lon REAL");
         }
-        // v29: where a trip's energy went (CAN only). NULL on older trips and
-        // on trips CAN did not measure whole.
         if (oldVersion < 29) {
             for (String col : TRIP_SPLIT_COLUMNS_V29.split(",")) db.execSQL("ALTER TABLE trip ADD COLUMN " + col.trim());
         }
-        // v30: the climate fan's energy (12 V, sensors.FanPower), part of climate.
         if (oldVersion < 30) db.execSQL("ALTER TABLE trip ADD COLUMN fan_kwh REAL");
-        // v31: charges that saved no place get the last route point before
-        // they started (the car does not move while it charges).
         if (oldVersion < 31) db.execSQL(CHARGE_PLACE_BACKFILL_SQL);
-        // v32: each day's battery temperature and stays at 100 %
-        // (sensors.BatteryHeat), kept past the samples' ~90 days. Filled by
-        // the next rollup for every day the samples still cover.
         if (oldVersion < 32) {
             for (String col : HEAT_COLUMNS_V32.split(",")) db.execSQL("ALTER TABLE daily_stat ADD COLUMN " + col.trim());
         }
-        // v33: each day's time under 10 % and 20 % (sensors.BatteryHeat).
-        // The days the samples still cover are marked not stored, so the
-        // next rollup stores them again with the new columns filled.
         if (oldVersion < 33) {
             for (String col : LOW_COLUMNS_V33.split(",")) db.execSQL("ALTER TABLE daily_stat ADD COLUMN " + col.trim());
             db.execSQL("UPDATE daily_stat SET heat_done = NULL WHERE date >= date('now', 'localtime', '-88 days')");
         }
-        // v34: the same numbers for the outside air (sensors.BatteryHeat),
-        // shown on the charge page when no dongle read the battery. The days
-        // the samples still cover are stored again, as in v33.
         if (oldVersion < 34) {
             for (String col : OUT_COLUMNS_V34.split(",")) db.execSQL("ALTER TABLE daily_stat ADD COLUMN " + col.trim());
             db.execSQL("UPDATE daily_stat SET heat_done = NULL WHERE date >= date('now', 'localtime', '-88 days')");
         }
-        // v35: each day's moving time (sensors.MovingTime), for the stats
-        // page's moving speed. NULL = not stored: the next rollup fills the
-        // days the samples still cover, and a read works it out until then.
         if (oldVersion < 35) db.execSQL("ALTER TABLE daily_stat ADD COLUMN " + MOVING_COLUMN_V35);
-        // v36: Car Diary (diary_event) and 12V health history (aux_12v_reading).
+    }
+
+    private static void upgradeV36To42(SQLiteDatabase db, int oldVersion) {
         if (oldVersion < 36) {
             createDiaryEvent(db);
             createAux12vReading(db);
         }
-        // v37: head-unit IMU road & driver scores + automatic OSM toll tables.
-        // Per-column existence check & IF NOT EXISTS keep the migration idempotent.
         if (oldVersion < 37) {
             addColumnsIfMissing(db, "trip_point", TRIP_POINT_ROAD_COLUMNS_V37);
             addColumnsIfMissing(db, "trip", TRIP_SCORE_COLUMNS_V37);
             addColumnsIfMissing(db, "valet_session", VALET_SCORE_COLUMNS_V37);
             createTollTables(db);
         }
-        // v38: what parking cost (a car park, paid street parking, or Valet).
         if (oldVersion < 38) createParkingCost(db);
-        // v39: trips joined or split by hand (issue #210).
         if (oldVersion < 39) createTripEdit(db);
-        // v40: the climate log also saves where the air goes and the rear
-        // window defogger. NULL = not read (and every row before v40).
         if (oldVersion < 40) addColumnsIfMissing(db, "comfort_event", COMFORT_COLUMNS_V40);
-        if (oldVersion < 41) {
-            upgradeToV41(db);
-        }
-        // v42: a day's charge totals once left out every charge whose card the
-        // driver had closed (nearly all of them). Recount every day with a charge.
+        if (oldVersion < 41) upgradeToV41(db);
         if (oldVersion < 42) db.execSQL(CHARGE_DAYS_DIRTY_SQL_V42);
+        // v43: persisted IMU & dashcam events inbox with full features, waveform,
+        // 1-tap ground-truth labels, and optional link to diary_event.
+        if (oldVersion < 43) {
+            createSensorEvent(db);
+        }
     }
 
     /** v42: marks every local day that has a charge for the rollup to recount. */

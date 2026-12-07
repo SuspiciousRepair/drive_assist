@@ -108,17 +108,18 @@ final class RecordPolicy {
 
     /** True when DashRecorder should be running (EVS attached + encoder active).
      * In Events mode with Park monitoring OFF, pauses after 30 s in Park to save CPU/heat,
-     * unless a manual long recording is active.
+     * unless a manual long recording or Valet mode is active (in Valet, the encoder stays hot
+     * in Park so every move starts immediately with its RAM pre-roll).
      * `lightWanted` ("Sun and cameras" is picked): the cameras run in every
      * mode, also Off and in Park, so the light level can be read. What is
      * written does not change ({@link #shouldWrite}): with the dashcam Off
      * nothing is written. */
     static boolean shouldRunRecorder(String mode, boolean manualActive,
                                      boolean parkSettled, boolean parkedMonitoring,
-                                     boolean lightWanted) {
+                                     boolean lightWanted, boolean valetActive) {
         if (manualActive || lightWanted) return true;
         if (MODE_OFF.equals(mode)) return false;
-        if (MODE_EVENTS.equals(mode) && parkSettled && !parkedMonitoring) return false;
+        if (MODE_EVENTS.equals(mode) && parkSettled && !parkedMonitoring && !valetActive) return false;
         return true;
     }
 
@@ -128,11 +129,18 @@ final class RecordPolicy {
         return decoderOpen && !lightOnly;
     }
 
-    /** True when the encoder loop should be writing frames to a file rather than buffering in RAM. */
+    /** True when the encoder loop should be writing frames to a file rather than buffering in RAM.
+     * In Events mode while Valet mode is active, driving (anything not settled in Park) writes
+     * continuously so every valet move is captured in full instead of only on hard impacts;
+     * once settled in Park it follows Park monitoring (motion-triggered if armed, RAM standby if off). */
     static boolean shouldWrite(String mode, boolean manualActive, boolean eventActive,
-                               boolean motionArmed, boolean motionEvent) {
+                               boolean motionArmed, boolean motionEvent,
+                               boolean valetActive, boolean parkSettled) {
         if (manualActive) return true;
-        if (MODE_EVENTS.equals(mode)) return eventActive || (motionArmed && motionEvent);
+        if (MODE_EVENTS.equals(mode)) {
+            if (valetActive && !parkSettled) return true;
+            return eventActive || (motionArmed && motionEvent);
+        }
         if (MODE_CONTINUOUS.equals(mode)) return !motionArmed || motionEvent;
         return false;
     }

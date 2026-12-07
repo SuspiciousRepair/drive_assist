@@ -78,6 +78,10 @@ public class LockSoundReceiver extends BroadcastReceiver {
     private static final Object APPLY = new Object();
 
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null || !CallerProof.fromDriveAssist(i)) {
+            Log.w(TAG, "lock sound: ignored unauthenticated broadcast");
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         if (ACTION_GET.equals(i.getAction())) {
             // A pick in the car's Settings the service did not see yet (it

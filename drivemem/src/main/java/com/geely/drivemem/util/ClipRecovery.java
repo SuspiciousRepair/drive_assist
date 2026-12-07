@@ -104,8 +104,8 @@ public final class ClipRecovery {
             if (muxer != null) { try { muxer.stop(); } catch (Throwable ignored) { }
                 try { muxer.release(); } catch (Throwable ignored) { } }
         }
-        if (frames == 0) { mp4Tmp.delete(); throw new IOException("No complete video frames found"); }
-        if (!mp4Tmp.renameTo(mp4)) { mp4Tmp.delete(); throw new IOException("Could not finalize recovered video"); }
+        if (frames == 0) { FileOps.deleteQuietly(mp4Tmp); throw new IOException("No complete video frames found"); }
+        if (!mp4Tmp.renameTo(mp4)) { FileOps.deleteQuietly(mp4Tmp); throw new IOException("Could not finalize recovered video"); }
         if (!h264.delete()) Log.w(TAG, "recovered clip but could not delete " + h264);
         keepSidecar(dir, stem); thumbnail(mp4, new File(dir, stem + ".jpg"));
         return stem;
@@ -115,7 +115,7 @@ public final class ClipRecovery {
      * telemetry, and Clips reads the clip's duration from the cue count. */
     static void keepSidecar(File dir, String stem) {
         File tmp = new File(dir, stem + ".vtt.tmp"), vtt = new File(dir, stem + ".vtt");
-        if (tmp.exists() && (vtt.exists() || !tmp.renameTo(vtt))) tmp.delete();
+        if (tmp.exists() && (vtt.exists() || !tmp.renameTo(vtt))) FileOps.deleteQuietly(tmp);
     }
 
     private static void writeAccessUnit(MediaMuxer muxer, int track, List<byte[]> nals, int frame,

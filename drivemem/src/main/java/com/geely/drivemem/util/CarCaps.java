@@ -4,7 +4,6 @@ import android.content.Context;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 
 /** What the car is fitted with, as ModeHelper read it from the car's own
  * equipment row and wrote to `car.caps` (its CarCaps has the format and the
@@ -40,13 +39,14 @@ public final class CarCaps {
     static CarCaps read(File f) {
         if (!f.isFile()) return null;
         java.util.Map<String, String> m = new java.util.HashMap<>();
-        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 int eq = line.indexOf('=');
                 if (eq > 0) m.put(line.substring(0, eq), line.substring(eq + 1).trim());
             }
-        } catch (Exception e) { return null; }
+        } catch (java.io.IOException e) { return null; }
         String cam = m.get("cameras");
         if (cam == null) return null;
         Cameras cameras = cam.equals("yes") ? Cameras.YES : cam.equals("no") ? Cameras.NO : Cameras.UNKNOWN;

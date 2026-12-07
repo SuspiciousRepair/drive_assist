@@ -131,7 +131,7 @@ public final class OverlayService extends Service {
         if (granting) return;
         granting = true;
         final Context app = getApplicationContext();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             boolean ok = false;
             try { ok = LocalAdb.grantOverlayPermission(app); }
             catch (Throwable t) { android.util.Log.w("DriveMem", "overlay self-grant: " + t); }
@@ -145,7 +145,7 @@ public final class OverlayService extends Service {
                     stopSelf();
                 }
             });
-        }, "overlay-grant").start();
+        });
     }
 
     private void ensureForeground() {
