@@ -82,8 +82,8 @@ public final class DashRecorder {
     // When the encoder last gave a frame (uptime). The subtitle sampler
     // reads the car only while frames come: see SubtitleLine.wantsSample.
     private volatile long lastFrameUpMs;
-    private volatile boolean valetEdge;
-    private boolean lastValet;
+    private volatile boolean parkSettled;
+    private volatile boolean valetActive;
 
     public DashRecorder(Context ctx, CarMode car) { this.ctx = ctx; this.car = car; }
 
@@ -99,6 +99,7 @@ public final class DashRecorder {
         stopStateOverride = null;
         startedUptimeMs = SystemClock.uptimeMillis();
         lastError = null;
+        valetActive = isValetActive();
         thread = new Thread(this::loop, "dashcam");
         thread.start();
         sampler = new Thread(this::sample, "dashcam-tele");
@@ -252,6 +253,17 @@ public final class DashRecorder {
     /** Parked motion watch on or off; ModeHelperService calls this on every
      * park-state update. The encoder thread acts on it at the next key frame. */
     public void setMotionWatch(boolean on) { motionWanted = on; }
+
+    /** True once the car has been continuously in Park for 30 s. ModeHelperService
+     * pushes this on every poll tick so Events+Valet knows when the car is moving. */
+    public void setParkSettled(boolean settled) { parkSettled = settled; }
+
+    /** Updates Valet mode immediately (also refreshed from dashcam/valet.active each second). */
+    public void setValetActive(boolean active) { valetActive = active; }
+
+    static boolean isValetActive() {
+        return new File(dir(), "valet.active").exists();
+    }
 
     // The light level of the cameras' picture, for Drive Assist's "Follow
     // the light" (LightMeter). It rides on the same key frame decoder: with
@@ -409,12 +421,11 @@ public final class DashRecorder {
                     System.currentTimeMillis(), null, recordMode, manualActive ? manualStartWallMs : 0L);
             }
             try {
+                valetActive = isValetActive();
                 if (!SubtitleLine.wantsSample(lastFrameUpMs, SystemClock.uptimeMillis())) {
                     lastSpeed = null;   // the next sample has no neighbour: no trend
                     tele = "";          // and no old clock time on the first frame back
                 } else if (car.isReady()) {
-                    boolean valet = new File(dir(), "valet.active").exists();
-                    if (valet != lastValet) { lastValet = valet; valetEdge = true; }
                     // One short line, only what tells how the car was driven:
                     // see SubtitleLine. No GPS is run for it any more (the
                     // compass heading was its only use here).
@@ -520,21 +531,23 @@ public final class DashRecorder {
                     stopManual();
                 }
                 // Watched whether or not anything is being written.
-                boolean watched = motion != null;
+                boolean watched = RecordPolicy.motionArmed(motion != null, lightOnly);
                 if (key) motionFrame(outFmt, buf, info);
-                // The watch ended with a parked clip open: the car left Park
-                // during an event. What follows is a drive and gets its own
-                // clip (this is a key frame, so the rotation below does it).
-                if (watched && motion == null && seg != null && seg.park) rotateArmed = true;
                 // Read volatiles once per frame.
                 String mode = recordMode;
                 boolean manual = manualActive;
+                boolean valet = valetActive;
+                boolean settled = parkSettled;
                 boolean eventActive = !manual && nowUp < eventUntilUpMs;
                 // The decoder that only reads the light is not a motion watch:
                 // counted as one, it stopped Continuous recording on a drive.
                 boolean armed = RecordPolicy.motionArmed(motion != null, lightOnly);
+                // The watch ended with a parked clip open: the car left Park
+                // during an event. What follows is a drive and gets its own
+                // clip (this is a key frame, so the rotation below does it).
+                if (watched && !armed && seg != null && seg.park) rotateArmed = true;
                 boolean mEvent = armed && motionEvent;
-                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, armed, mEvent);
+                boolean writing = RecordPolicy.shouldWrite(mode, manual, eventActive, armed, mEvent, valet, settled);
 
                 // Standby (Events mode idle, or Park motion armed and quiet):
                 // close any open segment, keep the last N seconds in RAM, write nothing.
@@ -562,7 +575,7 @@ public final class DashRecorder {
                 // An event/manual recording just started, or the watch just ended:
                 // open the clip with the RAM pre-roll and its synchronized VTT cues.
                 if (seg == null && !preRoll.isEmpty()) {
-                    seg = new Seg(outFmt, preRoll.firstUptimeMs(), preRoll.firstWallMs(), manual, segTag, isParkMotion);
+                    seg = new Seg(outFmt, preRoll.firstUptimeMs(), preRoll.firstWallMs(), valet, manual, segTag, isParkMotion);
                     activeSegment = seg;
                     lastCue = -1;
                     for (PreRoll.Frame f : preRoll.frames()) {
@@ -574,7 +587,7 @@ public final class DashRecorder {
                 }
                 preRoll.clear();
                 if (seg == null && key) {
-                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), manual, segTag, isParkMotion);
+                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), valet, manual, segTag, isParkMotion);
                     activeSegment = seg;
                     lastCue = -1;
                 }
@@ -593,7 +606,7 @@ public final class DashRecorder {
                         Seg live = activeSegment;
                         enforceBudget(ctx, live == null ? null : live.stem);
                     });
-                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), manual, segTag, isParkMotion);
+                    seg = new Seg(outFmt, nowUp, System.currentTimeMillis(), valet, manual, segTag, isParkMotion);
                     activeSegment = seg;
                     rotateArmed = false;
                     lastCue = -1;
@@ -615,8 +628,7 @@ public final class DashRecorder {
 
                 codec.releaseOutputBuffer(idx, false);
 
-                if (!rotateArmed && (seg.ageMs() >= SEGMENT_MS || valetEdge || rotateRequested)) {
-                    valetEdge = false;
+                if (!rotateArmed && (seg.ageMs() >= SEGMENT_MS || (!seg.manual && seg.valet != valet) || rotateRequested)) {
                     rotateRequested = false;
                     Bundle b = new Bundle();
                     b.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
@@ -666,6 +678,8 @@ public final class DashRecorder {
         final long startWallMs;
         // A parked-motion clip; closed when the watch ends, see the loop.
         final boolean park;
+        // Recorded while Valet mode was active (_valet).
+        final boolean valet;
         // A manual long-recording clip (auto-held in keep/ on close).
         final boolean manual;
         FragmentedMp4.Writer out;
@@ -673,20 +687,23 @@ public final class DashRecorder {
         long lastPts = -1;
         boolean done;
 
-        /** `manual`: user-started long recording (`_manual`, auto-held).
+        /** `valet`: Valet mode active (`_valet`).
+         * `manual`: user-started long recording (`_manual`, auto-held).
          * `eventTag`: sanitized event suffix (`brake`, `jolt_front`, etc.).
          * `park`: a parked-motion clip (`_park`). */
         Seg(MediaFormat f, long startUptimeMs, long startWall,
-            boolean manual, String eventTag, boolean park) throws Exception {
+            boolean valet, boolean manual, String eventTag, boolean park) throws Exception {
             startMs = startUptimeMs;
-            this.park = park;
+            // A Valet clip is already labelled _valet, so leaving Park keeps it
+            // going seamlessly into the drive instead of splitting it.
+            this.park = park && !valet;
+            this.valet = valet;
             this.manual = manual;
             // A segment is named after the second it starts in, and only one
             // may start per second (see the rotation check). A recorder
             // restarting within the second its last segment started would
             // meet a used name: it waits for the next second instead of
             // writing over that clip.
-            boolean valet = new File(dir(), "valet.active").exists();
             String suffix = RecordPolicy.segmentSuffix(valet, manual, eventTag, park);
             long now = startWall;
             String name = "dash_" + NAME.get().format(new Date(now)) + suffix;

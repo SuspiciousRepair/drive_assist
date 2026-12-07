@@ -469,11 +469,12 @@ public class ModeHelperService extends Service {
             e.putBoolean(PREF_LIGHT_WANTED, lightWanted);
             syncLightWatch();
         }
-        applyDashcamSetModeExtras(it, e, log);
+        boolean wakeDash = applyDashcamSetModeExtras(it, e, log);
         e.apply();
         // State signals raised only AFTER apply(), so the poll thread
         // can never consume them and read the previous value (review #7).
         synchronized (tickLock) {
+            if (wakeDash) dashWakeNow = true;
             if (setDrive) {
                 manualDriveSet = true;
                 driveHoldUntil = 0L;
@@ -528,7 +529,8 @@ public class ModeHelperService extends Service {
         } catch (Throwable t) { Log.w(TAG, "screen brightness: " + t); }
     }
 
-    private void applyDashcamSetModeExtras(Intent it, SharedPreferences.Editor e, StringBuilder log) {
+    private boolean applyDashcamSetModeExtras(Intent it, SharedPreferences.Editor e, StringBuilder log) {
+        boolean wakeDash = false;
         if (it.hasExtra("dashcam_limit_gb")) {
             int gb = it.getIntExtra("dashcam_limit_gb", DashRecorder.DEFAULT_BUDGET_GB);
             e.putInt("dashcam_limit_gb", gb);
@@ -549,6 +551,13 @@ public class ModeHelperService extends Service {
                 log.append(" dashcam_mode=").append(m);
             }
         }
+        if (it.hasExtra("valet")) {
+            boolean v = it.getBooleanExtra("valet", false);
+            if (dash != null) dash.setValetActive(v);
+            wakeDash = true;
+            log.append(" valet=").append(v);
+        }
+        return wakeDash;
     }
 
     // How long a just-launched installer gets before it's treated as a
@@ -617,10 +626,12 @@ public class ModeHelperService extends Service {
                 // Car app translations wait for Park to restart the car's apps.
                 try { OemText.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "oem text gear: " + t); }
                 try { CarplayFix.onGear(this, g); } catch (Throwable t) { Log.w(TAG, "carplay fix gear: " + t); }
+                // Update park settle + motion watch BEFORE superviseDash so leaving Park
+                // wakes a paused recorder on the same tick instead of waiting 4 s more.
+                updateParkedMonitoring(parked);
                 maybeAutoStart();
                 superviseDash();
                 maybeWatchPower();
-                updateParkedMonitoring(parked);
                 // Home Wi-Fi wakelock follows the car's own Parking Mode schedule.
                 WifiGuardReceiver.onParkMode(this, car.isReady() ? car.readIntProp(CarMode.PARK_MODE, 0) : null);
                 if (g != null) {
@@ -705,6 +716,10 @@ public class ModeHelperService extends Service {
         return getSharedPreferences("modehelper", MODE_PRIVATE).getBoolean("parked_monitoring", false);
     }
 
+    private boolean valetActive() {
+        return DashRecorder.isValetActive();
+    }
+
     private synchronized void applyDashcamMode(String mode) {
         if (RecordPolicy.MODE_OFF.equals(mode)) {
             manualRequested = false;
@@ -721,12 +736,15 @@ public class ModeHelperService extends Service {
                 return;
             }
         }
+        boolean valet = valetActive();
         boolean shouldRun = RecordPolicy.shouldRunRecorder(mode, manualRequested, parkSettled,
-            parkedMonitoringEnabled(), lightWanted);
+            parkedMonitoringEnabled(), lightWanted, valet);
         if (!shouldRun) {
             if (dash != null) {
                 dash.setRecordMode(mode);
                 dash.setBufferSec(dashcamBufferSec());
+                dash.setParkSettled(parkSettled);
+                dash.setValetActive(valet);
                 if (dash.isRunning()) dash.stopAndWait(5_000, "paused_park");
             }
             RecorderState.write(DashRecorder.dir(), "paused_park", "", System.currentTimeMillis(), null, mode, 0L);
@@ -737,6 +755,8 @@ public class ModeHelperService extends Service {
         syncLightWatch();
         dash.setRecordMode(mode);
         dash.setBufferSec(dashcamBufferSec());
+        dash.setParkSettled(parkSettled);
+        dash.setValetActive(valet);
         dash.setMotionWatch(motionArmed);
         if (!dash.isRunning()) dash.start();
         Log.i(TAG, "dashcam: mode=" + mode + " -> " + (dash.isRunning() ? "RUNNING" : "stopped"));
@@ -753,6 +773,8 @@ public class ModeHelperService extends Service {
             syncLightWatch();
             dash.setRecordMode(dashcamMode());
             dash.setBufferSec(dashcamBufferSec());
+            dash.setParkSettled(parkSettled);
+            dash.setValetActive(valetActive());
             dash.setMotionWatch(false);
             if (!dash.isRunning()) dash.start();
             dash.startManual();
@@ -774,12 +796,15 @@ public class ModeHelperService extends Service {
         if (!dashAutoStarted || shuttingDown) return;
         String mode = dashcamMode();
         boolean manual = manualRequested || (dash != null && dash.isManualActive());
+        boolean valet = valetActive();
         boolean wantRun = RecordPolicy.shouldRunRecorder(mode, manual, parkSettled,
-            parkedMonitoringEnabled(), lightWanted);
+            parkedMonitoringEnabled(), lightWanted, valet);
         long now = SystemClock.uptimeMillis();
         if (dash != null) {
             dash.setRecordMode(mode);
             dash.setBufferSec(dashcamBufferSec());
+            dash.setParkSettled(parkSettled);
+            dash.setValetActive(valet);
         }
         if (!wantRun) {
             if (dash != null && dash.isRunning()) {
@@ -803,6 +828,8 @@ public class ModeHelperService extends Service {
         syncLightWatch();
         dash.setRecordMode(mode);
         dash.setBufferSec(dashcamBufferSec());
+        dash.setParkSettled(parkSettled);
+        dash.setValetActive(valet);
         dash.setMotionWatch(motionArmed);
         dash.start();
         if (manualRequested) dash.startManual();
@@ -949,7 +976,10 @@ public class ModeHelperService extends Service {
             motionArmed = armed;
             Log.i(TAG, "parked motion: " + (armed ? "armed" : "disarmed " + state));
         }
-        if (dash != null) dash.setMotionWatch(armed);
+        if (dash != null) {
+            dash.setParkSettled(parkSettled);
+            dash.setMotionWatch(armed);
+        }
     }
 
     // Stop on the way down, so the last segment gets its index and its

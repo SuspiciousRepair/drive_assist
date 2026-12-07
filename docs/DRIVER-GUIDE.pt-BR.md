@@ -358,7 +358,9 @@ em **Config → Dashcam** (toque em **(i)** para ver o resumo):
   impactos pela variação de velocidade CAN, largura do pulso e jerk, mantendo
   proteção fixa para impactos de alta força G. O movimento estacionado precisa do
   Monitoramento em P. Com o Monitoramento em P desligado, o modo Eventos
-  pausa 30 s depois que você engata o P.
+  pausa 30 s depois que você engata o P. Enquanto o **Modo Valet** estiver
+  ativo, o modo Eventos grava continuamente sempre que o carro se move (e por
+  30 s depois de estacionar) para registrar todas as manobras por completo.
 - **Lista de eventos e aprendizado**: eventos de movimento e frenagem ficam
   salvos na lista **Eventos** (acessível pelo **Diário do carro** e por
   **Config → Dashcam**) com classificação tentativa, telemetria e gráfico de

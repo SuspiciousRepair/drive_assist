@@ -43,33 +43,43 @@ public final class RecordPolicyTest {
         check(!RecordPolicy.autoHold(false, "jolt_front"), "jolt not auto-held");
 
         // Recorder run policy (Park pause in Events when Park monitoring off)
-        check(!RecordPolicy.shouldRunRecorder("off", false, false, false, false), "off stays stopped");
-        check(RecordPolicy.shouldRunRecorder("off", true, true, false, false), "manual overrides off & park");
-        check(RecordPolicy.shouldRunRecorder("events", false, false, false, false), "events runs while driving");
-        check(!RecordPolicy.shouldRunRecorder("events", false, true, false, false), "events pauses in park when monitor off");
-        check(RecordPolicy.shouldRunRecorder("events", false, true, true, false), "events stays up in park when monitor on");
-        check(RecordPolicy.shouldRunRecorder("events", true, true, false, false), "events manual overrides park pause");
-        check(RecordPolicy.shouldRunRecorder("continuous", false, true, false, false), "continuous runs in park");
+        check(!RecordPolicy.shouldRunRecorder("off", false, false, false, false, false), "off stays stopped");
+        check(!RecordPolicy.shouldRunRecorder("off", false, false, false, false, true), "off stays stopped in valet");
+        check(RecordPolicy.shouldRunRecorder("off", true, true, false, false, false), "manual overrides off & park");
+        check(RecordPolicy.shouldRunRecorder("events", false, false, false, false, false), "events runs while driving");
+        check(!RecordPolicy.shouldRunRecorder("events", false, true, false, false, false), "events pauses in park when monitor off");
+        check(RecordPolicy.shouldRunRecorder("events", false, true, true, false, false), "events stays up in park when monitor on");
+        check(RecordPolicy.shouldRunRecorder("events", false, true, false, false, true), "events stays hot in park during valet");
+        check(RecordPolicy.shouldRunRecorder("events", true, true, false, false, false), "events manual overrides park pause");
+        check(RecordPolicy.shouldRunRecorder("continuous", false, true, false, false, false), "continuous runs in park");
         // "Sun and cameras": the cameras run in every mode, also Off and in Park.
-        check(RecordPolicy.shouldRunRecorder("off", false, false, false, true), "light runs with the dashcam off");
-        check(RecordPolicy.shouldRunRecorder("events", false, true, false, true), "light runs in park with monitor off");
-        check(!RecordPolicy.shouldWrite("off", false, true, false, false), "off writes nothing, also on an event");
+        check(RecordPolicy.shouldRunRecorder("off", false, false, false, true, false), "light runs with the dashcam off");
+        check(RecordPolicy.shouldRunRecorder("events", false, true, false, true, false), "light runs in park with monitor off");
+        check(!RecordPolicy.shouldWrite("off", false, true, false, false, true, false), "off writes nothing, also on event/valet");
         check("light".equals(RecordPolicy.runningStateName("off", false, false, false)), "light state");
 
         // Encoder write gate
-        check(!RecordPolicy.shouldWrite("events", false, false, false, false), "events idle -> RAM only");
-        check(RecordPolicy.shouldWrite("events", false, true, false, false), "events trigger -> write");
-        check(RecordPolicy.shouldWrite("events", false, false, true, true), "events park motion -> write");
-        check(!RecordPolicy.shouldWrite("events", false, false, true, false), "events park quiet -> RAM only");
-        check(RecordPolicy.shouldWrite("events", true, false, true, false), "manual overrides park quiet");
-        check(RecordPolicy.shouldWrite("continuous", false, false, false, false), "continuous drives -> write");
-        check(!RecordPolicy.shouldWrite("continuous", false, false, true, false), "continuous park quiet -> RAM only");
+        check(!RecordPolicy.shouldWrite("events", false, false, false, false, false, false), "events idle -> RAM only");
+        check(RecordPolicy.shouldWrite("events", false, true, false, false, false, false), "events trigger -> write");
+        check(RecordPolicy.shouldWrite("events", false, false, true, true, false, true), "events park motion -> write");
+        check(!RecordPolicy.shouldWrite("events", false, false, true, false, false, true), "events park quiet -> RAM only");
+        check(RecordPolicy.shouldWrite("events", true, false, true, false, false, true), "manual overrides park quiet");
+        check(RecordPolicy.shouldWrite("continuous", false, false, false, false, false, false), "continuous drives -> write");
+        check(!RecordPolicy.shouldWrite("continuous", false, false, true, false, false, true), "continuous park quiet -> RAM only");
+
+        // Valet mode in Events: records continuously while driving (not settled in Park),
+        // and follows Park monitoring once settled in Park.
+        check(RecordPolicy.shouldWrite("events", false, false, false, false, true, false), "events valet driving -> write");
+        check(!RecordPolicy.shouldWrite("events", false, false, false, false, true, true), "events valet parked settled (monitor off) -> RAM standby");
+        check(!RecordPolicy.shouldWrite("events", false, false, true, false, true, true), "events valet parked quiet (monitor on) -> RAM standby");
+        check(RecordPolicy.shouldWrite("events", false, false, true, true, true, true), "events valet parked motion -> write");
+        check(RecordPolicy.shouldWrite("events", false, false, true, false, true, false), "events valet leaving park -> write immediately");
 
         // Sun and cameras opens a decoder only for the light: it is not a
         // Park watch, and Continuous goes on recording on a drive with it open.
         boolean lightArmed = RecordPolicy.motionArmed(true, true);
         check(!lightArmed, "light-only decoder is not a motion watch");
-        check(RecordPolicy.shouldWrite("continuous", false, false, lightArmed, false), "continuous + light reader -> write");
+        check(RecordPolicy.shouldWrite("continuous", false, false, lightArmed, false, false, false), "continuous + light reader -> write");
         check(RecordPolicy.motionArmed(true, false), "park decoder is a motion watch");
         check(!RecordPolicy.motionArmed(false, false), "no decoder -> not armed");
 

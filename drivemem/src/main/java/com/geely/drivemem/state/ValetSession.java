@@ -379,6 +379,7 @@ public final class ValetSession {
                 android.util.Log.w(TAG, "valet: could not delete dashcam marker");
             }
         } catch (Throwable ignored) { }
+        com.geely.drivemem.controls.HelperSync.setValet(c, active);
     }
     private ValetSession() {}
 }

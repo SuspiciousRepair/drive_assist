@@ -339,7 +339,9 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
   braking over a bump or in a turn, and hard-stop nose-dive rebound — is
   distinguished from impacts using CAN speed change, pulse width, and jerk,
   while high-G impacts always trigger. Parked motion needs Park monitoring.
-  With Park monitoring off, Events pauses 30 s after you shift to P.
+  With Park monitoring off, Events pauses 30 s after you shift to P. While
+  **Valet Mode** is on, Events records continuously whenever the car moves
+  (and for 30 s after parking) so every valet maneuver is captured in full.
 - **Events inbox & learning**: notable motion and braking events are saved in a
   reviewable **Events** list (accessible from **Car Diary** and **Config →
   Dashcam**) with tentative labels, telemetry, and a 3-second motion waveform.

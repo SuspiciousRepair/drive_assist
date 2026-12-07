@@ -104,6 +104,7 @@ car has confirmed what the values mean.
      - **Parked motion**, only with **Park monitoring** on (below).
      - **Record** (floating panel, or the "Dashcam clip" action on a Climate card button or a finger gesture): a manual recording.
      In Park with Park monitoring off, Events mode pauses EVS + encoder after 30 s (`state=paused_park`) and resumes automatically when leaving Park.
+     While **Valet Mode** is active, Events mode records continuously whenever the car is out of Park (and for 30 s after parking) in `_valet` clips so every maneuver is captured in full, and keeps the encoder and RAM pre-roll warm while awake in Park so leaving Park starts immediately with zero gap.
    - **Manual recording** (Record, also in Park): records until you tap again, for at most 30 minutes, or until the car goes off (`state=manual`, `manual_since`). Its clip (`_manual`) is held in `keep/`. Clips from automatic events are not held: they stay in the ring buffer like any other clip.
    - The CAN airbag crash output (`ACU_CrashOutputSts`) and the radar's AEB status and warning (`FRS_AEB_Status`, `FRS_AEB_WarningType`) are only logged (`CanSafetyMonitor`, logcat `can safety:`): nothing triggers on them yet.
    - Not car-tested: real impacts and real emergency braking.
