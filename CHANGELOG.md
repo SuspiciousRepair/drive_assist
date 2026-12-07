@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [v0.13.6] — 2026-12-07
+
+### Added
+- **Sensor events inbox & on-device learning (Car Diary & Config → Dashcam).**
+  Notable motion and braking events are saved in a reviewable **Events** list
+  with tentative labels, telemetry, and a 3-second motion waveform. Tap once to
+  confirm or correct what actually happened (after 6 labels, detection adapts
+  on-device to your roads and braking feel), or import any event into Car Diary
+  with a 5-second trimmed clip.
+- **Per-camera car-edge zones for Park monitoring.** `ModeHelper` masks out the
+  static car body silhouette and tracks movement along the car-edge contact
+  strip of each of the four 360° camera views to cut down false parked-motion
+  triggers from reflections and distant motion. Needs the updated ModeHelper.
+
 ### Changed
 - **Config → Dashcam is in a new order.** The top card has the mode, the
   status, the storage limit and the space in use. The Event triggers card
@@ -11,6 +25,28 @@
 - **Each Dashcam option has an (i).** The small lines below the options are
   gone. Touch the (i) after the name of an option to read what it does, in
   a window with large text.
+- **Harder braking vs. impact physics.** Strong braking — including short brake
+  stabs, braking over a bump or in a turn, and hard-stop nose-dive rebound — is
+  distinguished from impacts using CAN speed change, pulse width, and jerk,
+  while high-G impacts always trigger.
+- **ModeHelper security & app internals.** Privileged `ModeHelper` broadcasts
+  now require an OS-verified `PendingIntent` proof from Drive Assist, SQLite
+  runs in WAL mode, static analysis gates (Checkstyle and SpotBugs) are enforced
+  in verification, and large UI/MQTT classes were split into focused modules.
+  Needs the updated ModeHelper.
+
+### Fixed
+- **Valet Mode dashcam now records continuously while the car moves.** In Events
+  mode, shifting out of Park previously disarmed parked motion and dropped back
+  to RAM standby, leaving only small parked clips and nothing while the car was
+  driven. Events mode now records continuously whenever the car is out of Park
+  (and for 30 s after parking) during Valet Mode, keeps the RAM pre-roll warm
+  while awake in Park, continues seamlessly from parked motion into the drive,
+  and no longer cuts the first Valet clip short. Needs the updated ModeHelper.
+- **A dismissed Home Assistant panel stays closed across live refreshes.**
+  Dismissed panels now match by stable identity instead of raw HTML hash, so
+  live-updating cards (such as camera snapshots) stay closed until replaced or
+  cleared.
 
 ## [v0.13.5] — 2026-12-05
 
