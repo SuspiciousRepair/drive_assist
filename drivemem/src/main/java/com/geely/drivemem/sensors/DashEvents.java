@@ -68,10 +68,11 @@ public final class DashEvents {
         Clips.askedMode(mode);
         int on = "off".equals(mode) ? 0 : "events".equals(mode) ? 2 : 1;
         try {
-            app.sendBroadcast(new Intent(ACTION_DASHCAM)
+            app.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(app,
+                new Intent(ACTION_DASHCAM)
                 .setClassName(Updater.HELPER_PKG, "com.geely.modehelper.DashReceiver")
                 .putExtra("mode", mode)
-                .putExtra("on", on));
+                .putExtra("on", on)));
         } catch (Throwable t) {
             Log.w(CarAccess.TAG, "dash mode broadcast failed: " + t);
         }
@@ -85,9 +86,10 @@ public final class DashEvents {
         int norm = sec >= 10 ? 10 : 6;
         Prefs.setDashcamBufferSec(app, norm);
         try {
-            app.sendBroadcast(new Intent("com.geely.modehelper.SET_MODE")
+            app.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(app,
+                new Intent("com.geely.modehelper.SET_MODE")
                 .setPackage(Updater.HELPER_PKG)
-                .putExtra("dashcam_buffer_s", norm));
+                .putExtra("dashcam_buffer_s", norm)));
         } catch (Throwable t) {
             Log.w(CarAccess.TAG, "dash buffer broadcast failed: " + t);
         }

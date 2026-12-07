@@ -49,8 +49,7 @@ public final class CoverCache {
         File f = file(ctx, key);
         if (!f.isFile()) return null;
         Bitmap b = BitmapFactory.decodeFile(f.getPath());
-        if (b != null) //noinspection ResultOfMethodCallIgnored
-            f.setLastModified(System.currentTimeMillis());
+        if (b != null) FileOps.touchQuietly(f, System.currentTimeMillis());
         return b;
     }
 
@@ -69,12 +68,10 @@ public final class CoverCache {
             small.compress(Bitmap.CompressFormat.JPEG, 85, out);
         } catch (Throwable t) {
             Log.w(TAG, "cover cache: " + t);
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
+            FileOps.deleteQuietly(tmp);
             return;
         }
-        if (!tmp.renameTo(f)) //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
+        if (!tmp.renameTo(f)) FileOps.deleteQuietly(tmp);
         FileCache.trim(dir, MAX_FILES);
     }
 

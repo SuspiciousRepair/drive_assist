@@ -97,10 +97,10 @@ public final class TelemetrySystemSection extends LinearLayout {
         shaView.setTextIsSelectable(true);
         infoCard.addView(shaView);
 
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             String sha = Updater.sha256(new File(activity.getPackageCodePath()));
             activity.runOnUiThread(() -> shaView.setText(sha != null ? sha : "N/A"));
-        }).start();
+        });
 
         ConfigCards.add(left, infoCard);
 
@@ -215,7 +215,7 @@ public final class TelemetrySystemSection extends LinearLayout {
         lastBackup.setTextSize(17);
         lastBackup.setPadding(0, Style.dp(activity, 10), 0, 0);
         backupCard.addView(lastBackup);
-        Runnable refreshLast = () -> new Thread(() -> {
+        Runnable refreshLast = () -> com.geely.drivemem.util.AppExecutors.runIo(() -> {
             java.util.List<com.geely.drivemem.util.AppBackup.Found> f =
                 com.geely.drivemem.util.AppBackup.list();
             boolean pw = com.geely.drivemem.util.AppBackup.hasPassword(activity);
@@ -224,7 +224,7 @@ public final class TelemetrySystemSection extends LinearLayout {
                 : activity.getString(R.string.backup_last, BackupDialogs.describe(activity, f.get(0)));
             activity.runOnUiThread(() -> lastBackup.setText(pw ? last
                 : activity.getString(R.string.backup_no_password) + "\n" + last));
-        }, "backup-last").start();
+        });
         refreshLast.run();
         LinearLayout backupRow = new LinearLayout(activity);
         backupRow.setOrientation(LinearLayout.HORIZONTAL);

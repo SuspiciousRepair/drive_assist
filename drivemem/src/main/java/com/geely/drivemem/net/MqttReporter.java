@@ -2,7 +2,6 @@ package com.geely.drivemem.net;
 
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.car.CarDataHub;
 import com.geely.drivemem.car.EntityBus;
 import com.geely.drivemem.car.Telemetry;
 import com.geely.drivemem.car.TireWarning;
@@ -66,6 +65,12 @@ public class MqttReporter {
     static final String DEV_ID = "drivemem_" + getClientSuffix();
     static final String BASE_TOPIC = "drivemem/" + getClientSuffix();
 
+    private static HandlerThread startActorThread() {
+        HandlerThread t = new HandlerThread("mqtt-actor");
+        t.start();
+        return t;
+    }
+
     public static String getClientSuffix() {
         String vin = getSystemProperty("sys.ecarx.vin", null);
         if (vin != null && vin.length() >= 6) {
@@ -95,7 +100,7 @@ public class MqttReporter {
     }
 
     private static String getDeviceJson() {
-        return "\"dev\":{\"ids\":[\"" + DEV_ID + "\"],\"name\":\"" + getDeviceName() + "\",\"mf\":\"Geely\",\"mdl\":\"IHU629G\"}";
+        return MqttDiscovery.deviceJson(DEV_ID, getDeviceName());
     }
 
     private static String getSystemProperty(String key, String def) {
@@ -295,8 +300,7 @@ public class MqttReporter {
                 : getClientId();
         this.uriList = buildUriList(uri, extras);
         this.ctx = (ctx != null) ? ctx.getApplicationContext() : null;
-        thread = new HandlerThread("mqtt-actor");
-        thread.start();
+        thread = startActorThread();
         h = new Handler(thread.getLooper(), this::handle);
         // The UI's only way in, and it ONLY POSTS. The UI thread never touches
         // `client`, never blocks, and pub() still runs on the actor thread — the
@@ -511,6 +515,7 @@ public class MqttReporter {
                 case MSG_CMD_ACTION:     doCmdAction((String) m.obj); break;
                 case MSG_CMD_ADB:        doCmdAdb((String) m.obj); break;
                 case MSG_CLOSE:       doClose(); break;
+                default:              Log.w(TAG, "actor: unknown msg=" + m.what); break;
             }
         } catch (Throwable t) {
             Log.w(TAG, "actor msg=" + m.what + " error: " + t);
@@ -781,37 +786,37 @@ public class MqttReporter {
         if (!commandsEnabled) { Log.i(TAG, "commands off — not subscribing"); return; }
         try {
             client.subscribe(CHARGE_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_LIMIT, new String(msg.getPayload()).trim()).sendToTarget());
+                h.obtainMessage(MSG_CMD_LIMIT, payloadUtf8(msg).trim()).sendToTarget());
             Log.i(TAG, "subscribed to " + CHARGE_CMD_TOPIC);
 
             client.subscribe(CHARGE_SW_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_CHARGE, new String(msg.getPayload()).trim()).sendToTarget());
+                h.obtainMessage(MSG_CMD_CHARGE, payloadUtf8(msg).trim()).sendToTarget());
             Log.i(TAG, "subscribed to " + CHARGE_SW_CMD_TOPIC);
 
             client.subscribe(LIGHT_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_LIGHT, new String(msg.getPayload())).sendToTarget());
+                h.obtainMessage(MSG_CMD_LIGHT, payloadUtf8(msg)).sendToTarget());
             Log.i(TAG, "subscribed to " + LIGHT_CMD_TOPIC);
 
             client.subscribe(PARK_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_PARK, new String(msg.getPayload()).trim()).sendToTarget());
+                h.obtainMessage(MSG_CMD_PARK, payloadUtf8(msg).trim()).sendToTarget());
             client.subscribe(PARK_TIMER_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_PARK_TIMER, new String(msg.getPayload()).trim()).sendToTarget());
+                h.obtainMessage(MSG_CMD_PARK_TIMER, payloadUtf8(msg).trim()).sendToTarget());
             Log.i(TAG, "subscribed to " + PARK_CMD_TOPIC + " e " + PARK_TIMER_CMD_TOPIC);
 
             client.subscribe(UPDATE_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                postUpdateCommand(MSG_CMD_UPDATE, msg.isRetained(), new String(msg.getPayload()).trim()));
+                postUpdateCommand(MSG_CMD_UPDATE, msg.isRetained(), payloadUtf8(msg).trim()));
             Log.i(TAG, "subscribed to " + UPDATE_CMD_TOPIC);
 
             client.subscribe(UPDATE_HELPER_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                postUpdateCommand(MSG_CMD_UPDATE_HELPER, msg.isRetained(), new String(msg.getPayload()).trim()));
+                postUpdateCommand(MSG_CMD_UPDATE_HELPER, msg.isRetained(), payloadUtf8(msg).trim()));
             Log.i(TAG, "subscribed to " + UPDATE_HELPER_CMD_TOPIC);
 
             client.subscribe(ACTION_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_ACTION, new String(msg.getPayload()).trim()).sendToTarget());
+                h.obtainMessage(MSG_CMD_ACTION, payloadUtf8(msg).trim()).sendToTarget());
             Log.i(TAG, "subscribed to " + ACTION_CMD_TOPIC);
 
             client.subscribe(ADB_CMD_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
-                h.obtainMessage(MSG_CMD_ADB, new String(msg.getPayload()).trim()).sendToTarget());
+                h.obtainMessage(MSG_CMD_ADB, payloadUtf8(msg).trim()).sendToTarget());
             Log.i(TAG, "subscribed to " + ADB_CMD_TOPIC);
             // Report the truth as soon as we are listening, so a retained ON
             // left over from a previous session cannot make Home Assistant show
@@ -820,13 +825,17 @@ public class MqttReporter {
         } catch (Throwable t) { Log.w(TAG, "subscribe failed: " + t); }
     }
 
+    private static String payloadUtf8(MqttMessage msg) {
+        return new String(msg.getPayload(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     // HA's context panel. Outside the command lock: it is display, not control.
     // QoS 0 and retained on the broker => on connect it already gets the current
     // card.
     private void subscribePanel() {
         try {
             client.subscribe(PANEL_TOPIC, 0, (IMqttMessageListener) (topic, msg) ->
-                PanelState.set(new String(msg.getPayload())));
+                PanelState.set(payloadUtf8(msg)));
             Log.i(TAG, "subscribed to " + PANEL_TOPIC);
 
             // Pushes a fresh fix right away so HA can re-decide our zone the
@@ -840,12 +849,12 @@ public class MqttReporter {
             // are off.
             client.subscribe(GATE_AVAIL_TOPIC, 1, (IMqttMessageListener) (topic, msg) ->
                 h.obtainMessage(MSG_GATE_AVAIL, msg.isRetained() ? 1 : 0, 0,
-                        new String(msg.getPayload()).trim()).sendToTarget());
+                        payloadUtf8(msg).trim()).sendToTarget());
             Log.i(TAG, "subscribed to " + GATE_AVAIL_TOPIC);
 
             client.subscribe(GATE_STATE_TOPIC, 1, (IMqttMessageListener) (topic, msg) -> {
                 h.removeMessages(MSG_GATE_STATE);   // only the latest matters
-                h.obtainMessage(MSG_GATE_STATE, new String(msg.getPayload()).trim()).sendToTarget();
+                h.obtainMessage(MSG_GATE_STATE, payloadUtf8(msg).trim()).sendToTarget();
             });
             Log.i(TAG, "subscribed to " + GATE_STATE_TOPIC);
         } catch (Throwable t) { Log.w(TAG, "subscribe panel failed: " + t); }
@@ -1275,52 +1284,9 @@ public class MqttReporter {
         j.append("\"front_defrost\":").append(on ? 1 : 0);
     }
 
-    private void sendFrontDefrostDiscovery() {
-        String j = "{"
-            + "\"name\":\"Desembaçador dianteiro\","
-            + "\"uniq_id\":\"" + DEV_ID + "_front_defrost\","
-            + "\"stat_t\":\"" + STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"val_tpl\":\"{{ value_json.front_defrost }}\","
-            + "\"pl_on\":\"1\",\"pl_off\":\"0\",\"ic\":\"mdi:car-defrost-front\","
-            + getDeviceJson()
-            + "}";
-        pub("homeassistant/binary_sensor/" + DEV_ID + "/front_defrost/config", j, true);
-    }
-
-    // Read-only, from the state JSON (appendTireWarnings). device_class
-    // problem: HA shows "Problem" / "OK" and can alert on it.
-    private void sendTireDiscovery() {
-        String[][] e = {
-            {"tire_warn", "Pneu baixo"},
-            {"tire_warn_fl", "Pneu baixo: dianteiro esquerdo"},
-            {"tire_warn_fr", "Pneu baixo: dianteiro direito"},
-            {"tire_warn_rl", "Pneu baixo: traseiro esquerdo"},
-            {"tire_warn_rr", "Pneu baixo: traseiro direito"},
-        };
-        for (String[] x : e) {
-            String j = "{"
-                + "\"name\":\"" + x[1] + "\","
-                + "\"uniq_id\":\"" + DEV_ID + "_" + x[0] + "\","
-                + "\"stat_t\":\"" + STATE_TOPIC + "\","
-                + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-                + "\"val_tpl\":\"{{ value_json." + x[0] + " }}\","
-                + "\"pl_on\":\"1\",\"pl_off\":\"0\",\"dev_cla\":\"problem\","
-                + "\"ic\":\"mdi:car-tire-alert\","
-                + getDeviceJson()
-                + "}";
-            pub("homeassistant/binary_sensor/" + DEV_ID + "/" + x[0] + "/config", j, true);
-        }
-    }
-
     private void sendTrackerDiscovery() {
-        String cfg = "{"
-            + "\"name\":\"Localização\",\"uniq_id\":\"" + DEV_ID + "_tracker\","
-            + "\"json_attr_t\":\"" + TRACKER_ATTR_TOPIC + "\","
-            + "\"source_type\":\"gps\","
-            + getDeviceJson()
-            + "}";
-        pub("homeassistant/device_tracker/" + DEV_ID + "/loc/config", cfg, true);
+        MqttDiscovery.publishTracker(DEV_ID, BASE_TOPIC, getDeviceJson(),
+            (topic, payload) -> pub(topic, payload, true));
         trackerDiscovered = true;
     }
 
@@ -1493,91 +1459,15 @@ public class MqttReporter {
     // --- discovery ----------------------------------------------------------
 
     private void sendDiscovery() {
-        for (Telemetry.Field f : Telemetry.FIELDS) {
-            String comp = ("ac_on".equals(f.key) || "charging".equals(f.key))
-                    ? "binary_sensor" : "sensor";
-            String topic = "homeassistant/" + comp + "/" + DEV_ID + "/" + f.key + "/config";
-            StringBuilder j = new StringBuilder("{");
-            j.append("\"name\":\"").append(f.name).append("\",");
-            j.append("\"uniq_id\":\"").append(DEV_ID).append("_").append(f.key).append("\",");
-            j.append("\"stat_t\":\"").append(STATE_TOPIC).append("\",");
-            j.append("\"avty_t\":\"").append(AVAIL_TOPIC).append("\",");
-            j.append("\"val_tpl\":\"{{ value_json.").append(f.key).append(" }}\",");
-            if (f.unit != null) j.append("\"unit_of_meas\":\"").append(f.unit).append("\",");
-            if (f.devClass != null) j.append("\"dev_cla\":\"").append(f.devClass).append("\",");
-            if ("binary_sensor".equals(comp)) j.append("\"pl_on\":\"1\",\"pl_off\":\"0\",");
-            j.append(getDeviceJson());
-            j.append("}");
-            pub(topic, j.toString(), true);
+        boolean hasAmbient = !noAmbientLight();
+        MqttDiscovery.publishAll(DEV_ID, BASE_TOPIC, getDeviceJson(), hasAmbient,
+            (topic, payload) -> pub(topic, payload, true));
+        if (hasAmbient) {
+            try { if (ctx != null) pub(LIGHT_STATE_TOPIC, lightStateJson(), true); }
+            catch (Throwable ignored) {}
         }
-        sendChargeNumberDiscovery();
-        sendChargeSwitchDiscovery();
-        sendPlugDiscovery();
-        sendTireDiscovery();
-        sendFrontDefrostDiscovery();
-        sendLightDiscovery();
-        sendParkDiscovery();
-        sendUpdateDiscovery();
-        sendTrackerDiscovery();
-        sendEnergyDiscovery();
+        trackerDiscovered = true;
         discoverySent = true;
-    }
-
-    // energy_spent_kwh/energy_regen_kwh/energy_net_kwh aren't in Telemetry.FIELDS
-    // (they're computed after that loop, from EnergyIntegrator -- see Telemetry
-    // .read()), so the FIELDS-driven discovery loop above never created entities
-    // for them; the values sat in STATE_TOPIC's JSON unused by HA. json_attr_t
-    // pointing at the SAME topic (no separate template) makes HA expose every
-    // key in that payload as an attribute, same as sendUpdateDiscovery's own
-    // version sensor does -- so energy_quality (measured/estimated/no_data,
-    // this window's twin of the app's own "~" mark) rides along automatically,
-    // without a second publish or a second topic to keep in sync.
-    private void sendEnergyDiscovery() {
-        String dev = getDeviceJson();
-        sendEnergySensor("energy_spent_kwh", "Energia Gasta", dev);
-        sendEnergySensor("energy_regen_kwh", "Energia Recuperada", dev);
-        sendEnergySensor("energy_net_kwh", "Energia Líquida", dev);
-    }
-
-    private void sendEnergySensor(String key, String name, String dev) {
-        String cfg = "{"
-            + "\"name\":\"" + name + "\","
-            + "\"uniq_id\":\"" + DEV_ID + "_" + key + "\","
-            + "\"stat_t\":\"" + STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"val_tpl\":\"{{ value_json." + key + " }}\","
-            + "\"json_attr_t\":\"" + STATE_TOPIC + "\","
-            + "\"unit_of_meas\":\"kWh\",\"dev_cla\":\"energy\"," + dev
-            + "}";
-        pub("homeassistant/sensor/" + DEV_ID + "/" + key + "/config", cfg, true);
-    }
-
-    // CONTROLLABLE Parking Mode: switch (on/off) + select (duration).
-    private void sendParkDiscovery() {
-        String dev = getDeviceJson();
-        // removes the old entities (they were a read-only binary_sensor + sensor)
-        pub("homeassistant/binary_sensor/" + DEV_ID + "/park_mode/config", "", true);
-        pub("homeassistant/sensor/" + DEV_ID + "/park_timer/config", "", true);
-
-        String sw = "{"
-            + "\"name\":\"Modo Estacionamento\","
-            + "\"uniq_id\":\"" + DEV_ID + "_park_sw\","
-            + "\"cmd_t\":\"" + PARK_CMD_TOPIC + "\","
-            + "\"stat_t\":\"" + PARK_STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"ic\":\"mdi:car-clock\"," + dev
-            + "}";
-        pub("homeassistant/switch/" + DEV_ID + "/park/config", sw, true);
-        String sel = "{"
-            + "\"name\":\"Timer estacionamento\","
-            + "\"uniq_id\":\"" + DEV_ID + "_park_timer_sel\","
-            + "\"cmd_t\":\"" + PARK_TIMER_CMD_TOPIC + "\","
-            + "\"stat_t\":\"" + PARK_TIMER_STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"options\":[\"30 min\",\"1 h\",\"2 h\",\"3 h\",\"4 h\",\"5 h\",\"Ilimitado\"],"
-            + "\"ic\":\"mdi:timer-outline\"," + dev
-            + "}";
-        pub("homeassistant/select/" + DEV_ID + "/park_timer/config", sel, true);
     }
 
     // versionName is human ("20260808-1421"), versionCode is the monotonic one
@@ -1595,165 +1485,10 @@ public class MqttReporter {
         return "{\"name\":\"" + name + "\",\"code\":" + code + "}";
     }
 
-    // "Atualizar Drive Assist" button + update status sensor
-    private void sendUpdateDiscovery() {
-        String dev = getDeviceJson();
-        String btn = "{"
-            + "\"name\":\"Atualizar Drive Assist\","
-            + "\"uniq_id\":\"" + DEV_ID + "_update\","
-            + "\"cmd_t\":\"" + UPDATE_CMD_TOPIC + "\","
-            + "\"payload_press\":\"go\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"ic\":\"mdi:download\"," + dev
-            + "}";
-        pub("homeassistant/button/" + DEV_ID + "/update/config", btn, true);
-        String sen = "{"
-            + "\"name\":\"Atualização Drive Assist\","
-            + "\"uniq_id\":\"" + DEV_ID + "_update_state\","
-            + "\"stat_t\":\"" + UPDATE_STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"ic\":\"mdi:sync\"," + dev
-            + "}";
-        pub("homeassistant/sensor/" + DEV_ID + "/update_state/config", sen, true);
-        // No avty_t on purpose: the whole value of this sensor is being readable
-        // while the car is asleep, which is exactly when HA would grey out an
-        // availability-gated entity.
-        String ver = "{"
-            + "\"name\":\"Versão Drive Assist\","
-            + "\"uniq_id\":\"" + DEV_ID + "_version\","
-            + "\"stat_t\":\"" + VERSION_TOPIC + "\","
-            + "\"val_tpl\":\"{{ value_json.name }}\","
-            + "\"json_attr_t\":\"" + VERSION_TOPIC + "\","
-            + "\"ic\":\"mdi:tag-outline\"," + dev
-            + "}";
-        pub("homeassistant/sensor/" + DEV_ID + "/version/config", ver, true);
-
-        // adb, as a switch. `pl_on` carries no window because the default in
-        // AdbControl is the one we want; publish "on:30" by hand for a longer
-        // one. avty_t on purpose: a switch you can flip at a car that is not
-        // listening would report a state that nothing is maintaining.
-        String adb = "{"
-            + "\"name\":\"adb\","
-            + "\"uniq_id\":\"" + DEV_ID + "_adb\","
-            + "\"cmd_t\":\"" + ADB_CMD_TOPIC + "\","
-            + "\"stat_t\":\"" + ADB_STATE_TOPIC + "\","
-            + "\"pl_on\":\"on\",\"pl_off\":\"off\","
-            + "\"stat_on\":\"ON\",\"stat_off\":\"OFF\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"ic\":\"mdi:usb-flash-drive\"," + dev
-            + "}";
-        pub("homeassistant/switch/" + DEV_ID + "/adb/config", adb, true);
-
-        // Reverse control, as two buttons and a readout. avty_t on the buttons:
-        // pressing them at a car that is not listening should look disabled, not
-        // silently do nothing.
-        for (String[] b : new String[][]{
-                {"cool", "Mais frio",   "mdi:snowflake"},
-                {"warm", "Mais quente", "mdi:fire"}}) {
-            String j = "{"
-                + "\"name\":\"" + b[1] + "\","
-                + "\"uniq_id\":\"" + DEV_ID + "_act_" + b[0] + "\","
-                + "\"cmd_t\":\"" + ACTION_CMD_TOPIC + "\","
-                + "\"payload_press\":\"" + b[0] + "\","
-                + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-                + "\"ic\":\"" + b[2] + "\"," + dev
-                + "}";
-            pub("homeassistant/button/" + DEV_ID + "/act_" + b[0] + "/config", j, true);
-        }
-        // "Home Assistant 1..4" (state/HaAction), as device triggers: an
-        // automation starts from "Drive Assist: first button pressed", with
-        // no topic to type. Three per action: a press, and the two ways of a swipe.
-        for (int n = 1; n <= com.geely.drivemem.state.HaAction.SLOTS; n++) {
-            for (String[] t : new String[][]{
-                    {"press", "button_short_press", String.valueOf(n)},
-                    {"up",    "swipe up or right",  n + "_up"},
-                    {"down",  "swipe down or left", n + "_down"}}) {
-                String j = "{"
-                    + "\"atype\":\"trigger\","
-                    + "\"t\":\"" + HA_ACTION_TOPIC + "\","
-                    + "\"type\":\"" + t[1] + "\","
-                    + "\"stype\":\"button_" + n + "\","
-                    + "\"pl\":\"" + t[2] + "\"," + dev
-                    + "}";
-                pub("homeassistant/device_automation/" + DEV_ID + "/ha" + n + "_" + t[0] + "/config", j, true);
-            }
-        }
-        String cmf = "{"
-            + "\"name\":\"Conforto\","
-            + "\"uniq_id\":\"" + DEV_ID + "_comfort\","
-            + "\"stat_t\":\"" + COMFORT_STATE_TOPIC + "\","
-            + "\"val_tpl\":\"{{ value_json.status }}\","
-            + "\"json_attr_t\":\"" + COMFORT_STATE_TOPIC + "\","
-            + "\"ic\":\"mdi:thermostat\"," + dev
-            + "}";
-        pub("homeassistant/sensor/" + DEV_ID + "/comfort/config", cmf, true);
-    }
-
-    private void sendChargeNumberDiscovery() {
-        String j = "{"
-            + "\"name\":\"Limite de corrente de carga\","
-            + "\"uniq_id\":\"" + DEV_ID + "_charge_limit\","
-            + "\"cmd_t\":\"" + CHARGE_CMD_TOPIC + "\","
-            + "\"stat_t\":\"" + CHARGE_LIMIT_STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"min\":" + CarAccess.CHARGE_MIN_A + ",\"max\":" + CarAccess.CHARGE_MAX_A + ","
-            + "\"step\":1,\"unit_of_meas\":\"A\",\"mode\":\"slider\","
-            + getDeviceJson()
-            + "}";
-        pub("homeassistant/number/" + DEV_ID + "/charge_limit/config", j, true);
-    }
-
-    private void sendChargeSwitchDiscovery() {
-        String j = "{"
-            + "\"name\":\"Carregamento\","
-            + "\"uniq_id\":\"" + DEV_ID + "_charging\","
-            + "\"cmd_t\":\"" + CHARGE_SW_CMD_TOPIC + "\","
-            + "\"stat_t\":\"" + CHARGE_SW_STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"pl_on\":\"ON\",\"pl_off\":\"OFF\",\"ic\":\"mdi:ev-station\","
-            + getDeviceJson()
-            + "}";
-        pub("homeassistant/switch/" + DEV_ID + "/charging/config", j, true);
-    }
-
-    // Read-only, no command topic — unlike the charging switch, there is
-    // nothing to write here, just a value already riding along in the same
-    // STATE_TOPIC JSON every telemetry tick (Telemetry.java's plug_connected).
-    private void sendPlugDiscovery() {
-        String j = "{"
-            + "\"name\":\"Cabo conectado\","
-            + "\"uniq_id\":\"" + DEV_ID + "_plug_connected\","
-            + "\"stat_t\":\"" + STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + "\"val_tpl\":\"{{ value_json.plug_connected }}\","
-            + "\"pl_on\":\"1\",\"pl_off\":\"0\",\"ic\":\"mdi:ev-plug-type2\","
-            + getDeviceJson()
-            + "}";
-        pub("homeassistant/binary_sensor/" + DEV_ID + "/plug_connected/config", j, true);
-    }
-
     // A car without the cabin ambient light (CarCaps) gets no light in Home
     // Assistant. The empty retained message also removes one that an older
     // version announced.
     private boolean noAmbientLight() {
         return ctx != null && CarCaps.lacksAmbient(CarCaps.read(ctx));
-    }
-
-    private void sendLightDiscovery() {
-        if (noAmbientLight()) {
-            pub("homeassistant/light/" + DEV_ID + "/ambient/config", "", true);
-            return;
-        }
-        String cfg = "{"
-            + "\"name\":\"Luz ambiente\",\"uniq_id\":\"" + DEV_ID + "_light\","
-            + "\"schema\":\"json\",\"supported_color_modes\":[\"rgb\"],\"brightness\":true,"
-            + "\"cmd_t\":\"" + LIGHT_CMD_TOPIC + "\","
-            + "\"stat_t\":\"" + LIGHT_STATE_TOPIC + "\","
-            + "\"avty_t\":\"" + AVAIL_TOPIC + "\","
-            + getDeviceJson()
-            + "}";
-        pub("homeassistant/light/" + DEV_ID + "/ambient/config", cfg, true);
-        try { if (ctx != null) pub(LIGHT_STATE_TOPIC, lightStateJson(), true); }
-        catch (Throwable ignored) {}
     }
 }

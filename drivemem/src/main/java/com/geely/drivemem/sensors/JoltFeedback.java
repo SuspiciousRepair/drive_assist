@@ -9,8 +9,6 @@ import com.geely.drivemem.util.Prefs;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -91,13 +89,14 @@ public final class JoltFeedback {
         if (ctx == null || j == null) return;
         final Context app = ctx.getApplicationContext();
         final String sensitivity = Prefs.getDiaryJoltSensitivity(app);
-        new Thread(() -> appendSync(file(app), j, logged, sensitivity), "jolt-fb").start();
+        com.geely.drivemem.util.AppExecutors.runIo(() -> appendSync(file(app), j, logged, sensitivity));
     }
 
     static synchronized void appendSync(File f, CarDiary.PendingJolt j, boolean logged, String sensitivity) {
         try {
             boolean fresh = !f.exists() || f.length() == 0;
-            try (BufferedWriter w = new BufferedWriter(new FileWriter(f, true))) {
+            try (BufferedWriter w = new BufferedWriter(new java.io.OutputStreamWriter(
+                    new java.io.FileOutputStream(f, true), java.nio.charset.StandardCharsets.UTF_8))) {
                 if (fresh) {
                     w.write(HEADER);
                     w.newLine();
@@ -109,10 +108,11 @@ public final class JoltFeedback {
                 String lat = j.lat != null ? String.format(Locale.US, "%.5f", j.lat) : "";
                 String lon = j.lon != null ? String.format(Locale.US, "%.5f", j.lon) : "";
                 w.write(String.format(Locale.US,
-                    "%s\t%d\t%s\t%s\t%s\t%.3f\t%.2f\t%.3f\t%.3f\t%.3f\t%s\t%s\n",
+                    "%s\t%d\t%s\t%s\t%s\t%.3f\t%.2f\t%.3f\t%.3f\t%.3f\t%s\t%s",
                     wall, j.tsMs, logged ? "LOGGED" : "DISMISSED",
                     sensitivity != null ? sensitivity : ImuHub.JOLT_MEDIUM,
                     spd, j.peakZG, j.peakJerkZGs, j.rmsZG, j.peakXG, j.peakYG, lat, lon));
+                w.write('\n');
             }
         } catch (Throwable t) {
             Log.w(TAG, "jolt feedback write failed: " + t);
@@ -129,7 +129,8 @@ public final class JoltFeedback {
     static List<Sample> readSamples(File f) {
         List<Sample> out = new ArrayList<>();
         if (f == null || !f.exists()) return out;
-        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             boolean first = true;
             while ((line = r.readLine()) != null) {

@@ -2,20 +2,14 @@ package com.geely.drivemem.util;
 
 import com.geely.drivemem.R;
 
-import com.geely.drivemem.art.ArtView;
 import com.geely.drivemem.controls.GeelySwitch;
-import com.geely.drivemem.hvac.ComfortRuler;
 import com.geely.drivemem.hvac.EffortTable;
-import com.geely.drivemem.ui.ComfortActivity;
-import com.geely.drivemem.ui.TelemetryActivity;
 
-import com.geely.drivemem.controls.GeelySwitch;
 
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -50,10 +44,10 @@ public class Style {
     public static int ACCENT    = 0xFF1E6FFF;  // accent
     public static int COOL      = 0xFF2196F3;  // cool semantics
     public static int HEAT      = 0xFFFF9800;  // heat semantics
-    public static int GOOD      = 0xFF43A047;  // positive/green semantics (e.g. DC fast charging)
-    public static int PURPLE    = 0xFF8E24AA;  // regen energy (Balanço de Energia chart)
-    public static int WARN      = 0xFFFFB300;  // caution/amber semantics (e.g. Comfort drive mode)
-    public static int DANGER    = 0xFFE53935;  // urgent/red semantics (e.g. Sport drive mode)
+    public static final int GOOD   = 0xFF43A047;  // positive/green semantics (e.g. DC fast charging)
+    public static final int PURPLE = 0xFF8E24AA;  // regen energy (Balanço de Energia chart)
+    public static final int WARN   = 0xFFFFB300;  // caution/amber semantics (e.g. Comfort drive mode)
+    public static final int DANGER = 0xFFE53935;  // urgent/red semantics (e.g. Sport drive mode)
 
     // ---- active shape ----
     public static int  RADIUS_DP    = 14;
@@ -560,7 +554,7 @@ public class Style {
     /** Creates a section header text view. */
     public static TextView header(Context c, String s) {
         TextView t = new TextView(c);
-        t.setText(s.toUpperCase()); t.setTextColor(blend(TEXT_DIM, TEXT, 0.45f)); t.setTextSize(17);
+        t.setText(s.toUpperCase(java.util.Locale.getDefault())); t.setTextColor(blend(TEXT_DIM, TEXT, 0.45f)); t.setTextSize(17);
         t.setLetterSpacing(0.06f);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
         t.setPadding(0, dp(c, 16), 0, dp(c, 6));

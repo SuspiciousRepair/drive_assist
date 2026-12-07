@@ -17,6 +17,7 @@ public final class Prefs {
     }
 
     /** Wipes every saved preference (MQTT credentials, saved modes, etc). */
+    @android.annotation.SuppressLint("ApplySharedPref")
     public static void clearAll(Context ctx) {
         file(ctx).edit().clear().commit();
     }
@@ -130,6 +131,7 @@ public final class Prefs {
     public static String getPhoneAccessMode(Context ctx) { return file(ctx).getString(KEY_PHONE_MODE, "off"); }
     public static void setPhoneAccessMode(Context ctx, String v) { file(ctx).edit().putString(KEY_PHONE_MODE, v).apply(); }
     public static String getPhoneAccessToken(Context ctx) { return file(ctx).getString(KEY_PHONE_TOKEN, null); }
+    @android.annotation.SuppressLint("ApplySharedPref")
     public static void setPhoneAccessToken(Context ctx, String v) { file(ctx).edit().putString(KEY_PHONE_TOKEN, v).commit(); }
 
     // --- ADB gate (AdbGate.java) ---
@@ -543,9 +545,11 @@ public final class Prefs {
 
     public static String getSecurityPinHash(Context ctx) { return file(ctx).getString(KEY_SECURITY_PIN_HASH, ""); }
     public static String getSecurityPinSalt(Context ctx) { return file(ctx).getString(KEY_SECURITY_PIN_SALT, ""); }
+    @android.annotation.SuppressLint("ApplySharedPref")
     public static void setSecurityPin(Context ctx, String salt, String hash) {
         file(ctx).edit().putString(KEY_SECURITY_PIN_SALT, salt).putString(KEY_SECURITY_PIN_HASH, hash).commit();
     }
+    @android.annotation.SuppressLint("ApplySharedPref")
     public static void clearSecurityPin(Context ctx) {
         file(ctx).edit()
             .remove(KEY_SECURITY_PIN_SALT)

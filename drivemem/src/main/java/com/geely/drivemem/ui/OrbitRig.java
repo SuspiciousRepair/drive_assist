@@ -118,7 +118,9 @@ final class OrbitRig {
         for (int k = 0; k < COVER; k++) {
             double yw = k * 2 * Math.PI / COVER;
             out[k] = COVER_LO;
-            for (double el = COVER_HI; el >= COVER_LO; el -= 0.25) {
+            int steps = Math.round((COVER_HI - COVER_LO) * 4f);
+            for (int s = 0; s <= steps; s++) {
+                double el = COVER_HI - s * 0.25;
                 double e = Math.toRadians(el);
                 double rx = Math.sin(yw) * Math.cos(e), ry = Math.sin(e), rz = Math.cos(yw) * Math.cos(e);
                 double[] p = surface(rx, ry, rz);

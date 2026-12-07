@@ -14,8 +14,13 @@ public class AdbReceiver extends BroadcastReceiver {
     static final String TAG = "ModeHelper";
 
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null) return;
         String a = i.getAction();
         if (AdbControl.ACTION_AUTO_OFF.equals(a)) {
+            if (!CallerProof.fromDriveAssistOrSelf(i)) {
+                Log.w(TAG, "adb: ignored unauthenticated auto-off broadcast");
+                return;
+            }
             if (AdbControl.alwaysOn(ctx)) {
                 Log.i(TAG, "adb: window expired, but \"always on\" is set -- keeping it open");
                 return;
@@ -24,6 +29,16 @@ public class AdbReceiver extends BroadcastReceiver {
             AdbControl.set(ctx.getApplicationContext(), false, 0);
             return;
         }
+        if (!CallerProof.fromDriveAssist(i)) {
+            // Documented adb shell broadcasts arrive via ShellCommandReceiver (DUMP-gated).
+            Log.w(TAG, "adb: ignored unauthenticated broadcast " + a);
+            return;
+        }
+        handleTrusted(ctx, i);
+    }
+
+    static void handleTrusted(Context ctx, Intent i) {
+        String a = i.getAction();
         if (AdbControl.ACTION_SET_ALWAYS.equals(a)) {
             boolean on = i.getBooleanExtra("on", false);
             boolean was = AdbControl.alwaysOn(ctx);

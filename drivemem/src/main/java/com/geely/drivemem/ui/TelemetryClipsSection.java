@@ -24,7 +24,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.geely.drivemem.R;
-import com.geely.drivemem.controls.GeelySwitch;
 import com.geely.drivemem.sensors.DashEvents;
 import com.geely.drivemem.sensors.ImuHub;
 import com.geely.drivemem.sensors.JoltFeedback;
@@ -336,7 +335,7 @@ public final class TelemetryClipsSection extends LinearLayout {
             }
 
             // Calibration feedback from Car Diary verdicts: read here, shown in the (i) window.
-            new Thread(() -> joltStats = JoltFeedback.readStats(c), "jolt-fb-clips").start();
+            com.geely.drivemem.util.AppExecutors.runIo(() -> joltStats = JoltFeedback.readStats(c));
         }
 
         // The two steppers sit together; the toggles follow.
@@ -352,10 +351,11 @@ public final class TelemetryClipsSection extends LinearLayout {
         LinearLayout parkRow = Style.toggleRow(activity, parkName,
             Prefs.getParkedMonitoring(c), enabled -> {
                 Prefs.setParkedMonitoring(c, enabled);
-                activity.sendBroadcast(new Intent("com.geely.modehelper.PARKED_MONITORING")
+                activity.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(activity,
+                    new Intent("com.geely.modehelper.PARKED_MONITORING")
                     .setClassName("com.geely.modehelper",
                         "com.geely.modehelper.ParkedMonitoringReceiver")
-                    .putExtra("on", enabled ? 1 : 0));
+                    .putExtra("on", enabled ? 1 : 0)));
             });
         if ("off".equals(mode)) parkRow.setAlpha(0.55f);
         card.addView(withInfo(parkRow, parkName,
@@ -447,7 +447,7 @@ public final class TelemetryClipsSection extends LinearLayout {
         Prefs.setDashcamLimitGb(activity, gb);
         Intent i = new Intent("com.geely.modehelper.SET_MODE").setPackage("com.geely.modehelper");
         i.putExtra("dashcam_limit_gb", gb);
-        activity.sendBroadcast(i);
+        activity.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(activity, i));
         refresh();
     }
 

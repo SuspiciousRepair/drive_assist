@@ -54,6 +54,10 @@ public final class Aux12vTrendView extends View {
     private final Paint emptyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path linePath = new Path();
     private final Path areaPath = new Path();
+    private final Date tmpDate = new Date();
+    private LinearGradient cachedAreaGrad;
+    private float cachedAreaTop = Float.NaN, cachedAreaBot = Float.NaN;
+    private int cachedAreaAccent;
 
     public Aux12vTrendView(Context c) {
         super(c);
@@ -178,7 +182,8 @@ public final class Aux12vTrendView extends View {
             float cy = yOf(points.get(0).voltageV, padT, plotH);
             drawEndpoint(canvas, c, cx, cy, points.get(0).voltageV);
             axisPaint.setTextAlign(Paint.Align.RIGHT);
-            canvas.drawText(dayFmt.format(new Date(tMax)), padL + plotW, h - Style.dp(c, 6), axisPaint);
+            tmpDate.setTime(tMax);
+            canvas.drawText(dayFmt.format(tmpDate), padL + plotW, h - Style.dp(c, 6), axisPaint);
             return;
         }
 
@@ -204,9 +209,17 @@ public final class Aux12vTrendView extends View {
         areaPath.lineTo(firstX, padT + plotH);
         areaPath.close();
 
-        int topCol = (Style.ACCENT & 0x00FFFFFF) | 0x38000000;
-        int botCol = (Style.ACCENT & 0x00FFFFFF) | 0x04000000;
-        areaPaint.setShader(new LinearGradient(0, padT, 0, padT + plotH, topCol, botCol, Shader.TileMode.CLAMP));
+        float areaBot = padT + plotH;
+        if (cachedAreaGrad == null || Float.compare(cachedAreaTop, padT) != 0
+                || Float.compare(cachedAreaBot, areaBot) != 0 || cachedAreaAccent != Style.ACCENT) {
+            int topCol = (Style.ACCENT & 0x00FFFFFF) | 0x38000000;
+            int botCol = (Style.ACCENT & 0x00FFFFFF) | 0x04000000;
+            cachedAreaGrad = new LinearGradient(0, padT, 0, areaBot, topCol, botCol, Shader.TileMode.CLAMP);
+            cachedAreaTop = padT;
+            cachedAreaBot = areaBot;
+            cachedAreaAccent = Style.ACCENT;
+        }
+        areaPaint.setShader(cachedAreaGrad);
         canvas.drawPath(areaPath, areaPaint);
         canvas.drawPath(linePath, linePaint);
 
@@ -215,11 +228,14 @@ public final class Aux12vTrendView extends View {
         // X-axis date ticks (start, mid, end)
         float labelY = h - Style.dp(c, 6);
         axisPaint.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText(dayFmt.format(new Date(tMin)), padL, labelY, axisPaint);
+        tmpDate.setTime(tMin);
+        canvas.drawText(dayFmt.format(tmpDate), padL, labelY, axisPaint);
         axisPaint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(dayFmt.format(new Date(tMin + span / 2L)), padL + plotW / 2f, labelY, axisPaint);
+        tmpDate.setTime(tMin + span / 2L);
+        canvas.drawText(dayFmt.format(tmpDate), padL + plotW / 2f, labelY, axisPaint);
         axisPaint.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText(dayFmt.format(new Date(tMax)), padL + plotW, labelY, axisPaint);
+        tmpDate.setTime(tMax);
+        canvas.drawText(dayFmt.format(tmpDate), padL + plotW, labelY, axisPaint);
     }
 
     private static int sideColor(String phase) {

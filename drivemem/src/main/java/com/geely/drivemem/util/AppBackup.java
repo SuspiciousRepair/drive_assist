@@ -284,7 +284,7 @@ public final class AppBackup {
                 } catch (Throwable t) {
                     lastErr = t;
                     Log.w(TAG, "backup: " + f + ": " + t);
-                    part.delete();
+                    FileOps.deleteQuietly(part);
                 }
             }
             if (written.isEmpty()) {
@@ -312,7 +312,7 @@ public final class AppBackup {
         // Counted as failed until it finishes: a backup cut off by a suspend
         // or a killed process waits like one that failed.
         p.edit().putLong(PREF_LAST_TRY, now).putInt(PREF_AUTO_FAILS, Math.min(fails + 1, 100)).apply();
-        new Thread(() -> {
+        AppExecutors.runIo(() -> {
             try {
                 backupNow(app);
                 Prefs.file(app).edit().putLong(PREF_LAST_AUTO, System.currentTimeMillis())
@@ -321,7 +321,7 @@ public final class AppBackup {
                 Log.w(TAG, "backup: auto: " + t + " (try " + (fails + 1) + ", next in "
                     + retryDelayMs(fails + 1) / 60_000L + " min)");
             }
-        }, "auto-backup").start();
+        });
     }
 
     /** True when the daily backup must start now.
@@ -437,10 +437,10 @@ public final class AppBackup {
             if (f.isFile() && f.getName().matches(STAMP_RE + "\\" + EXT)) ours.add(f);
             // A .part left by a backup that was cut off (power lost).
             else if (f.isFile() && f.getName().endsWith(EXT + ".part")
-                && System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete();
+                && System.currentTimeMillis() - f.lastModified() > 3600_000L) FileOps.deleteQuietly(f);
         }
         Collections.sort(ours, (a, b) -> b.getName().compareTo(a.getName()));
-        for (int i = KEEP; i < ours.size(); i++) ours.get(i).delete();
+        for (int i = KEEP; i < ours.size(); i++) FileOps.deleteQuietly(ours.get(i));
     }
 
     private static void writeReadme(File backups) {
@@ -675,7 +675,7 @@ public final class AppBackup {
     }
 
     static void discardStaged(List<File[]> staged) {
-        for (File[] pair : staged) pair[0].delete();
+        for (File[] pair : staged) FileOps.deleteQuietly(pair[0]);
     }
 
     /** What the last restore did, once: {settings, tripsAdded, alreadyThere},
@@ -695,7 +695,8 @@ public final class AppBackup {
         Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
         if (i != null) {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            PendingIntent pi = PendingIntent.getActivity(app, 7301, i, PendingIntent.FLAG_CANCEL_CURRENT);
+            PendingIntent pi = PendingIntent.getActivity(app, 7301, i,
+                PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
             if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 1500, pi);
         }
@@ -807,14 +808,14 @@ public final class AppBackup {
 
     private static void deleteDb(File f) {
         for (String sfx : new String[]{"", "-wal", "-shm", "-journal"}) {
-            new File(f.getPath() + sfx).delete();
+            FileOps.deleteQuietly(new File(f.getPath() + sfx));
         }
     }
 
     private static void deleteTree(File f) {
         File[] kids = f.listFiles();
         if (kids != null) for (File k : kids) deleteTree(k);
-        f.delete();
+        FileOps.deleteQuietly(f);
     }
 
     static void copy(File src, File dst) throws Exception {

@@ -312,20 +312,22 @@ public final class ExtraDark {
      * Does nothing without modehelper (see its receiver). */
     private void helperFloor(boolean floor) {
         try {
-            ctx.sendBroadcast(new android.content.Intent("com.geely.modehelper.BACKLIGHT_FLOOR")
+            ctx.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(ctx,
+                new android.content.Intent("com.geely.modehelper.BACKLIGHT_FLOOR")
                 .setClassName(com.geely.drivemem.net.Updater.HELPER_PKG, HELPER_FLOOR)
                 .putExtra("floor", floor)
                 .putExtra("level", backlightLevel(Prefs.getExtraDarkShadePct(ctx)))
-                .putExtra("beat", true));
+                .putExtra("beat", true)));
         } catch (Throwable ignored) {}
     }
 
     /** "Still here": modehelper keeps the panel dark only while these come. */
     private void helperKeep() {
         try {
-            ctx.sendBroadcast(new android.content.Intent("com.geely.modehelper.BACKLIGHT_FLOOR")
+            ctx.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(ctx,
+                new android.content.Intent("com.geely.modehelper.BACKLIGHT_FLOOR")
                 .setClassName(com.geely.drivemem.net.Updater.HELPER_PKG, HELPER_FLOOR)
-                .putExtra("keep", true));
+                .putExtra("keep", true)));
         } catch (Throwable ignored) {}
     }
 }

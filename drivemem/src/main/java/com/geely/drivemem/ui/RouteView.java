@@ -75,6 +75,7 @@ public class RouteView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint casing = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF tollPillRect = new android.graphics.RectF();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int pad;
@@ -437,7 +438,7 @@ public class RouteView extends View {
         float n = 4, side = 2 * r / n, x0 = cx - r, y0 = cy - r;
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++) {
-                if ((i + j) % 2 == 1) c.drawRect(x0 + i * side, y0 + j * side,
+                if (((i + j) & 1) != 0) c.drawRect(x0 + i * side, y0 + j * side,
                     x0 + (i + 1) * side, y0 + (j + 1) * side, dot);
             }
         }
@@ -619,12 +620,13 @@ public class RouteView extends View {
             text.setTextAlign(Paint.Align.CENTER);
             Paint.FontMetrics fm = text.getFontMetrics();
             float tyOff = -(fm.ascent + fm.descent) / 2f;
+            android.graphics.RectF pill = tollPillRect;
             for (int i = 0; i < tollX.length; i++) {
                 float tx = tollX[i], ty = tollY[i];
                 String lbl = i < tollLabels.length && tollLabels[i] != null ? tollLabels[i] : "?";
                 float tw = text.measureText(lbl) + Style.dp(ctx, 20);
                 float halfW = Math.max(pr, tw / 2f);
-                android.graphics.RectF pill = new android.graphics.RectF(tx - halfW, ty - pr, tx + halfW, ty + pr);
+                pill.set(tx - halfW, ty - pr, tx + halfW, ty + pr);
                 dot.setStyle(Paint.Style.FILL);
                 dot.setColor(0xEE111827);
                 c.drawRoundRect(pill, pr, pr, dot);

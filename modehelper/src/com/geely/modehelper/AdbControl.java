@@ -150,7 +150,8 @@ public final class AdbControl {
     }
 
     private static PendingIntent alarm(Context ctx) {
-        Intent i = new Intent(ctx, AdbReceiver.class).setAction(ACTION_AUTO_OFF);
+        Intent i = CallerProof.attachSelf(ctx,
+            new Intent(ctx, AdbReceiver.class).setAction(ACTION_AUTO_OFF));
         return PendingIntent.getBroadcast(ctx, ALARM_ID, i,
             PendingIntent.FLAG_UPDATE_CURRENT
                 | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_IMMUTABLE : 0));

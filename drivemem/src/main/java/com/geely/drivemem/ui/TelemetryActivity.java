@@ -2,38 +2,18 @@ package com.geely.drivemem.ui;
 
 import com.geely.drivemem.R;
 
-import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.car.CarDataHub;
 import com.geely.drivemem.car.EntityBus;
-import com.geely.drivemem.car.Telemetry;
-import com.geely.drivemem.controls.AdbGate;
-import com.geely.drivemem.controls.DoorWindow;
 import com.geely.drivemem.controls.GeelySwitch;
-import com.geely.drivemem.controls.Purge;
-import com.geely.drivemem.controls.TurboMode;
-import com.geely.drivemem.hvac.ComfortHub;
 import com.geely.drivemem.net.AbrpUploader;
-import com.geely.drivemem.net.CertImporter;
-import com.geely.drivemem.net.MqttReporter;
-import com.geely.drivemem.net.MqttTls;
-import com.geely.drivemem.net.Updater;
-import com.geely.drivemem.services.OutTempService;
-import com.geely.drivemem.services.SocIconService;
-import com.geely.drivemem.services.TelemetryService;
-import com.geely.drivemem.services.WifiIconService;
-import com.geely.drivemem.util.Modes;
 import com.geely.drivemem.util.Prefs;
 import com.geely.drivemem.util.Style;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -44,14 +24,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.json.JSONObject;
 
-import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 // Drive Assist's settings, in the style of the native ones: the left sidebar picks the
 // section and the right-hand panel swaps in-place (no screen change).

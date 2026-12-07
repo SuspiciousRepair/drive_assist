@@ -3,7 +3,6 @@ package com.geely.drivemem.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -134,13 +133,11 @@ public final class HoursBar extends View {
             case MotionEvent.ACTION_DOWN:
                 dragging = Math.abs(pos - startPos) <= Math.abs(pos - endPos) ? 0 : 1;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                // fall through: a tap moves the nearer handle there
-            case MotionEvent.ACTION_MOVE: {
-                if (dragging < 0) return true;
-                int[] r = move(startPos, endPos, dragging, snap(pos));
-                if (r[0] != startPos || r[1] != endPos) { startPos = r[0]; endPos = r[1]; invalidate(); }
+                applyHandleMove(pos);
                 return true;
-            }
+            case MotionEvent.ACTION_MOVE:
+                applyHandleMove(pos);
+                return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (dragging >= 0 && onChange != null) onChange.changed(minOf(startPos), minOf(endPos));
@@ -149,5 +146,11 @@ public final class HoursBar extends View {
             default:
                 return true;
         }
+    }
+
+    private void applyHandleMove(float pos) {
+        if (dragging < 0) return;
+        int[] r = move(startPos, endPos, dragging, snap(pos));
+        if (r[0] != startPos || r[1] != endPos) { startPos = r[0]; endPos = r[1]; invalidate(); }
     }
 }

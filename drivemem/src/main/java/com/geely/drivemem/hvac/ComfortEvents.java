@@ -4,7 +4,6 @@ import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarDb;
 
 import android.content.Context;
-import android.os.SystemClock;
 import android.util.Log;
 
 /**
@@ -19,8 +18,6 @@ public final class ComfortEvents {
     /** One point-in-time snapshot of car state and timing information. */
     public static final class Snap {
         long wallMs = System.currentTimeMillis();
-        long monoMs = SystemClock.elapsedRealtime();
-        long upMs   = SystemClock.uptimeMillis();
         int pointer, fan = -1;
         Float outC;
         float setpoint = Float.NaN;

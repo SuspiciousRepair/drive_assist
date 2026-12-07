@@ -48,7 +48,7 @@ public final class WifiKeep {
         try {
             Intent i = new Intent(HELPER_SET).setPackage(Updater.HELPER_PKG);
             i.putExtra("on", Prefs.getWifiKeepOn(ctx));
-            ctx.sendBroadcast(i);
+            ctx.sendBroadcast(HelperProof.attach(ctx, i));
         } catch (Throwable t) { Log.w(CarAccess.TAG, "wifi-keep sync: " + t); }
     }
 }

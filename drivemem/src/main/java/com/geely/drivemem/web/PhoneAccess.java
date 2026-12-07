@@ -108,9 +108,11 @@ public final class PhoneAccess {
         Prefs.setPhoneAccessToken(ctx, newToken());
     }
 
+    private static final SecureRandom TOKEN_RNG = new SecureRandom();
+
     static String newToken() {
         byte[] b = new byte[32];
-        new SecureRandom().nextBytes(b);
+        TOKEN_RNG.nextBytes(b);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 

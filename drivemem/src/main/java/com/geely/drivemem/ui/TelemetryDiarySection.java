@@ -190,7 +190,7 @@ public final class TelemetryDiarySection extends LinearLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             fblp.topMargin = Style.dp(c, 12);
             joltCard.addView(fbBox, fblp);
-            new Thread(() -> {
+            com.geely.drivemem.util.AppExecutors.runIo(() -> {
                 com.geely.drivemem.sensors.JoltFeedback.Stats st =
                     com.geely.drivemem.sensors.JoltFeedback.readStats(c);
                 post(() -> {
@@ -208,7 +208,7 @@ public final class TelemetryDiarySection extends LinearLayout {
                             null, "g", Style.UNIT_SCALE_ROW)));
                     fbBox.addView(summary);
                 });
-            }, "jolt-fb-read").start();
+            });
         }
     }
 

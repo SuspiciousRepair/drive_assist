@@ -4,7 +4,6 @@ import android.content.Context;
 import android.util.Log;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
@@ -73,9 +72,12 @@ public final class LockEventLog {
             File dir = c.getExternalFilesDir(null);
             if (dir == null) dir = c.getFilesDir();
             File f = new File(dir, FILE);
-            if (f.exists() && f.length() > CAP_BYTES) f.delete();   // start over, never grow forever
+            if (f.exists() && f.length() > CAP_BYTES && !f.delete()) {
+                Log.w(TAG, "car: could not rotate " + FILE);
+            }
             boolean fresh = !f.exists();
-            try (FileWriter w = new FileWriter(f, true)) {
+            try (java.io.Writer w = new java.io.OutputStreamWriter(
+                    new java.io.FileOutputStream(f, true), java.nio.charset.StandardCharsets.UTF_8)) {
                 if (fresh) w.write("wall\tevent\n");
                 w.write(FMT.get().format(new Date()) + '\t' + msg + '\n');
             }

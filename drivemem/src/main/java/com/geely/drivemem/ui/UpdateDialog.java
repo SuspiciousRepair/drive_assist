@@ -9,7 +9,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -251,7 +250,7 @@ public class UpdateDialog {
     }
 
     private static class ScrollScrollView extends ScrollView {
-        public ScrollScrollView(android.content.Context context) {
+        ScrollScrollView(android.content.Context context) {
             super(context);
         }
     }

@@ -98,7 +98,7 @@ public final class DarkestOverlayService extends Service {
         if (granting) return;
         granting = true;
         final Context app = getApplicationContext();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             boolean ok = false;
             try { ok = LocalAdb.grantOverlayPermission(app); }
             catch (Throwable t) { android.util.Log.w("DriveMem", "darkest self-grant: " + t); }
@@ -113,7 +113,7 @@ public final class DarkestOverlayService extends Service {
                     stopSelf();
                 }
             });
-        }, "darkest-grant").start();
+        });
     }
 
     private void show() {

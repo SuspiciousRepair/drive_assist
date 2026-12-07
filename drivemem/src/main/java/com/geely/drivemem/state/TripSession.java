@@ -126,14 +126,16 @@ public final class TripSession {
 
     private static volatile long currentDriveSegmentStartMs = 0;
     private static volatile long drivingDurationMs = 0;
-    private static Runnable parkGraceRunnable = null;
+    private static final java.util.concurrent.atomic.AtomicReference<Runnable> parkGraceRunnable =
+        new java.util.concurrent.atomic.AtomicReference<>();
     // The trip saved at the shift to Park, during the grace. Null when no
     // trip waits. rowId and uid are set by the DB writer once the row is in.
     static final class Waiting {
         volatile long rowId = -1;
         volatile String uid = null;
     }
-    private static Waiting waiting = null;
+    private static final java.util.concurrent.atomic.AtomicReference<Waiting> waiting =
+        new java.util.concurrent.atomic.AtomicReference<>();
     // Driving energy of the open trip, fed one telemetry.tick at a time --
     // the same rows and the same DrivingConsumption rules the stats pages
     // use on telemetry_sample, so the live card and the finished trip agree.
@@ -163,13 +165,11 @@ public final class TripSession {
         if (!nowParked) {
             CarState.reportParked(false);
 
-            if (parkGraceRunnable != null) {
-                if (ctx != null) {
-                    CarActor.get(ctx).cancelOnCarThread(parkGraceRunnable);
-                }
-                parkGraceRunnable = null;
+            Runnable prevGrace = parkGraceRunnable.getAndSet(null);
+            if (prevGrace != null && ctx != null) {
+                CarActor.get(ctx).cancelOnCarThread(prevGrace);
             }
-            if (waiting != null) reopenWaiting(ctx);
+            if (waiting.get() != null) reopenWaiting(ctx);
 
             if (tripActive) {
                 currentDriveSegmentStartMs = now;
@@ -182,12 +182,13 @@ public final class TripSession {
             if (tripActive) {
                 drivingDurationMs += Math.max(0, now - currentDriveSegmentStartMs);
                 currentDriveSegmentStartMs = 0;
-                if (parkGraceRunnable != null && ctx != null) {
-                    CarActor.get(ctx).cancelOnCarThread(parkGraceRunnable);
+                Runnable nextGrace = () -> finalizeTrip(ctx);
+                Runnable prevGrace = parkGraceRunnable.getAndSet(nextGrace);
+                if (prevGrace != null && ctx != null) {
+                    CarActor.get(ctx).cancelOnCarThread(prevGrace);
                 }
-                parkGraceRunnable = () -> finalizeTrip(ctx);
                 if (ctx != null) {
-                    CarActor.get(ctx).runOnCarThreadDelayed(parkGraceRunnable, PARK_GRACE_PERIOD_MS);
+                    CarActor.get(ctx).runOnCarThreadDelayed(nextGrace, PARK_GRACE_PERIOD_MS);
                 }
                 saveAtPark(ctx, now);
             }
@@ -248,7 +249,7 @@ public final class TripSession {
         if (!tripActive || tick == null) {
             return; // only track while a trip is actually open
         }
-        if (waiting != null) {
+        if (waiting.get() != null) {
             return; // saved at Park: its row holds the numbers now
         }
         boolean backfilled = false;
@@ -332,15 +333,13 @@ public final class TripSession {
 
     public static boolean finalizeTrip(Context ctx, long now) {
         CarActor.assertCarThread();
-        if (parkGraceRunnable != null) {
-            if (ctx != null) {
-                CarActor.get(ctx).cancelOnCarThread(parkGraceRunnable);
-            }
-            parkGraceRunnable = null;
+        Runnable prevGrace = parkGraceRunnable.getAndSet(null);
+        if (prevGrace != null && ctx != null) {
+            CarActor.get(ctx).cancelOnCarThread(prevGrace);
         }
 
         if (!tripActive) return false;
-        if (waiting != null) {
+        if (waiting.get() != null) {
             closeWaiting(ctx);
             return true;
         }
@@ -507,11 +506,11 @@ public final class TripSession {
      * moving), so the row saved now is the trip's final one unless the car
      * drives again inside the grace. */
     private static void saveAtPark(Context ctx, long now) {
-        if (waiting != null || startSampleId < 0) return;
+        if (waiting.get() != null || startSampleId < 0) return;
         double distanceKm = tripDistanceKm(ctx);
         if (!isQualified(distanceKm, drivingDurationMs)) return;
         Waiting w = new Waiting();
-        waiting = w;
+        waiting.set(w);
         writeTrip(ctx, now, EnergyIntegrator.currentTrip(), currentSocEstimatedNetKwh(),
             com.geely.drivemem.sensors.ImuHub.snapshotTrip(distanceKm), w);
         // Saved: a restart from here on keeps it saved, as the end of the
@@ -524,8 +523,7 @@ public final class TripSession {
      * on, as if it had never been saved. Its route points and toll passages
      * are let go, for the final save to claim again. */
     private static void reopenWaiting(Context ctx) {
-        Waiting w = waiting;
-        waiting = null;
+        Waiting w = waiting.getAndSet(null);
         store.drop(ctx, w);
         if (ctx != null) persistOpenTrip(ctx);
         EntityBus.publish(CHANGED, CarActor.Reading.ok(System.currentTimeMillis()));
@@ -534,7 +532,7 @@ public final class TripSession {
 
     /** The saved row becomes final: the grace ended, or the user edited. */
     private static void closeWaiting(Context ctx) {
-        waiting = null;
+        waiting.set(null);
         EnergyIntegrator.endTrip();
         com.geely.drivemem.sensors.ImuHub.endTrip(0);
         if (ctx != null) clearOpenTrip(ctx);
@@ -554,7 +552,7 @@ public final class TripSession {
     /** Car thread: ends a trip that waits in its grace. No-op otherwise. */
     public static void endWaitingTrip(Context ctx) {
         CarActor.assertCarThread();
-        if (waiting == null) return;
+        if (waiting.get() == null) return;
         Log.i(TAG, "trip: edited during the grace, ends now");
         finalizeTrip(ctx);
     }
@@ -941,7 +939,7 @@ public final class TripSession {
     private static void resetTripState() {
         tripActive = false;
         liveEnergy = new DrivingConsumption();
-        parkGraceRunnable = null;
+        parkGraceRunnable.set(null);
         startMs = 0;
         startSampleId = -1;
         startOdoKm = -1;
@@ -978,10 +976,10 @@ public final class TripSession {
 
     /** A trip is being driven (or is in its grace, not saved yet). False
      * while a trip saved at Park waits: its row is in car.db already. */
-    public static boolean isTripActive() { return tripActive && waiting == null; }
+    public static boolean isTripActive() { return tripActive && waiting.get() == null; }
     /** Any open trip, a waiting one too. */
     public static boolean hasOpenTrip() { return tripActive; }
-    public static boolean isTripWaiting() { return waiting != null; }
+    public static boolean isTripWaiting() { return waiting.get() != null; }
     public static long getActiveTripStartMs() { return startMs; }
     public static long getActiveTripStartSampleId() { return startSampleId; }
     public static double getActiveTripAscentM() { return ascentM; }
@@ -1005,7 +1003,7 @@ public final class TripSession {
         return d;
     }
 
-    public static boolean isParkGraceScheduled() { return parkGraceRunnable != null; }
+    public static boolean isParkGraceScheduled() { return parkGraceRunnable.get() != null; }
 
     public static void setTripStateForTesting(boolean active, long startMsVal, double startOdoVal,
                                               long drivingDurationVal, long startSampleIdVal) {
@@ -1028,7 +1026,7 @@ public final class TripSession {
     }
 
     public static void resetForTesting() {
-        waiting = null;
+        waiting.set(null);
         store = DB_STORE;
         resetTripState();
         wasParked = true;

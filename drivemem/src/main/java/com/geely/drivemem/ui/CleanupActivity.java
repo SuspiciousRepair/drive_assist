@@ -177,7 +177,7 @@ public class CleanupActivity extends Activity {
             Intent i = new Intent(HELPER_CLEANUP)
                 .setClassName(HELPER_PKG, "com.geely.modehelper.CleanupReceiver")
                 .putExtra("close_adb", closeAdb);
-            sendBroadcast(i);
+            sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(this, i));
             // modehelper now does the rest and uninstalls both apps. This
             // screen disappears with Drive Assist; nothing more to do here.
         } catch (Throwable t) {

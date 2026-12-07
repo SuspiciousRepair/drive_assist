@@ -368,13 +368,16 @@ public final class ValetSession {
             java.io.File base = c.getExternalFilesDir(null);
             if (base == null) return;
             java.io.File dir = new java.io.File(base, "dashcam");
-            if (!dir.exists()) dir.mkdirs();
+            if (!dir.exists() && !dir.mkdirs()) return;
             java.io.File marker = new java.io.File(base, VALET_MARKER);
             if (active) {
-                try (java.io.FileWriter writer = new java.io.FileWriter(marker, false)) {
+                try (java.io.Writer writer = new java.io.OutputStreamWriter(
+                        new java.io.FileOutputStream(marker, false), java.nio.charset.StandardCharsets.UTF_8)) {
                     writer.write(String.valueOf(rowId));
                 }
-            } else if (marker.exists()) marker.delete();
+            } else if (marker.exists() && !marker.delete()) {
+                android.util.Log.w(TAG, "valet: could not delete dashcam marker");
+            }
         } catch (Throwable ignored) { }
     }
     private ValetSession() {}

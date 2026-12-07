@@ -51,7 +51,7 @@ public final class ClipExport {
 
     /** Copies on its own thread. */
     public static void toUsb(Context ctx, List<Clips.Clip> clips, Callback cb) {
-        new Thread(() -> cb.onDone(run(clips), playable(clips)), "clip-export").start();
+        AppExecutors.runIo(() -> cb.onDone(run(clips), playable(clips)));
     }
 
     private static Result run(List<Clips.Clip> clips) {

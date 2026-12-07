@@ -11,7 +11,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.geely.drivemem.R;
-import com.geely.drivemem.util.Prefs;
 import com.geely.drivemem.util.SecurityLock;
 import com.geely.drivemem.util.Style;
 

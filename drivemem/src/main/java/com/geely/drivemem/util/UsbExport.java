@@ -1,7 +1,6 @@
 package com.geely.drivemem.util;
 
 import com.geely.drivemem.car.CarAccess;
-import com.geely.drivemem.car.CarActor;
 
 import android.util.Log;
 
@@ -46,7 +45,7 @@ public final class UsbExport {
     // thread; cb fires on THAT thread, same convention CarActor's callbacks
     // already use — a caller that needs the UI thread posts there itself.
     public static void exportFiles(Callback cb, File... files) {
-        new Thread(() -> exportNow(cb, files), "usb-export").start();
+        AppExecutors.runIo(() -> exportNow(cb, files));
     }
 
     // Same as exportFiles, on the CALLER's thread — for a caller that is
@@ -125,7 +124,7 @@ public final class UsbExport {
             if (dst.exists() && !dst.delete()) throw new java.io.IOException("delete " + dst);
             if (!part.renameTo(dst)) throw new java.io.IOException("rename " + part);
         } catch (Exception e) {
-            part.delete();
+            FileOps.deleteQuietly(part);
             throw e;
         }
     }

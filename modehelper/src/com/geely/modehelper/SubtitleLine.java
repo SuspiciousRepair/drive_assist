@@ -45,8 +45,13 @@ final class SubtitleLine {
     }
 
     static String gear(int g) {
-        switch (g) { case 1: return "N"; case 2: return "R"; case 4: return "P"; case 8: return "D"; }
-        return "g" + g;
+        switch (g) {
+            case 1: return "N";
+            case 2: return "R";
+            case 4: return "P";
+            case 8: return "D";
+            default: return "g" + g;
+        }
     }
 
     /** No frame for this long: the picture has stopped. */

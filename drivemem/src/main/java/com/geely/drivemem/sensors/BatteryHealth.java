@@ -90,8 +90,9 @@ public final class BatteryHealth {
                 db.insert("battery_health_reading", null, v);
                 SyncJournal.recordUpsert(db, SyncJournal.COL_HEALTH_READING, uid, now);
             });
-        } catch (Exception ignored) {
+        } catch (Exception e) {
             // Best-effort SoH logging must never interrupt car reads.
+            android.util.Log.w(com.geely.drivemem.car.CarAccess.TAG, "battery health store failed: " + e);
         }
     }
 

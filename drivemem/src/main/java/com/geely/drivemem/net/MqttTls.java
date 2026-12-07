@@ -58,7 +58,7 @@ public final class MqttTls {
     // true if the address requires TLS (and therefore the SSLSocketFactory)
     public static boolean isTls(String uri) {
         if (uri == null) return false;
-        String u = uri.trim().toLowerCase();
+        String u = uri.trim().toLowerCase(java.util.Locale.ROOT);
         return u.startsWith("ssl://") || u.startsWith("wss://") || u.startsWith("tls://");
     }
 

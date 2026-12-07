@@ -54,6 +54,11 @@ final class ChargeDetailChartView extends View {
     private final float lineW, thinW;
 
     private final String lblPower, lblBat, lblOut, lblSoc;
+    private final int[] legendTempColors = {
+        TempRangeView.colorFor(20f), TempRangeView.colorFor(30f), TempRangeView.colorFor(40f)
+    };
+    private LinearGradient cachedLegendShade;
+    private float cachedLegendX = Float.NaN, cachedLegendY = Float.NaN;
 
     ChargeDetailChartView(Context c) {
         super(c);
@@ -195,9 +200,14 @@ final class ChargeDetailChartView extends View {
             if (ChargeDetail.range(batT) != null) {
                 // Its legend line runs green to red: the line's colour is its value.
                 float ly0 = mid.top - capY - Style.dp(ctx, 6);
-                shade = new LinearGradient(cx, ly0, cx + Style.dp(ctx, 30), ly0,
-                    new int[]{TempRangeView.colorFor(20f), TempRangeView.colorFor(30f), TempRangeView.colorFor(40f)},
-                    null, Shader.TileMode.CLAMP);
+                if (cachedLegendShade == null || Float.compare(cachedLegendX, cx) != 0
+                        || Float.compare(cachedLegendY, ly0) != 0) {
+                    cachedLegendShade = new LinearGradient(cx, ly0, cx + Style.dp(ctx, 30), ly0,
+                        legendTempColors, null, Shader.TileMode.CLAMP);
+                    cachedLegendX = cx;
+                    cachedLegendY = ly0;
+                }
+                shade = cachedLegendShade;
                 cx = legend(c, cx, mid.top - capY, Style.TEXT, lineW, lblBat);
                 shade = null;
             }

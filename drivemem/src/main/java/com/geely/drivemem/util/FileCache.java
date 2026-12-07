@@ -12,7 +12,6 @@ final class FileCache {
         File[] all = dir.listFiles();
         if (all == null || all.length <= max) return;
         java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-        for (int i = max; i < all.length; i++) //noinspection ResultOfMethodCallIgnored
-            all[i].delete();
+        for (int i = max; i < all.length; i++) FileOps.deleteQuietly(all[i]);
     }
 }

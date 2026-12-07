@@ -3,10 +3,7 @@ package com.geely.drivemem.util;
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.car.CarDataHub;
-import com.geely.drivemem.controls.TurboMode;
-import com.geely.drivemem.hvac.ComfortRuler;
 import com.geely.drivemem.hvac.EffortTable;
-import com.geely.drivemem.net.MqttReporter;
 import com.geely.drivemem.state.ChargeSession;
 
 import android.content.Context;

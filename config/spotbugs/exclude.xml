@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FindBugsFilter>
-    <!-- Exclude generated Android classes -->
+    <!-- Exclude generated Android classes and vendored third-party code -->
     <Match>
         <Class name="~com\.geely\.drivemem\.R(\$.*)?" />
     </Match>
@@ -10,14 +10,51 @@
     <Match>
         <Class name="~.*\.Manifest(\$.*)?" />
     </Match>
+    <Match>
+        <Package name="io.nayuki.qrcodegen" />
+    </Match>
 
     <!-- Exclude intentional singleton / context caches in Android automotive apps -->
     <Match>
         <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD" />
     </Match>
 
-    <!-- Exclude representation exposure warnings for standard Android data models and caches -->
+    <!-- Exclude representation exposure warnings for standard Android data models and singletons -->
     <Match>
-        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2" />
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2,EI_EXPOSE_STATIC_REP2,MS_EXPOSE_REP" />
+    </Match>
+
+    <!-- Intentional public theme palette / DTO fields and internal constant lookup tables -->
+    <Match>
+        <Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE,MS_CANNOT_BE_FINAL,MS_MUTABLE_ARRAY,MS_PKGPROTECT" />
+    </Match>
+
+    <!-- Intentional tri-state Boolean (true / false / null=unknown) for VHAL and sensor reads -->
+    <Match>
+        <Bug pattern="NP_BOOLEAN_RETURN_NULL" />
+    </Match>
+
+    <!-- Intentional test-injectable constructors and non-synchronized volatile singleton peek -->
+    <Match>
+        <Class name="~com\.geely\.drivemem\.(car\.CarActor|controls\.Purge)" />
+        <Bug pattern="SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR,SING_SINGLETON_GETTER_NOT_SYNCHRONIZED" />
+    </Match>
+
+    <!-- Fixed automotive head-unit USB mount paths (/storage, /mnt) -->
+    <Match>
+        <Class name="~com\.geely\.drivemem\.(net\.CertImporter|util\.UsbExport)" />
+        <Bug pattern="DMI_HARDCODED_ABSOLUTE_FILENAME" />
+    </Match>
+
+    <!-- Deterministic fixed-seed star field in VaporArtView constructor (used in loop) -->
+    <Match>
+        <Class name="com.geely.drivemem.art.VaporArtView" />
+        <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE" />
+    </Match>
+
+    <!-- Data-model fields retained for future UI / sync inspection -->
+    <Match>
+        <Class name="~com\.geely\.drivemem\.(art\.ArtView|sensors\.ChargePeriodSummary|state\.ParkingCost\$Row|state\.TollTracker\$BoothRow)" />
+        <Bug pattern="URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD" />
     </Match>
 </FindBugsFilter>

@@ -200,6 +200,19 @@
                 <action android:name="com.geely.modehelper.SENSOR_WAKE" />
             </intent-filter>
         </receiver>
+        <!-- ADB/shell-only admin receiver for documented `adb shell am broadcast`
+             commands. Protected by DUMP so ordinary apps cannot reach it while
+             Drive Assist uses the CallerProof-verified receivers above. -->
+        <receiver android:name=".ShellCommandReceiver" android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.geely.modehelper.SET_ADB" />
+                <action android:name="com.geely.modehelper.SET_ADB_ALWAYS" />
+                <action android:name="com.geely.modehelper.SET_TRUSTED_WIFI" />
+                <action android:name="com.geely.modehelper.DASHCAM" />
+                <action android:name="com.geely.modehelper.INSTALL_APK" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".CleanupReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="com.geely.modehelper.CLEANUP" />

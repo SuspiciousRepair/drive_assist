@@ -1,10 +1,5 @@
 package com.geely.drivemem.ui;
 
-import com.geely.drivemem.state.CarState;
-import com.geely.drivemem.state.ChargeSession;
-import com.geely.drivemem.state.GateState;
-import com.geely.drivemem.state.TripSession;
-import com.geely.drivemem.state.ValetSession;
 
 /**
  * Pure-function visibility rules for comfort activity cards.

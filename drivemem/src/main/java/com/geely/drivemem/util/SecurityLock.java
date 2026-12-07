@@ -793,10 +793,12 @@ public final class SecurityLock {
         return sb.toString();
     }
 
+    private static final SecureRandom PIN_RNG = new SecureRandom();
+
     /** Returns {saltHex, hashHex} using salted PBKDF2-HMAC-SHA256. */
     public static String[] hashPin(String pin) {
         byte[] salt = new byte[SALT_BYTES];
-        new SecureRandom().nextBytes(salt);
+        PIN_RNG.nextBytes(salt);
         byte[] hash = derive(pin, salt);
         return new String[]{toHex(salt), toHex(hash)};
     }

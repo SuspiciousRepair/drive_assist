@@ -32,7 +32,11 @@ public class SensorWakeReceiver extends BroadcastReceiver {
     private static long lastMs;
 
     @Override public void onReceive(Context ctx, Intent i) {
-        if (!ACTION.equals(i.getAction())) return;
+        if (i == null || !ACTION.equals(i.getAction())) return;
+        if (!CallerProof.fromDriveAssist(i)) {
+            Log.w(TAG, "sensor wake: ignored unauthenticated broadcast");
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         long now = SystemClock.elapsedRealtime();
         synchronized (LOCK) {

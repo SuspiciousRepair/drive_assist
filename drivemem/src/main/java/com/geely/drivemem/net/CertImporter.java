@@ -339,8 +339,7 @@ public final class CertImporter {
                 } finally {
                     fos.close();
                 }
-                out.setReadable(true, true);
-                out.setWritable(true, true);
+                com.geely.drivemem.util.FileOps.restrictOwnerOnly(out);
 
                 CertInfo info = new CertInfo("client", firstX509.getSubjectX500Principal().getName(),
                         firstX509.getIssuerX500Principal().getName(),
@@ -355,8 +354,7 @@ public final class CertImporter {
                 } finally {
                     fos.close();
                 }
-                out.setReadable(true, true);
-                out.setWritable(true, true);
+                com.geely.drivemem.util.FileOps.restrictOwnerOnly(out);
 
                 CertInfo info = new CertInfo("custom_ca", firstX509.getSubjectX500Principal().getName(),
                         firstX509.getIssuerX500Principal().getName(),
@@ -415,8 +413,7 @@ public final class CertImporter {
                 } finally {
                     fos.close();
                 }
-                out.setReadable(true, true);
-                out.setWritable(true, true);
+                com.geely.drivemem.util.FileOps.restrictOwnerOnly(out);
 
                 X509Certificate x = (chain != null && chain.length > 0 && chain[0] instanceof X509Certificate)
                         ? (X509Certificate) chain[0] : null;
@@ -449,8 +446,7 @@ public final class CertImporter {
                 } finally {
                     fos.close();
                 }
-                out.setReadable(true, true);
-                out.setWritable(true, true);
+                com.geely.drivemem.util.FileOps.restrictOwnerOnly(out);
 
                 X509Certificate x = (certList.get(0) instanceof X509Certificate)
                         ? (X509Certificate) certList.get(0) : null;
@@ -576,7 +572,7 @@ public final class CertImporter {
     /** Downloads certificate data from a given HTTP/HTTPS URL asynchronously. */
     public static void fetchUrl(String urlStr, FetchCallback cb) {
         Handler main = new Handler(Looper.getMainLooper());
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runNet(() -> {
             InputStream in = null;
             try {
                 URL url = new URL(urlStr.trim());
@@ -610,7 +606,7 @@ public final class CertImporter {
             } finally {
                 if (in != null) { try { in.close(); } catch (Throwable ignored) {} }
             }
-        }, "cert-fetch").start();
+        });
     }
 
     /**
@@ -619,7 +615,7 @@ public final class CertImporter {
      */
     public static void testTls(Context ctx, String targetUri, TlsCallback cb) {
         Handler main = new Handler(Looper.getMainLooper());
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runNet(() -> {
             Socket socket = null;
             SSLSocket sslSocket = null;
             try {
@@ -631,7 +627,7 @@ public final class CertImporter {
                 String[] candidates = targetUri.trim().split("[,\\s\n]+");
                 String chosen = candidates[0].trim();
                 for (String cand : candidates) {
-                    String c = cand.trim().toLowerCase();
+                    String c = cand.trim().toLowerCase(java.util.Locale.ROOT);
                     if (c.startsWith("ssl://") || c.startsWith("tls://") || c.startsWith("wss://")
                             || c.endsWith(":8883") || c.endsWith(":8884") || c.contains(":8883") || c.contains(":8884")) {
                         chosen = cand.trim();
@@ -728,7 +724,7 @@ public final class CertImporter {
                 if (sslSocket != null) { try { sslSocket.close(); } catch (Throwable ignored) {} }
                 if (socket != null) { try { socket.close(); } catch (Throwable ignored) {} }
             }
-        }, "tls-test").start();
+        });
     }
 
     public static byte[] readFileBytes(File f) throws Exception {

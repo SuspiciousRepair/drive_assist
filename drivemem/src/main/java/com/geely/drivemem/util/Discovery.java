@@ -2,7 +2,6 @@ package com.geely.drivemem.util;
 
 import com.geely.drivemem.car.CarAccess;
 
-import android.content.Context;
 import android.util.Log;
 
 import java.util.ArrayList;

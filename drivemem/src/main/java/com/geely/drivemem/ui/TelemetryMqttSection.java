@@ -374,6 +374,7 @@ public final class TelemetryMqttSection extends LinearLayout {
                     case 1: promptUrlImport(); break;
                     case 2: launchStoragePicker(); break;
                     case 3: promptPasteImport(); break;
+                    default: break;
                 }
             })
             .setNegativeButton(android.R.string.cancel, null)
@@ -381,7 +382,7 @@ public final class TelemetryMqttSection extends LinearLayout {
     }
 
     private void importFromUsb() {
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             List<File> files = CertImporter.scanUsbForCerts();
             activity.runOnUiThread(() -> {
                 if (files.isEmpty()) {
@@ -414,7 +415,7 @@ public final class TelemetryMqttSection extends LinearLayout {
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
             });
-        }).start();
+        });
     }
 
     private void promptUrlImport() {
@@ -427,7 +428,7 @@ public final class TelemetryMqttSection extends LinearLayout {
             .setPositiveButton("Baixar", (dialog, which) -> {
                 String url = input.getText().toString().trim();
                 if (url.isEmpty()) return;
-                new Thread(() -> {
+                com.geely.drivemem.util.AppExecutors.runNet(() -> {
                     try {
                         InputStream is = new java.net.URL(url).openStream();
                         byte[] bytes = CertImporter.readStreamBytes(is);
@@ -435,7 +436,7 @@ public final class TelemetryMqttSection extends LinearLayout {
                     } catch (Throwable t) {
                         activity.runOnUiThread(() -> showErrorDialog("Erro ao baixar: " + t.getMessage()));
                     }
-                }).start();
+                });
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -478,7 +479,7 @@ public final class TelemetryMqttSection extends LinearLayout {
     }
 
     private void tryImportBytes(final byte[] bytes, String password) {
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             try {
                 CertImporter.ImportResult res = CertImporter.importData(activity, bytes, password);
                 activity.runOnUiThread(() -> {
@@ -505,7 +506,7 @@ public final class TelemetryMqttSection extends LinearLayout {
             } catch (Throwable t) {
                 activity.runOnUiThread(() -> showErrorDialog("Erro na importação: " + t.getMessage()));
             }
-        }).start();
+        });
     }
 
     private void promptPasswordDialog(byte[] bytes) {
@@ -687,7 +688,8 @@ public final class TelemetryMqttSection extends LinearLayout {
     private void saveAll(boolean enable) {
         int iv = Prefs.getTeleIntervalS(activity);
         if (fInterval != null && fInterval.getText() != null) {
-            try { iv = Integer.parseInt(fInterval.getText().toString().trim()); } catch (Exception ignored) {}
+            try { iv = Integer.parseInt(fInterval.getText().toString().trim()); }
+            catch (NumberFormatException ignored) { /* keep previous valid interval */ }
             iv = Math.max(5, iv);
         }
 

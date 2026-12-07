@@ -187,7 +187,7 @@ public class Updater {
     }
 
     public static void check(final Context ctx, final String url, final String targetPkg, final CheckCallback cb) {
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runNet(() -> {
             try {
                 String u = resolveUrl(ctx, url);
                 if (!u.startsWith("https://")) {
@@ -282,7 +282,7 @@ public class Updater {
                         }
                     }
                 } finally {
-                    if (checkApk.exists()) checkApk.delete();
+                    com.geely.drivemem.util.FileOps.deleteQuietly(checkApk);
                 }
 
                 if (cb != null) {
@@ -292,7 +292,7 @@ public class Updater {
                 Log.w(TAG, "check error: " + t);
                 if (cb != null) cb.onError(t.getMessage() != null ? t.getMessage() : String.valueOf(t));
             }
-        }, "update-checker").start();
+        });
     }
 
     private static String fetchChangelog(Context ctx, String updateUrl) {
@@ -320,8 +320,9 @@ public class Updater {
     }
 
     private static String httpGetText(String urlStr) {
+        HttpURLConnection conn = null;
         try {
-            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(6000);
             conn.setRequestProperty("User-Agent", "Drive Assist");
@@ -334,7 +335,11 @@ public class Updater {
                     return sb.toString().trim();
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(TAG, "httpGetText failed: " + t);
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
         return null;
     }
 
@@ -350,13 +355,16 @@ public class Updater {
                     return sb.toString().trim();
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(TAG, "readZipAsset failed: " + t);
+        }
         return null;
     }
 
     private static boolean downloadFile(String urlStr, File out, int timeoutMs) {
+        HttpURLConnection c = null;
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+            c = (HttpURLConnection) new URL(urlStr).openConnection();
             c.setConnectTimeout(timeoutMs);
             c.setReadTimeout(timeoutMs);
             c.setRequestProperty("User-Agent", "Drive Assist");
@@ -367,7 +375,10 @@ public class Updater {
             }
             return true;
         } catch (Throwable t) {
+            Log.w(TAG, "downloadFile failed: " + t);
             return false;
+        } finally {
+            if (c != null) c.disconnect();
         }
     }
 
@@ -492,7 +503,7 @@ public class Updater {
 
     private static void startUpdate(final Context ctx, final String url, final String targetPkg,
                                     final boolean force, final Progress p) {
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runNet(() -> {
             try {
                 String u = (url == null) ? "" : url.trim();
                 if (u.isEmpty() || u.equalsIgnoreCase("go")) {
@@ -534,7 +545,7 @@ public class Updater {
                     Intent i = new Intent(HELPER_INSTALL).setPackage(HELPER_PKG);
                     i.putExtra("url", u);
                     if (force) i.putExtra("force", force);
-                    ctx.sendBroadcast(i);
+                    ctx.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(ctx, i));
                     return;
                 }
                 p.step("sem helper — tentando root");
@@ -573,11 +584,11 @@ public class Updater {
                 String res = readAll(pr.getInputStream()) + " " + readAll(pr.getErrorStream());
                 pr.waitFor();
                 Log.i(TAG, "update pm install: " + res);
-                boolean ok = res.toLowerCase().contains("success");
+                boolean ok = res.toLowerCase(java.util.Locale.ROOT).contains("success");
                 if (ok) Prefs.setUpdateLastUrl(ctx, u);
                 p.step(ok ? "OK — atualizado" : "erro: " + res.trim());
             } catch (Throwable t) { Log.w(TAG, "update error: " + t); p.step("erro: " + t); }
-        }, "updater").start();
+        });
     }
 
     // SHA-256 of a file, in hex; null if it cannot be read

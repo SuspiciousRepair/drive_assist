@@ -181,7 +181,7 @@ public class AllRoutesActivity extends Activity {
 
         setContentView(root);
         updateDayBar();
-        new Thread(this::load, "all-routes").start();
+        com.geely.drivemem.util.AppExecutors.runIo(this::load);
     }
 
     private TextView navButton(String text, Runnable onClick) {
@@ -428,7 +428,7 @@ public class AllRoutesActivity extends Activity {
             String day = android.text.format.DateFormat.getMediumDateFormat(AllRoutesActivity.this)
                 .format(new Date(s.startMs));
             t.setText(day + "  " + SessionText.clock(s.startMs) + " – " + SessionText.clock(s.endMs)
-                + String.format(Locale.US, "\n%.1f km", s.distanceKm));
+                + "\n" + String.format(Locale.US, "%.1f km", s.distanceKm));
             boolean on = trip == selected;
             t.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
             t.setTextColor(on ? Style.onFill(Style.CARD_ON) : Style.TEXT);
