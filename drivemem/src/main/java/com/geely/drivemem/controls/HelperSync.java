@@ -150,7 +150,7 @@ public final class HelperSync {
     private static Intent base() { return new Intent(SET_MODE).setPackage(Updater.HELPER_PKG); }
 
     private static void send(Context ctx, Intent i) {
-        try { ctx.sendBroadcast(i); }
+        try { ctx.sendBroadcast(HelperProof.attach(ctx, i)); }
         catch (Throwable t) { Log.w(CarAccess.TAG, "helper sync: " + t); }
     }
 }

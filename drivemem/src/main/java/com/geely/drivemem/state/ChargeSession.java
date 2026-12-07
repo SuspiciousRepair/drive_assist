@@ -8,11 +8,6 @@ import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
 import com.geely.drivemem.car.SyncJournal;
 import com.geely.drivemem.car.SyncUids;
-import com.geely.drivemem.controls.TurboMode;
-import com.geely.drivemem.services.TelemetryService;
-import com.geely.drivemem.util.Clips;
-import com.geely.drivemem.util.DbMigration;
-import com.geely.drivemem.util.Diagnostics;
 
 import android.content.Context;
 import android.content.SharedPreferences; // pii: allow (17-char identifier, not a VIN)
@@ -265,7 +260,8 @@ public final class ChargeSession {
     private static volatile long currentSessionRowId = -1;
     private static volatile String currentSessionUid = null;
     private static volatile Double currentCost = null;
-    private static Runnable chargeGraceRunnable = null;
+    private static final java.util.concurrent.atomic.AtomicReference<Runnable> chargeGraceRunnable =
+        new java.util.concurrent.atomic.AtomicReference<>();
 
     private ChargeSession() {}
 
@@ -286,7 +282,7 @@ public final class ChargeSession {
     public static boolean isCharging() { return wasCharging; }
     public static boolean isSessionActive() { return sessionActive; }
     public static boolean isCurrentFlowing() { return wasCharging; }
-    public static boolean isChargeGraceScheduled() { return chargeGraceRunnable != null; }
+    public static boolean isChargeGraceScheduled() { return chargeGraceRunnable.get() != null; }
     public static long activeRowId() { return currentSessionRowId; }
     public static int currentSocStart() { return socStart; }
     /** The odometer (km) when the open charge began, -1 when unknown. */
@@ -342,7 +338,7 @@ public final class ChargeSession {
     public static String debugState() {
         return "sessionActive=" + sessionActive
             + " wasCharging=" + wasCharging
-            + " inGrace=" + (chargeGraceRunnable != null)
+            + " inGrace=" + (chargeGraceRunnable.get() != null)
             + " startWallMs=" + startWallMs
             + " socStart=" + socStart + " socEnd=" + socEnd
             + " whAccum=" + String.format(Locale.US, "%.3f", whAccum)
@@ -351,7 +347,7 @@ public final class ChargeSession {
 
     public static void onParkExit(Context ctx) {
         CarActor.assertCarThread();
-        if (chargeGraceRunnable != null || (sessionActive && !wasCharging)) {
+        if (chargeGraceRunnable.get() != null || (sessionActive && !wasCharging)) {
             Log.i(TAG, "chargesession: car shifted out of Park during pause — finalizing session immediately");
             finalizeGracePeriod(ctx);
         } else if (sessionActive && wasCharging) {
@@ -382,11 +378,11 @@ public final class ChargeSession {
         if (charging == wasCharging) return;   // no edge, nothing to do
         if (charging) {
             // 0 -> 1
-            if (chargeGraceRunnable != null || (sessionActive && currentSessionRowId > 0)) {
-                if (chargeGraceRunnable != null && ctx != null) {
-                    CarActor.get(ctx).cancelOnCarThread(chargeGraceRunnable);
+            Runnable prevGrace = chargeGraceRunnable.getAndSet(null);
+            if (prevGrace != null || (sessionActive && currentSessionRowId > 0)) {
+                if (prevGrace != null && ctx != null) {
+                    CarActor.get(ctx).cancelOnCarThread(prevGrace);
                 }
-                chargeGraceRunnable = null;
                 pauseWallMs = 0;
                 lastSampleMonoMs = nowMonoMs;
                 wasCharging = true;
@@ -447,12 +443,13 @@ public final class ChargeSession {
                 commitOrUpdateSession(ctx, pauseWallMs);
             }
 
-            if (chargeGraceRunnable != null && ctx != null) {
-                CarActor.get(ctx).cancelOnCarThread(chargeGraceRunnable);
+            Runnable nextGrace = () -> finalizeGracePeriod(ctx);
+            Runnable prevGrace = chargeGraceRunnable.getAndSet(nextGrace);
+            if (prevGrace != null && ctx != null) {
+                CarActor.get(ctx).cancelOnCarThread(prevGrace);
             }
-            chargeGraceRunnable = () -> finalizeGracePeriod(ctx);
             if (ctx != null) {
-                CarActor.get(ctx).runOnCarThreadDelayed(chargeGraceRunnable, CHARGE_GRACE_PERIOD_MS);
+                CarActor.get(ctx).runOnCarThreadDelayed(nextGrace, CHARGE_GRACE_PERIOD_MS);
                 persistOpenSession(ctx);
             }
             Log.i(TAG, "chargesession: charge stopped, 180s grace period started");
@@ -468,10 +465,10 @@ public final class ChargeSession {
             && isQualified(whAccum / 1000.0, Math.max(0, endWallMs - startWallMs));
         Log.i(TAG, "chargesession: full for " + FULL_TAIL_MS / 60_000 + " min, charge ends at "
             + FMT.get().format(new Date(endWallMs)) + (keep ? "" : " (dropped: began full)"));
-        if (chargeGraceRunnable != null && ctx != null) {
-            CarActor.get(ctx).cancelOnCarThread(chargeGraceRunnable);
+        Runnable prevGrace = chargeGraceRunnable.getAndSet(null);
+        if (prevGrace != null && ctx != null) {
+            CarActor.get(ctx).cancelOnCarThread(prevGrace);
         }
-        chargeGraceRunnable = null;
         wasCharging = false;
         pauseWallMs = endWallMs;
         if (keep) {
@@ -618,9 +615,9 @@ public final class ChargeSession {
 
     public static void finalizeGracePeriod(Context ctx) {
         CarActor.assertCarThread();
-        if (chargeGraceRunnable != null) {
-            if (ctx != null) CarActor.get(ctx).cancelOnCarThread(chargeGraceRunnable);
-            chargeGraceRunnable = null;
+        Runnable prevGrace = chargeGraceRunnable.getAndSet(null);
+        if (prevGrace != null && ctx != null) {
+            CarActor.get(ctx).cancelOnCarThread(prevGrace);
         }
 
         if (!sessionActive) return;
@@ -665,7 +662,7 @@ public final class ChargeSession {
     private static void resetSessionState() {
         sessionActive = false;
         wasCharging = false;
-        chargeGraceRunnable = null;
+        chargeGraceRunnable.set(null);
         startWallMs = 0;
         pauseWallMs = 0;
         lastSampleMonoMs = 0;
@@ -814,7 +811,8 @@ public final class ChargeSession {
         if (!f.exists()) return;
         java.io.BufferedReader r = null;
         try {
-            r = new java.io.BufferedReader(new java.io.FileReader(f));
+            r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8));
             String line;
             boolean first = true;
             while ((line = r.readLine()) != null) {
@@ -1039,16 +1037,17 @@ public final class ChargeSession {
         if (Boolean.TRUE.equals(cachedCharging)) {
             wasCharging = true;
             pauseWallMs = 0;
-            chargeGraceRunnable = null;
+            chargeGraceRunnable.set(null);
         } else {
             wasCharging = false;
             pauseWallMs = System.currentTimeMillis();
-            if (chargeGraceRunnable != null && ctx != null && actor != null) {
-                actor.cancelOnCarThread(chargeGraceRunnable);
+            Runnable nextGrace = () -> finalizeGracePeriod(ctx);
+            Runnable prevGrace = chargeGraceRunnable.getAndSet(nextGrace);
+            if (prevGrace != null && ctx != null && actor != null) {
+                actor.cancelOnCarThread(prevGrace);
             }
-            chargeGraceRunnable = () -> finalizeGracePeriod(ctx);
             if (ctx != null && actor != null) {
-                actor.runOnCarThreadDelayed(chargeGraceRunnable, CHARGE_GRACE_PERIOD_MS);
+                actor.runOnCarThreadDelayed(nextGrace, CHARGE_GRACE_PERIOD_MS);
             }
         }
 

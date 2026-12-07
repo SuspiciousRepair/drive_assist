@@ -278,8 +278,7 @@ public final class SpeedLimitHub {
             if (tk.equals(indexTile)) index = idx;
         } catch (Throwable t) {
             Log.w(TAG, "speed limit: bad tile file " + f.getName() + ": " + t);
-            //noinspection ResultOfMethodCallIgnored
-            f.delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(f);
             // A broken file (or one of an older format): get it again at
             // once, not at the next stop. Downloads still wait for Park.
             scheduleDownload(app);
@@ -353,13 +352,11 @@ public final class SpeedLimitHub {
             got[0].write(out);
         } catch (Throwable t) {
             Log.w(TAG, "speed limit: save " + tk + ": " + t);
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(tmp);
             return;
         }
         if (!tmp.renameTo(f)) {
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(tmp);
             return;
         }
         if (tk.equals(indexTile)) index = got[0];
@@ -372,8 +369,9 @@ public final class SpeedLimitHub {
         if (fs == null) return;
         long now = System.currentTimeMillis();
         for (File f : fs) {
-            //noinspection ResultOfMethodCallIgnored
-            if (f.isFile() && now - f.lastModified() > TILE_PRUNE_MS) f.delete();
+            if (f.isFile() && now - f.lastModified() > TILE_PRUNE_MS) {
+                com.geely.drivemem.util.FileOps.deleteQuietly(f);
+            }
         }
     }
 }

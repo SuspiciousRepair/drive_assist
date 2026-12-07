@@ -434,7 +434,8 @@ public final class ImuHub {
         awaitingWakeMs = upMs;
         try {
             c.sendOrderedBroadcast(
-                new android.content.Intent(HELPER_WAKE).setPackage(com.geely.drivemem.net.Updater.HELPER_PKG),
+                com.geely.drivemem.controls.HelperProof.attach(c,
+                    new android.content.Intent(HELPER_WAKE).setPackage(com.geely.drivemem.net.Updater.HELPER_PKG)),
                 null, back, h, android.app.Activity.RESULT_CANCELED, null, null);
         } catch (Throwable t) {
             awaitingWakeMs = 0L;

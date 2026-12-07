@@ -2,8 +2,10 @@ package com.geely.modehelper;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /** WebVTT subtitle generator for dashcam video. See docs/DASHCAM.md for context.
@@ -15,7 +17,7 @@ public final class Vtt {
     private boolean closed;
 
     public Vtt(File f) throws IOException {
-        w = new BufferedWriter(new FileWriter(f));
+        w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8));
         w.write("WEBVTT\n\n");
     }
 

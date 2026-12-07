@@ -3,7 +3,6 @@ package com.geely.drivemem.services;
 import com.geely.drivemem.R;
 
 import com.geely.drivemem.util.Beat;
-import com.geely.drivemem.util.Style;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

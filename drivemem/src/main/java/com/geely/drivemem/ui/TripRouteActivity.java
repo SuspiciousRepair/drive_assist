@@ -230,7 +230,7 @@ public class TripRouteActivity extends Activity {
         setContentView(root);
 
         final long tripId = getIntent().getLongExtra(EXTRA_TRIP_ID, -1);
-        new Thread(() -> load(tripId, startMs, endMs), "trip-route").start();
+        com.geely.drivemem.util.AppExecutors.runIo(() -> load(tripId, startMs, endMs));
     }
 
     // Speed colour key, one chip per speed bucket: the stats page's buckets
@@ -964,7 +964,7 @@ public class TripRouteActivity extends Activity {
         final long tripId = getIntent().getLongExtra(EXTRA_TRIP_ID, -1);
         final long startMs = getIntent().getLongExtra(EXTRA_START_MS, 0);
         final long endMs = getIntent().getLongExtra(EXTRA_END_MS, 0);
-        new Thread(() -> load(tripId, startMs, endMs), "trip-route-reload").start();
+        com.geely.drivemem.util.AppExecutors.runIo(() -> load(tripId, startMs, endMs));
     }
 
     /** A quiet action line ("+ Add toll"), a full-width 48 dp touch target. */
@@ -1288,11 +1288,11 @@ public class TripRouteActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.addView(speedPart(avg, R.string.route_stat_speed_avg));
-        View top_ = speedPart(top, R.string.route_stat_speed_top);
+        View topView = speedPart(top, R.string.route_stat_speed_top);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.leftMargin = Style.dp(this, 48);
-        row.addView(top_, lp);
+        row.addView(topView, lp);
         block.addView(row);
         block.setOnClickListener(v -> InfoDialog.show(this,
             getString(R.string.route_stat_speed), getString(R.string.route_stat_speed_info)));

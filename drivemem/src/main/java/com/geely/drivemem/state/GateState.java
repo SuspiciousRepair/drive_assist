@@ -1,8 +1,5 @@
 package com.geely.drivemem.state;
 
-import com.geely.drivemem.net.MqttReporter;
-import com.geely.drivemem.services.TelemetryService;
-import com.geely.drivemem.ui.ComfortActivity;
 
 /** Gate control state, bridging Home Assistant and the UI.
  * HA owns proximity/availability decisions; the UI shows a button and sends

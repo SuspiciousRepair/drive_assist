@@ -2,7 +2,6 @@ package com.geely.drivemem.ui;
 
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.car.Telemetry;
 
 import android.app.Activity;
 import android.os.Bundle;

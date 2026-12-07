@@ -62,7 +62,7 @@ public final class CsvExport {
      * thread, as in UsbExport, with the files copied in both folders. */
     public static void exportToUsb(Context ctx, UsbExport.Callback cb) {
         Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        AppExecutors.runIo(() -> {
             File[] csv = new File[0];
             try {
                 csv = write(app);
@@ -104,7 +104,7 @@ public final class CsvExport {
                 }
             }
             if (cb != null) cb.onDone(ok[0], drive[0], copied[0]);
-        }, "csv-export").start();
+        });
     }
 
     /** Fast USB export for the Car Diary screen: writes drive_assist_diary.csv
@@ -112,7 +112,7 @@ public final class CsvExport {
      * referenced 5s incident clips to "Drive Assist/Diary Clips/". */
     public static void exportDiaryToUsb(Context ctx, List<CarDiary.Entry> entries, UsbExport.Callback cb) {
         Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        AppExecutors.runIo(() -> {
             File diaryCsv = null;
             List<CarDiary.Entry> list = entries != null ? entries : CarDiary.readEntries(app);
             final int[] copied = {0};
@@ -154,7 +154,7 @@ public final class CsvExport {
                 }
             }
             if (cb != null) cb.onDone(ok[0], drive[0], copied[0]);
-        }, "diary-usb-export").start();
+        });
     }
 
     /** The CSV files {charges, trips, diary}, in the app's cache dir (overwritten

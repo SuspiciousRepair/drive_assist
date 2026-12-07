@@ -3,7 +3,6 @@ package com.geely.drivemem.hvac;
 import com.geely.drivemem.car.CarAccess;
 import com.geely.drivemem.car.CarActor;
 import com.geely.drivemem.controls.DoorWindow;
-import com.geely.drivemem.ui.ComfortActivity;
 
 import android.content.Context;
 import android.os.Handler;
@@ -70,7 +69,7 @@ public final class ComfortHub {
      * is fixed now, so both are removed. */
     private static void dropOldRuler(Context app) {
         try {
-            new java.io.File(app.getFilesDir(), "comfort-table.json").delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(new java.io.File(app.getFilesDir(), "comfort-table.json"));
             android.content.SharedPreferences p = com.geely.drivemem.util.Prefs.file(app);
             if (p.contains("comfort_learn_book") || p.contains("comfort_learn_on")) {
                 p.edit().remove("comfort_learn_book").remove("comfort_learn_on").apply();

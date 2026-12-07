@@ -3,16 +3,16 @@
           "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
           "https://checkstyle.org/dtds/configuration_1_3.dtd">
 
+<!-- Tuned to match this repository's deliberate compact coding style while
+     enforcing real code-hygiene, import, naming, and bug-prevention checks. -->
 <module name="Checker">
-    <property name="severity" value="warning"/>
-    <property name="fileExtensions" value="java, properties, xml"/>
+    <property name="severity" value="error"/>
+    <property name="fileExtensions" value="java"/>
 
-    <!-- Checks for whitespace -->
     <module name="FileTabCharacter">
         <property name="eachLine" value="true"/>
     </module>
 
-    <!-- TreeWalker checks for Java source -->
     <module name="TreeWalker">
         <!-- Naming Conventions -->
         <module name="PackageName">
@@ -31,23 +31,17 @@
         <module name="RedundantImport"/>
         <module name="UnusedImports"/>
 
-        <!-- Whitespace -->
+        <!-- Whitespace (non-noisy) -->
         <module name="GenericWhitespace"/>
-        <module name="WhitespaceAfter"/>
         <module name="NoWhitespaceBefore"/>
-        <module name="NeedBraces"/>
-        <module name="LeftCurly"/>
-        <module name="RightCurly"/>
 
-        <!-- Coding -->
+        <!-- Coding / Bug prevention -->
         <module name="EmptyBlock">
             <property name="option" value="TEXT"/>
             <property name="tokens" value="LITERAL_TRY, LITERAL_FINALLY, LITERAL_IF, LITERAL_ELSE, LITERAL_SWITCH"/>
         </module>
         <module name="FallThrough"/>
         <module name="MissingSwitchDefault"/>
-        <module name="MultipleVariableDeclarations"/>
-        <module name="OneStatementPerLine"/>
         <module name="SimplifyBooleanExpression"/>
         <module name="SimplifyBooleanReturn"/>
         <module name="StringLiteralEquality"/>

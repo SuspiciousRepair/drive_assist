@@ -629,12 +629,12 @@ public final class TollMatcher {
     // ---- Pure geometry helpers ----
 
     public static double distanceM(double lat1, double lon1, double lat2, double lon2) {
-        double R = 6_371_000.0;
+        double earthRadiusM = 6_371_000.0;
         double p1 = Math.toRadians(lat1), p2 = Math.toRadians(lat2);
         double dp = Math.toRadians(lat2 - lat1), dl = Math.toRadians(lon2 - lon1);
         double a = Math.sin(dp / 2) * Math.sin(dp / 2)
             + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
-        return 2.0 * R * Math.asin(Math.min(1.0, Math.sqrt(a)));
+        return 2.0 * earthRadiusM * Math.asin(Math.min(1.0, Math.sqrt(a)));
     }
 
     public static double bearingDeg(double lat1, double lon1, double lat2, double lon2) {

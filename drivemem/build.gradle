@@ -20,13 +20,10 @@ def vCode = (System.currentTimeMillis() / 1000 / 60) as int
 // checkout with no commits yet.
 def gitSha = "nogit"
 try {
-    def out = new ByteArrayOutputStream()
-    exec {
-        commandLine "git", "rev-parse", "--short", "HEAD"
-        standardOutput = out
+    def sha = providers.exec {
+        commandLine("git", "rev-parse", "--short", "HEAD")
         ignoreExitValue = true
-    }
-    def sha = out.toString().trim()
+    }.standardOutput.asText.get().trim()
     if (sha) gitSha = sha
 } catch (Exception ignored) { }
 def vName = new Date().format("yyyyMMdd-HHmm") + "-" + gitSha
@@ -163,9 +160,9 @@ android {
         xmlReport true
         htmlReport true
         textReport true
-        xmlOutput file("${project.buildDir}/reports/lint-results.xml")
-        htmlOutput file("${project.buildDir}/reports/lint-results.html")
-        textOutput file("${project.buildDir}/reports/lint-results.txt")
+        xmlOutput layout.buildDirectory.file("reports/lint-results.xml").get().asFile
+        htmlOutput layout.buildDirectory.file("reports/lint-results.html").get().asFile
+        textOutput layout.buildDirectory.file("reports/lint-results.txt").get().asFile
 
         // Tuned for Android 9 / API 28 Automotive Head Unit
         disable 'ExpiredTargetSdkVersion', // Sideloaded automotive system app, not Google Play
@@ -216,30 +213,31 @@ configurations.checkstyle {
 
 checkstyle {
     toolVersion = '10.12.7'
-    ignoreFailures = true
+    ignoreFailures = false
     showViolations = true
 }
 
 tasks.register('checkstyle', Checkstyle) {
     group = 'verification'
-    description = 'Runs Checkstyle analysis on Java source code.'
+    description = 'Runs Checkstyle analysis on drivemem, modehelper, and installer Java sources.'
+    maxHeapSize = '1g'
     configFile = file("${rootProject.projectDir}/config/checkstyle/checkstyle.xml")
-    source 'src/main/java'
+    source 'src/main/java', "${rootProject.projectDir}/modehelper/src", "${rootProject.projectDir}/installer/src"
     include '**/*.java'
     exclude '**/gen/**', '**/R.java', '**/BuildConfig.java'
     exclude 'io/nayuki/**'   // vendored third-party code, kept unchanged
     classpath = files()
     reports {
         xml.required = true
-        xml.outputLocation = file("${project.buildDir}/reports/checkstyle/checkstyle.xml")
+        xml.outputLocation = layout.buildDirectory.file("reports/checkstyle/checkstyle.xml")
         html.required = true
-        html.outputLocation = file("${project.buildDir}/reports/checkstyle/checkstyle.html")
+        html.outputLocation = layout.buildDirectory.file("reports/checkstyle/checkstyle.html")
     }
 }
 
 // --- SpotBugs ---------------------------------------------------------------
 spotbugs {
-    ignoreFailures.set(true)
+    ignoreFailures.set(false)
     effort.set(com.github.spotbugs.snom.Effort.MAX)
     reportLevel.set(com.github.spotbugs.snom.Confidence.valueOf('MEDIUM'))
     excludeFilter.set(file("${rootProject.projectDir}/config/spotbugs/exclude.xml"))
@@ -249,11 +247,11 @@ tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
     reports {
         html {
             required.set(true)
-            outputLocation.set(file("${project.buildDir}/reports/spotbugs/spotbugs.html"))
+            outputLocation.set(layout.buildDirectory.file("reports/spotbugs/spotbugs.html"))
         }
         xml {
             required.set(true)
-            outputLocation.set(file("${project.buildDir}/reports/spotbugs/spotbugs.xml"))
+            outputLocation.set(layout.buildDirectory.file("reports/spotbugs/spotbugs.xml"))
         }
     }
 }
@@ -272,9 +270,9 @@ tasks.register('jacocoTestReport', JacocoReport) {
 
     reports {
         xml.required = true
-        xml.outputLocation = file("${project.buildDir}/reports/jacoco/test/jacocoTestReport.xml")
+        xml.outputLocation = layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml")
         html.required = true
-        html.outputLocation = file("${project.buildDir}/reports/jacoco/test/html")
+        html.outputLocation = layout.buildDirectory.dir("reports/jacoco/test/html")
     }
 
     def fileFilter = [
@@ -294,18 +292,21 @@ tasks.register('jacocoTestReport', JacocoReport) {
         '**/ui/**',
         '**/art/**',
         '**/services/**',
-        '**/controls/**'
+        '**/controls/**',
+        // Vendored third-party QR library, kept unchanged (also excluded from Checkstyle).
+        'io/nayuki/**'
     ]
 
+    def buildDirFile = layout.buildDirectory.get().asFile
     def javaClasses = fileTree(
-        dir: "${project.buildDir}/intermediates/javac/debug/compileDebugJavaWithJavac/classes",
+        dir: new File(buildDirFile, "intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
         excludes: fileFilter
     )
 
     sourceDirectories.setFrom(files(["${project.projectDir}/src/main/java"]))
     classDirectories.setFrom(files([javaClasses]))
     executionData.setFrom(fileTree(
-        dir: project.buildDir,
+        dir: buildDirFile,
         includes: [
             'outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec',
             'jacoco/testDebugUnitTest.exec'

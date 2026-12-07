@@ -189,7 +189,7 @@ public final class JoltFeedback {
         final String sens = event.sensitivity != null
             ? event.sensitivity : Prefs.getDiaryJoltSensitivity(app);
         final String v = verdict != null ? verdict : VERDICT_LABELED;
-        new Thread(() -> appendEventSync(file(app), event, v, sens), "jolt-fb").start();
+        com.geely.drivemem.util.AppExecutors.runIo(() -> appendEventSync(file(app), event, v, sens));
     }
 
     static synchronized void appendEventSync(File f, SensorEvent ev, String verdict, String sensitivity) {

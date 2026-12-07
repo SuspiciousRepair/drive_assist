@@ -5,7 +5,6 @@ import android.util.Log;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -105,7 +104,8 @@ final class ImuSummaryLog {
         // never mixes two layouts.
         if (file.exists() && file.length() > 0 && !HEADER.equals(firstLine(file))) rotate();
         boolean fresh = !file.exists() || file.length() == 0;
-        writer = new BufferedWriter(new FileWriter(file, true), 4096);
+        writer = new BufferedWriter(new java.io.OutputStreamWriter(
+                new java.io.FileOutputStream(file, true), java.nio.charset.StandardCharsets.UTF_8), 4096);
         bytes = fresh ? 0 : file.length();
         if (fresh) {
             writer.write(HEADER);
@@ -115,7 +115,8 @@ final class ImuSummaryLog {
     }
 
     private static String firstLine(File f) {
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
             return r.readLine();
         } catch (Throwable t) {
             return null;
@@ -126,8 +127,12 @@ final class ImuSummaryLog {
         closeQuietly();
         if (file == null) return;
         File prev = new File(file.getParentFile(), PREV_FILE);
-        if (prev.exists()) prev.delete();
-        file.renameTo(prev);
+        if (prev.exists() && !prev.delete()) {
+            Log.w(TAG, "imu: could not delete " + PREV_FILE);
+        }
+        if (!file.renameTo(prev)) {
+            Log.w(TAG, "imu: could not rotate summary log");
+        }
         bytes = 0;
         unflushed = 0;
     }

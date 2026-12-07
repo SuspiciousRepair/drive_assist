@@ -1,10 +1,7 @@
 package com.geely.drivemem.art;
 
-import com.geely.drivemem.car.CarAccess;
-import com.geely.drivemem.ui.ComfortActivity;
 
 import android.content.Context;
-import android.graphics.Canvas;
 import android.os.SystemClock;
 import android.view.View;
 

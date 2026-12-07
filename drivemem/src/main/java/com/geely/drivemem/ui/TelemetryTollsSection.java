@@ -36,11 +36,11 @@ final class TelemetryTollsSection extends LinearLayout {
         TextView mapSize = ConfigCards.hint(activity, "");
         mapSize.setTextSize(15);
 
-        Runnable refreshMapSize = () -> new Thread(() -> {
+        Runnable refreshMapSize = () -> com.geely.drivemem.util.AppExecutors.runIo(() -> {
             long b = TileCache.get(activity).diskBytes();
             String mb = String.format(java.util.Locale.getDefault(), "%.1f", b / (1024.0 * 1024.0));
             activity.runOnUiThread(() -> mapSize.setText(activity.getString(R.string.routes_map_size, mb)));
-        }, "map-size").start();
+        });
 
         mapCard.addView(Style.toggleRow(activity, activity.getString(R.string.osm_maps_enable_label),
             Prefs.getOsmMapsEnabled(activity),
@@ -71,11 +71,11 @@ final class TelemetryTollsSection extends LinearLayout {
         TextView status = ConfigCards.hint(activity, "");
         status.setTextSize(15);
 
-        Runnable refreshStatus = () -> new Thread(() -> {
+        Runnable refreshStatus = () -> com.geely.drivemem.util.AppExecutors.runIo(() -> {
             int[] st = TollTracker.cacheStats(activity);
             activity.runOnUiThread(() -> status.setText(
                 activity.getString(R.string.toll_cfg_status, st[0], st[1], st[2])));
-        }, "toll-stats").start();
+        });
 
         TollTracker.ProgressCallback onProgress = (done, total) -> activity.runOnUiThread(() -> status.setText(
             activity.getString(R.string.toll_cfg_scanning_progress, done, total)));

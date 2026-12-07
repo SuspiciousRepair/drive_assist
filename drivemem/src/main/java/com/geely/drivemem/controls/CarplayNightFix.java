@@ -70,7 +70,7 @@ public final class CarplayNightFix {
             }
         };
         try {
-            ctx.sendOrderedBroadcast(i, null, back, new Handler(Looper.getMainLooper()),
+            ctx.sendOrderedBroadcast(HelperProof.attach(ctx, i), null, back, new Handler(Looper.getMainLooper()),
                 Activity.RESULT_CANCELED, null, null);
         } catch (Throwable t) {
             Log.w(CarAccess.TAG, "carplay night fix: " + t);

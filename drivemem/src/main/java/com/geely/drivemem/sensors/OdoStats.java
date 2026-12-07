@@ -1,8 +1,6 @@
 package com.geely.drivemem.sensors;
 
 import com.geely.drivemem.car.CarDb;
-import com.geely.drivemem.state.ChargeSession;
-import com.geely.drivemem.util.DbMigration;
 
 import android.content.Context;
 
@@ -135,7 +133,12 @@ public final class OdoStats {
         java.util.Calendar cal = java.util.Calendar.getInstance();
         cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0);
         cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0);
-        try { cal.setTime(DAY_FMT.get().parse(dateStr)); } catch (Exception ignored) { /* keep today */ }
+        if (dateStr != null) {
+            try { cal.setTime(DAY_FMT.get().parse(dateStr)); }
+            catch (java.text.ParseException e) {
+                android.util.Log.w(com.geely.drivemem.car.CarAccess.TAG, "odo: bad date " + dateStr);
+            }
+        }
         long start = cal.getTimeInMillis();
         cal.add(java.util.Calendar.DAY_OF_MONTH, 1);
         return new long[]{start, cal.getTimeInMillis()};

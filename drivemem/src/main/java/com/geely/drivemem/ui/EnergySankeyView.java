@@ -68,6 +68,8 @@ final class EnergySankeyView extends View {
     private final Path path = new Path();
     private final String sUsed, sBattery, sRegen, sBatteryIn;
     private final String[] partNames;
+    private final String[] partNames4;
+    private final float[] centresBuf = new float[4];
 
     // Layout, in px (dp = px on this panel, see CLAUDE.md).
     private final float chartH, top, nodeW, midGap, rightGap, labelGap;
@@ -92,6 +94,7 @@ final class EnergySankeyView extends View {
         sBatteryIn = c.getString(R.string.sankey_battery_in);
         partNames = new String[]{c.getString(R.string.stats_part_drive),
             c.getString(R.string.stats_part_climate), c.getString(R.string.stats_part_other)};
+        partNames4 = new String[]{partNames[0], partNames[1], partNames[2], sBatteryIn};
         unit = com.geely.drivemem.util.Prefs.file(c).getInt(PREF_UNIT, UNIT_KWH);
         if (unit < 0 || unit >= UNIT_NAMES.length) unit = UNIT_KWH;
         setOnClickListener(v -> {
@@ -299,7 +302,7 @@ final class EnergySankeyView extends View {
         float pad = Style.dp(getContext(), 8);
         double[] v = parts;
         int n = v.length;
-        String[] names = n > 3 ? new String[]{partNames[0], partNames[1], partNames[2], sBatteryIn} : partNames;
+        String[] names = n > 3 ? partNames4 : partNames;
         float rightW = 0;
         for (int i = 0; i < n; i++) rightW = Math.max(rightW, twoLineWidth(names[i], v[i]));
         float xLeft = Math.round(leftW + pad), xRight = Math.round(w - rightW - pad - nodeW);
@@ -341,7 +344,7 @@ final class EnergySankeyView extends View {
         // Drive, climate, other (and to battery) from Used.
         float[] h = partHeights();
         float ySrc = top, yDst = top;
-        float[] centres = new float[n];
+        float[] centres = centresBuf;
         for (int i = 0; i < n; i++) {
             band(cv, xMid + nodeW, ySrc, xRight, yDst, h[i], colors[i]);
             node(cv, xRight, yDst, h[i], colors[i]);

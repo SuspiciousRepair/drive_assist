@@ -151,10 +151,10 @@ public class ValetDetailActivity extends Activity {
         setContentView(root);
 
         final long id = getIntent().getLongExtra(EXTRA_VALET_ID, -1);
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             Loaded d = load(id);
             runOnUiThread(() -> show(d));
-        }, "valet-detail").start();
+        });
     }
 
     private Loaded load(long id) {
@@ -580,10 +580,10 @@ public class ValetDetailActivity extends Activity {
         }
         int from = stats.getChildCount();
         statSpan(R.string.session_stat_cost, value, null, Style.TEXT);
-        Runnable reloadCost = () -> new Thread(() -> {
+        Runnable reloadCost = () -> com.geely.drivemem.util.AppExecutors.runIo(() -> {
             d.parking = com.geely.drivemem.state.ParkingCost.forValet(this, id);
             runOnUiThread(() -> { if (!isFinishing()) showStats(d, km); });
-        }, "valet-cost").start();
+        });
         View.OnClickListener edit = v -> ParkingCostDialog.open(this, d.vs, d.ve, id, d.parking, reloadCost);
         for (int i = from; i < stats.getChildCount(); i++) {
             View v = stats.getChildAt(i);

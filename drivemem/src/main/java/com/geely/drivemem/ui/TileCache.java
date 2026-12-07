@@ -104,7 +104,9 @@ final class TileCache {
         String ver = "?";
         try {
             ver = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
-        } catch (Exception ignored) { }
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "version lookup: " + e);
+        }
         userAgent = "DriveAssist/" + ver + " (+https://github.com/SuspiciousRepair/drive_assist)";
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
@@ -306,10 +308,10 @@ final class TileCache {
     private void save(File f, byte[] png) {
         try {
             File parent = f.getParentFile();
-            if (parent != null) parent.mkdirs();
+            if (parent != null) com.geely.drivemem.util.FileOps.ensureDir(parent);
             File tmp = new File(f.getPath() + ".tmp");
             try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(png); }
-            if (!tmp.renameTo(f)) tmp.delete();
+            if (!tmp.renameTo(f)) com.geely.drivemem.util.FileOps.deleteQuietly(tmp);
         } catch (Exception e) {
             Log.w(TAG, "save " + f + ": " + e);
         }
@@ -342,7 +344,7 @@ final class TileCache {
             net.execute(() -> {
                 java.util.List<File> all = new java.util.ArrayList<>();
                 collect(dir, all);
-                for (File f : all) f.delete();
+                for (File f : all) com.geely.drivemem.util.FileOps.deleteQuietly(f);
                 if (onDone != null) main.post(onDone);
             });
         });
@@ -359,7 +361,7 @@ final class TileCache {
         for (File f : all) {
             if (total <= DISK_BYTES * 8 / 10) break;
             total -= f.length();
-            f.delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(f);
         }
     }
 

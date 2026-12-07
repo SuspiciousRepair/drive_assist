@@ -1,6 +1,5 @@
 package com.geely.drivemem.art;
 
-import com.geely.drivemem.ui.ComfortActivity;
 import com.geely.drivemem.util.Style;
 
 import android.annotation.SuppressLint;
@@ -30,6 +29,9 @@ public class PanelCardView extends WebView {
         setBackgroundColor(0x00000000);           // the CSS paints the background
         android.webkit.WebSettings s = getSettings();
         s.setJavaScriptEnabled(false);
+        // Card HTML arrives over MQTT: never allow file:// or content:// URIs.
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
         // remote images (e.g. the ferry camera): without this Android blocks them
         s.setLoadsImagesAutomatically(true);
         s.setBlockNetworkImage(false);
@@ -60,6 +62,17 @@ public class PanelCardView extends WebView {
     public void setCardHtml(String html) {
         bodyHtml = (html == null) ? "" : html;
         render();
+    }
+
+    /** Unloads the active document when the card is hidden so remote images
+     * or streams do not keep running behind a dismissed card. */
+    public void clear() {
+        if (lastDoc == null) {
+            return;
+        }
+        lastDoc = null;
+        bodyHtml = "";
+        loadUrl("about:blank");
     }
 
     private void render() {

@@ -1,7 +1,6 @@
 package com.geely.drivemem.art;
 
 import com.geely.drivemem.R;
-import com.geely.drivemem.ui.ComfortActivity;
 import com.geely.drivemem.util.Style;
 
 import android.content.Context;

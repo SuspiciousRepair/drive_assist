@@ -11,8 +11,6 @@ import com.geely.drivemem.ui.ComfortActivity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 
 // TODO: before boot or reinstall, should send out all telemetry/ABRP/MQTT messages that are still in the queue, so that the car's state is not lost. The actor will do that, but it is not running yet at this point. The only way to do it here is to start the actor service and let it run for a few seconds before the system kills it. That is a bit of a hack, but it would be better than losing the messages.
@@ -48,11 +46,11 @@ public class BootReceiver extends BroadcastReceiver {
             // process alive long enough for that (a few hundred ms, typically).
             final PendingResult overlayPr = goAsync();
             final Context app = ctx.getApplicationContext();
-            new Thread(() -> {
+            AppExecutors.runIo(() -> {
                 try { LocalAdb.grantOverlayPermission(app); }
                 catch (Throwable t) { Log.w(CarAccess.TAG, "overlay self-grant: " + t); }
                 finally { overlayPr.finish(); }
-            }).start();
+            });
             return;
         }
 

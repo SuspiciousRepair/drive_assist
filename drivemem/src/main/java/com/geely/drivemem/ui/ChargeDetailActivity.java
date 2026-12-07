@@ -161,7 +161,7 @@ public class ChargeDetailActivity extends Activity {
 
     private void reload() {
         final long id = chargeId;
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runIo(() -> {
             Loaded d = load(getApplicationContext(), id, liveStartMs);
             runOnUiThread(() -> {
                 if (!resumed || isFinishing()) return;
@@ -171,7 +171,7 @@ public class ChargeDetailActivity extends Activity {
                     ui.postDelayed(this::reload, LIVE_REFRESH_MS);
                 }
             });
-        }, "charge-detail").start();
+        });
     }
 
     /** liveStartMs: start of the open charge this page showed before, or -1. */

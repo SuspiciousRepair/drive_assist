@@ -177,16 +177,22 @@ public final class SunSchedule {
      * times are not touched. A pref remembers that the Dark is ours, so a
      * Dark that the driver picked in the car is never taken away. */
     private static void darkPlace(Context ctx, boolean dark) {
-        boolean ours = Prefs.getSunCameraDark(ctx);
+        final Context app = ctx.getApplicationContext();
+        boolean ours = Prefs.getSunCameraDark(app);
         if (!dark && !ours) return;                      // the usual case: nothing to read
-        final CarAccess car = com.geely.drivemem.car.CarActor.get(ctx).rawAccess();
-        if (car == null) return;
-        Integer now = car.readIntRaw(THEME_MODE, 0);
-        if (now == null) return;                         // no answer: again at the next sync
-        Integer write = themeWrite(dark, ours, now);
-        if (write != null && !car.setIntRaw(THEME_MODE, 0, write)) return;
-        boolean oursNow = oursAfter(dark, ours, now);
-        if (oursNow != ours) Prefs.setSunCameraDark(ctx, oursNow);
+        final com.geely.drivemem.car.CarActor actor = com.geely.drivemem.car.CarActor.get(app);
+        actor.runOnCarThread(() -> {
+            final CarAccess car = actor.rawAccess();
+            if (car == null) return;
+            boolean oursNowBefore = Prefs.getSunCameraDark(app);
+            if (!dark && !oursNowBefore) return;
+            Integer now = car.readIntRaw(THEME_MODE, 0);
+            if (now == null) return;                     // no answer: again at the next sync
+            Integer write = themeWrite(dark, oursNowBefore, now);
+            if (write != null && !car.setIntRaw(THEME_MODE, 0, write)) return;
+            boolean oursNow = oursAfter(dark, oursNowBefore, now);
+            if (oursNow != oursNowBefore) Prefs.setSunCameraDark(app, oursNow);
+        });
     }
 
     /** Pure: the value to write to {@link #THEME_MODE}, or null for no

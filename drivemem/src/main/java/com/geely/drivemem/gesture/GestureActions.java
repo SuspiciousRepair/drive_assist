@@ -403,7 +403,6 @@ public final class GestureActions {
         final Context app = ctx.getApplicationContext();
         if (a == null || NONE.equals(a) || !available(app, a)) return;
         if (haSlot(a) > 0) { HaAction.fire(haSlot(a), 0); return; }
-        final CarActor car = CarActor.get(app);
         switch (a) {
             case SWAP:
                 swapCarplay(app);

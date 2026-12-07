@@ -83,7 +83,7 @@ public final class TempTrail {
             idx = (int) ((nowMs - startMs) / bucket);
         }
         float q = tempC == null ? Float.NaN : Math.round(tempC / STEP) * STEP;
-        if (idx < v.length && (tempC == null || v[idx] == q) && bucket == bucketMs) return this;
+        if (idx < v.length && (tempC == null || Float.compare(v[idx], q) == 0) && bucket == bucketMs) return this;
         float[] out = Arrays.copyOf(v, Math.max(v.length, idx + 1));
         for (int i = v.length; i < out.length; i++) out[i] = Float.NaN;
         if (tempC != null) out[idx] = q;

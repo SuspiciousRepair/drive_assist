@@ -51,6 +51,9 @@ public class BacklightFloorReceiver extends BroadcastReceiver {
      * last left the panel at 2 while Drive Assist thought it was undimmed. */
     private static final java.util.concurrent.ExecutorService WORKER =
         java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** Coalesces bursts of broadcasts so WORKER never builds an unbounded backlog. */
+    private static final java.util.concurrent.atomic.AtomicBoolean WRITE_PENDING =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
     /** The latest request. Read just before the write, so the last broadcast
      * always wins, even if an older job is still waiting for the port. */
     private static volatile boolean wanted;
@@ -60,8 +63,13 @@ public class BacklightFloorReceiver extends BroadcastReceiver {
     private static volatile boolean watched;
     private static volatile long lastBeat;
     private static java.util.concurrent.ScheduledExecutorService watcher;
+    private static java.util.concurrent.ScheduledFuture<?> watcherTask;
 
     @Override public void onReceive(Context ctx, Intent i) {
+        if (i == null || !CallerProof.fromDriveAssist(i)) {
+            Log.w(CarMode.TAG, "backlight: ignored unauthenticated broadcast");
+            return;
+        }
         final Context app = ctx.getApplicationContext();
         long now = android.os.SystemClock.elapsedRealtime();
         if (i.getBooleanExtra("keep", false)) {   // "still here": no write
@@ -71,37 +79,64 @@ public class BacklightFloorReceiver extends BroadcastReceiver {
         wanted = i.getBooleanExtra("floor", false);
         wantedLevel = BacklightPolicy.darkLevel(i.getIntExtra("level", FLOOR));
         lastBeat = now;
-        // Every floor is watched, whoever sent it (review, 2026-11-20): one
-        // with no heartbeat behind it is undone after BEAT_TIMEOUT_MS.
+        // Every floor is watched: one with no heartbeat behind it is undone after BEAT_TIMEOUT_MS.
         watched = wanted;
-        if (watched) watch(app);
-        final PendingResult pr = goAsync();
+        if (watched) startWatch(app);
+        else stopWatch();
+        scheduleWrite(app);
+    }
+
+    /** Enqueues at most one pending write on WORKER without holding goAsync()
+     * across 20 s of blocking ADB port waits (ModeHelperService keeps the
+     * process foreground). Re-runs if another update arrived mid-write. */
+    private static void scheduleWrite(Context app) {
+        if (!WRITE_PENDING.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
-                write(app);
+                while (true) {
+                    boolean targetFloor = wanted;
+                    int targetLevel = wantedLevel;
+                    try {
+                        write(app);
+                    } catch (Throwable t) {
+                        Log.w(CarMode.TAG, "backlight: " + t);
+                    }
+                    WRITE_PENDING.set(false);
+                    if (wanted == targetFloor && wantedLevel == targetLevel) break;
+                    if (!WRITE_PENDING.compareAndSet(false, true)) break;
+                }
             } catch (Throwable t) {
+                WRITE_PENDING.set(false);
                 Log.w(CarMode.TAG, "backlight: " + t);
-            } finally {
-                pr.finish();
             }
         });
     }
 
-    /** Starts the heartbeat check once; it then looks every 5 s (two
-     * volatile reads while nothing is dark). */
-    private static synchronized void watch(Context app) {
-        if (watcher != null) return;
-        watcher = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-        watcher.scheduleWithFixedDelay(() -> {
-            if (!wanted || !watched) return;
+    /** Starts the heartbeat check while a floor is active; stops when restored. */
+    private static synchronized void startWatch(Context app) {
+        if (watcherTask != null && !watcherTask.isCancelled()) return;
+        if (watcher == null) {
+            watcher = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        }
+        watcherTask = watcher.scheduleWithFixedDelay(() -> {
+            if (!wanted || !watched) {
+                stopWatch();
+                return;
+            }
             if (!BacklightPolicy.expired(lastBeat, android.os.SystemClock.elapsedRealtime())) return;
             wanted = false;
             watched = false;
+            stopWatch();
             Log.w(CarMode.TAG, "backlight: Drive Assist stopped saying it is there, light back");
-            WORKER.execute(() -> {
-                try { write(app); } catch (Throwable t) { Log.w(CarMode.TAG, "backlight: " + t); }
-            });
+            scheduleWrite(app);
         }, 5, 5, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static synchronized void stopWatch() {
+        if (watcherTask != null) {
+            watcherTask.cancel(false);
+            watcherTask = null;
+        }
     }
 
     private static void write(Context app) throws Exception {

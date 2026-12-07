@@ -341,6 +341,11 @@ Drive Assist reserves a dedicated card on the main screen subscribing to `drivem
           <p>EV Chargers: <strong>{{ states('sensor.office_ev_chargers_free') }}</strong> available</p>
 ```
 
+**Dismissing a panel (`✕`):**
+- Tapping **✕** dismisses the panel by its identity (explicit `data-panel-id="..."` / `<!-- panel-id: ... -->`, else heading `<h1>`/`<h2>`, else image URL path without query/token or normalized text). Live refreshes of the same card — such as a ferry camera snapshot with a new `?t=` / `token=` parameter, updated wait time, or timestamp — stay dismissed instead of reappearing.
+- Sending an empty payload (`""` or `"{}"`) to `drivemem/<vin>/panel`, or pushing a different panel, clears the dismissal so the card can appear again next time.
+- When connected, Drive Assist also publishes one non-retained message (QoS 1) on `drivemem/<vin>/panel/dismissed` with the dismissed panel's id/heading, so a Home Assistant refresh loop can stop polling and clear `drivemem/<vin>/panel`.
+
 ---
 
 ## 🔍 Troubleshooting

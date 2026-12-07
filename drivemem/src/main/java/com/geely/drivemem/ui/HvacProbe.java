@@ -51,13 +51,13 @@ public class HvacProbe extends Activity {
             StringBuilder sb = new StringBuilder();
             for (Object[] p : PROPS) {
                 int prop = (Integer) p[0]; String name = (String) p[1]; char t = (Character) p[2];
-                String line = name + " (0x" + Integer.toHexString(prop) + "): ";
+                StringBuilder line = new StringBuilder(name).append(" (0x").append(Integer.toHexString(prop)).append("): ");
                 boolean any = false;
                 for (int a : AREAS) {
                     String v = car.readAny(prop, a, t);
-                    if (v != null) { line += "[a" + a + "=" + v + "] "; any = true; }
+                    if (v != null) { line.append("[a").append(a).append('=').append(v).append("] "); any = true; }
                 }
-                if (!any) line += "(sem leitura)";
+                if (!any) line.append("(sem leitura)");
                 sb.append(line).append("\n\n");
             }
             post(sb.toString());

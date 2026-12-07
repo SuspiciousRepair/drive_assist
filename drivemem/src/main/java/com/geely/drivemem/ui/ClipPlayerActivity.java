@@ -25,7 +25,6 @@ import android.widget.TextView;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -653,7 +652,8 @@ public class ClipPlayerActivity extends Activity {
     // Enough WebVTT for what Vtt.java writes and no more.
     private void loadVtt(File f) {
         if (!f.exists()) return;
-        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader r = new BufferedReader(new java.io.InputStreamReader(
+                new java.io.FileInputStream(f), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 int arrow = line.indexOf(" --> ");
@@ -665,7 +665,7 @@ public class ClipPlayerActivity extends Activity {
                 spans.add(new long[]{from, to});
                 texts.add(text);
             }
-        } catch (Exception ignored) { }
+        } catch (java.io.IOException ignored) { }
     }
 
     private static long ms(String t) {

@@ -114,8 +114,8 @@ public final class LyricsClient {
         File old = new File(app.getCacheDir(), "lyrics");
         if (old.isDirectory()) {
             File[] fs = old.listFiles();
-            if (fs != null) for (File x : fs) x.delete();
-            old.delete();
+            if (fs != null) for (File x : fs) FileOps.deleteQuietly(x);
+            FileOps.deleteQuietly(old);
         }
         File dir = new File(app.getCacheDir(), "lyrics2");
         File f = new File(dir, safeName(trackId) + ".lrc");
@@ -126,8 +126,7 @@ public final class LyricsClient {
                 if (cached != null) {
                     // Heard now: it stays in the cache. Not for "none": its
                     // time says when to ask LRCLIB again.
-                    if (!none) //noinspection ResultOfMethodCallIgnored
-                        f.setLastModified(System.currentTimeMillis());
+                    if (!none) FileOps.touchQuietly(f, System.currentTimeMillis());
                     return cached;
                 }
             }
@@ -259,7 +258,9 @@ public final class LyricsClient {
         if (userAgent == null) {
             String ver = "?";
             try { ver = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName; }
-            catch (Exception ignored) { }
+            catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                Log.w(TAG, "lyrics version lookup: " + e);
+            }
             userAgent = "DriveAssist/" + ver + " (+https://github.com/SuspiciousRepair/drive_assist)";
         }
         return userAgent;

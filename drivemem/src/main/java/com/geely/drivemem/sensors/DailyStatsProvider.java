@@ -40,7 +40,7 @@ public final class DailyStatsProvider {
     }
 
     /** Base session item for the ABRP-style daily chronological log. */
-    public static abstract class DaySession {
+    public abstract static class DaySession {
         public final long startMs, endMs;
         public final String timeLabel;
         public final String durationLabel;
@@ -933,25 +933,22 @@ public final class DailyStatsProvider {
         return EnergySource.MEASURED;
     }
 
+    private static final class DayTotals {
+        double distKm, dischargeKwh, regenKwh, netKwh;
+        double ascentDPlus, descentDMinus;
+        int firstBatt = -1, lastBatt = -1, minBatt = -1, maxBatt = -1;
+        double drivingMin, avgSpeed, avgTemp;
+        int chargeCount;
+        double chargeKwh, chargeCost;
+        EnergySource daySource = EnergySource.NO_DATA;
+        long movingMs = -1;
+    }
+
     public static DayOverview getDayOverview(Context ctx, String dateStr) {
         SQLiteDatabase db = CarDb.get(ctx).db();
         String displayDate = formatDisplayDate(dateStr);
-
-        double distKm = 0;
-        double dischargeKwh = 0;
-        double regenKwh = 0;
-        double netKwh = 0;
-        double ascentDPlus = 0, descentDMinus = 0;
-        int firstBatt = -1, lastBatt = -1, minBatt = -1, maxBatt = -1;
-        double drivingMin = 0, avgSpeed = 0, avgTemp = 0;
-        int chargeCount = 0; double chargeKwh = 0; double chargeCost = 0;
-        EnergySource daySource = EnergySource.NO_DATA;
-        long movingMs = -1;
-
         String today = todayDateStr();
         boolean isToday = dateStr.equals(today);
-        // Week/Month ask for every day of the period, future days too; those
-        // must not be kept as "empty" (they showed 0 km once they happened).
         boolean frozen = StatsCalendar.isFrozen(
             java.time.LocalDate.parse(dateStr), java.time.LocalDate.parse(today));
 
@@ -960,52 +957,8 @@ public final class DailyStatsProvider {
             if (cached != null) return cached;
         }
 
-        // Check if precomputed in daily_stat (only for past frozen days)
-        boolean foundInStat = false;
-        if (!isToday) {
-            Cursor c = db.rawQuery(
-                "SELECT first_odo_km, last_odo_km, first_battery_pct, last_battery_pct, "
-              + "       min_battery_pct, max_battery_pct, avg_speed_kmh, avg_temp_c, "
-              + "       ascent_m, descent_m, driving_minutes, charge_count, charge_kwh, "
-              + "       discharge_kwh, regen_kwh, net_kwh, charge_cost, energy_source, moving_ms "
-              + "FROM daily_stat WHERE date = ?", new String[]{dateStr});
-            try {
-                if (c.moveToFirst()) {
-                    foundInStat = true;
-                    distKm = Math.max(0, c.getDouble(1) - c.getDouble(0));
-                    firstBatt = c.isNull(2) ? -1 : c.getInt(2);
-                    lastBatt = c.isNull(3) ? -1 : c.getInt(3);
-                    minBatt = c.isNull(4) ? -1 : c.getInt(4);
-                    maxBatt = c.isNull(5) ? -1 : c.getInt(5);
-                    avgSpeed = c.getDouble(6);
-                    avgTemp = c.getDouble(7);
-                    ascentDPlus = c.getDouble(8);
-                    descentDMinus = c.getDouble(9);
-                    drivingMin = c.getDouble(10);
-                    chargeCount = c.getInt(11);
-                    chargeKwh = c.getDouble(12);
-                    dischargeKwh = c.getDouble(13);
-                    regenKwh = c.isNull(14) ? 0 : c.getDouble(14);
-                    netKwh = c.isNull(15) ? (dischargeKwh - regenKwh) : c.getDouble(15);
-                    chargeCost = c.getDouble(16);
-                    daySource = parseEnergySource(c.isNull(17) ? null : c.getString(17));
-                    if (!c.isNull(18)) movingMs = c.getLong(18);
-                }
-            } finally { c.close(); }
-        }
-
-        // A day with zero telemetry rows can't have any distance, battery
-        // reading, trip, or charge either (every one of those is sampled
-        // into telemetry_sample too, including while charging) -- so once
-        // this cheap, INDEXED (idx_sample_ts) check comes back empty, skip
-        // straight past the ~8 date()-filtered queries below entirely. Those
-        // filter on date(ts_ms/1000,'unixepoch','localtime'), an expression
-        // SQLite can't use idx_sample_ts for, so each one is a full table
-        // scan -- fine once for Day mode's single date, ruinous once
-        // Week/Month (recentWeeks/recentMonths) call this for every day of
-        // an 8-week or 12-month window, most of which predate the car
-        // having any data at all (found live: this was "basically halting
-        // the app" on switching to Week/Month, 2026-09-13).
+        DayTotals t = new DayTotals();
+        boolean foundInStat = !isToday && loadFrozenDayTotals(db, dateStr, t);
         if (!foundInStat && !isToday && !hasAnyTelemetry(db, dateStr)) {
             DayOverview empty = new DayOverview(dateStr, displayDate, 0, 0, 0, 0,
                 0, 0, 0, 0, -1, -1, -1, -1, 0, 0, 0, 0, 0, new ArrayList<>());
@@ -1013,148 +966,197 @@ public final class DailyStatsProvider {
             return empty;
         }
 
-        // If today or unfrozen, compute on the fly
+        long[] bounds = dayBoundsMs(dateStr);
         if (!foundInStat) {
-            long[] bounds = dayBoundsMs(dateStr);
-            String boundStart = String.valueOf(bounds[0]), boundEnd = String.valueOf(bounds[1]);
+            computeLiveDayTotals(ctx, db, bounds, isToday, t);
+        }
 
-            // Distance & battery
-            double firstOdo = -1;
-            Cursor odoC = db.rawQuery(
-                "SELECT first.odo_km, last.odo_km, first.battery_pct, last.battery_pct FROM "
-              + "(SELECT MIN(id) as first_id, MAX(id) as last_id FROM telemetry_sample "
-              + " WHERE ts_ms >= ? AND ts_ms < ? AND odo_km > 0) grp "
-              + "JOIN telemetry_sample first ON first.id = grp.first_id "
-              + "JOIN telemetry_sample last ON last.id = grp.last_id",
-                new String[]{boundStart, boundEnd});
-            try {
-                if (odoC.moveToFirst()) {
-                    firstOdo = odoC.isNull(0) ? -1 : odoC.getDouble(0);
-                    distKm = Math.max(0, odoC.getDouble(1) - odoC.getDouble(0));
-                    firstBatt = odoC.isNull(2) ? -1 : odoC.getInt(2);
-                    lastBatt = odoC.isNull(3) ? -1 : odoC.getInt(3);
-                }
-            } finally { odoC.close(); }
-
-            if (isToday) {
-                com.geely.drivemem.car.CarActor.Reading odoR = com.geely.drivemem.car.CarActor.get(ctx).get("telemetry.odometer");
-                if (odoR.status == com.geely.drivemem.car.CarActor.Reading.Status.OK && odoR.value instanceof Number) {
-                    double liveOdo = ((Number) odoR.value).doubleValue();
-                    if (firstOdo >= 0 && liveOdo >= firstOdo) {
-                        distKm = liveOdo - firstOdo;
-                    }
-                }
-                com.geely.drivemem.car.CarActor.Reading battR = com.geely.drivemem.car.CarActor.get(ctx).get("telemetry.battery");
-                if (battR.status == com.geely.drivemem.car.CarActor.Reading.Status.OK && battR.value instanceof Integer) {
-                    int liveBatt = (Integer) battR.value;
-                    if (firstBatt < 0) firstBatt = liveBatt;
-                    lastBatt = liveBatt;
-                }
-            }
-
-            Cursor minMaxC = db.rawQuery(
-                "SELECT MIN(battery_pct), MAX(battery_pct), AVG(outside_temp_c) "
-              + "FROM telemetry_sample WHERE ts_ms >= ? AND ts_ms < ?",
-                new String[]{boundStart, boundEnd});
-            try {
-                if (minMaxC.moveToFirst()) {
-                    minBatt = minMaxC.isNull(0) ? -1 : minMaxC.getInt(0);
-                    maxBatt = minMaxC.isNull(1) ? -1 : minMaxC.getInt(1);
-                    avgTemp = minMaxC.isNull(2) ? 0 : minMaxC.getDouble(2);
-                }
-            } finally { minMaxC.close(); }
-
-            if (isToday) {
-                if (lastBatt >= 0) {
-                    if (minBatt < 0 || lastBatt < minBatt) minBatt = lastBatt;
-                    if (maxBatt < 0 || lastBatt > maxBatt) maxBatt = lastBatt;
-                }
-                com.geely.drivemem.car.CarActor.Reading tempR = com.geely.drivemem.car.CarActor.get(ctx).get("telemetry.outside_temp");
-                if (tempR.status == com.geely.drivemem.car.CarActor.Reading.Status.OK && tempR.value instanceof Number) {
-                    double liveTemp = ((Number) tempR.value).doubleValue();
-                    if (avgTemp == 0) avgTemp = liveTemp;
-                }
-            }
-
-            Cursor tripC = db.rawQuery(
-                "SELECT COALESCE(SUM(ascent_m),0), COALESCE(SUM(descent_m),0), "
-              + "       COALESCE(SUM(end_ms - start_ms),0) FROM trip "
-              + "WHERE start_ms >= ? AND start_ms < ? AND end_ms IS NOT NULL",
-                new String[]{boundStart, boundEnd});
-            try {
-                if (tripC.moveToFirst()) {
-                    ascentDPlus = tripC.getDouble(0);
-                    descentDMinus = tripC.getDouble(1);
-                    drivingMin = tripC.getDouble(2) / 60000.0;
-                }
-            } finally { tripC.close(); }
-
-            if (isToday && com.geely.drivemem.state.TripSession.isTripActive()) {
-                ascentDPlus += com.geely.drivemem.state.TripSession.getActiveTripAscentM();
-                descentDMinus += com.geely.drivemem.state.TripSession.getActiveTripDescentM();
-                long activeTripMs = System.currentTimeMillis() - com.geely.drivemem.state.TripSession.getActiveTripStartMs();
-                if (activeTripMs > 0) {
-                    drivingMin += (activeTripMs / 60000.0);
-                }
-            }
-
-            // Avg speed = distance over driving duration, not a per-sample
-            // average -- sampling gaps and idle jitter don't skew it.
-            avgSpeed = drivingMin > 0 ? distKm / (drivingMin / 60.0) : 0;
-
-            long activeId = com.geely.drivemem.state.ChargeSession.activeRowId();
-            boolean excludeActive = activeId > 0 && com.geely.drivemem.state.ChargeSession.isCharging();
-            String activeFilter = excludeActive ? " AND id != ?" : "";
-            String[] chArgs = excludeActive
-                ? new String[]{boundStart, boundEnd, String.valueOf(activeId)}
-                : new String[]{boundStart, boundEnd};
-            Cursor chC = db.rawQuery(
-                TelemetryRollup.DAY_CHARGE_TOTALS_SQL + activeFilter, chArgs);
-            try {
-                if (chC.moveToFirst()) {
-                    chargeCount = chC.getInt(0);
-                    chargeKwh = chC.getDouble(1);
-                    chargeCost = chC.getDouble(2);
-                }
-            } finally { chC.close(); }
-
-            if (isToday && com.geely.drivemem.state.ChargeSession.isCharging()) {
-                chargeCount += 1;
-                chargeKwh += com.geely.drivemem.state.ChargeSession.currentKwh();
-            }
-
-            // Read all rows so Park and charging samples reset legacy integration.
-            // Driving-gear samples at 0 km/h remain included for stopped traffic.
-            DrivingConsumption energy = queryDrivingConsumption(db,
-                "ts_ms >= ? AND ts_ms < ?", new String[]{boundStart, boundEnd});
-            dischargeKwh = energy.totalSpent;
-            regenKwh = energy.totalRegen;
-            netKwh = dischargeKwh - regenKwh;
-            daySource = energy.energySource();
-        } // end if (!foundInStat)
-
-        double efficiencyKwh100km = DrivingConsumption.efficiencyKwh100km(distKm, dischargeKwh, regenKwh);
-        double netElevation = ascentDPlus - descentDMinus;
-
-        // Fetch ABRP-style sessions (trips & charges)
+        double efficiencyKwh100km = DrivingConsumption.efficiencyKwh100km(
+            t.distKm, t.dischargeKwh, t.regenKwh);
+        double netElevation = t.ascentDPlus - t.descentDMinus;
         List<DaySession> sessions = queryDaySessions(ctx, db, dateStr);
 
-        DayOverview ov = new DayOverview(dateStr, displayDate, distKm, dischargeKwh, regenKwh, netKwh,
-                efficiencyKwh100km, ascentDPlus, descentDMinus, netElevation, firstBatt, lastBatt,
-                minBatt, maxBatt, drivingMin, avgSpeed, avgTemp, chargeCount, chargeKwh, sessions);
-        ov.chargeCost = chargeCost;
-        ov.energySource = daySource;
+        DayOverview ov = new DayOverview(dateStr, displayDate, t.distKm, t.dischargeKwh,
+            t.regenKwh, t.netKwh, efficiencyKwh100km, t.ascentDPlus, t.descentDMinus,
+            netElevation, t.firstBatt, t.lastBatt, t.minBatt, t.maxBatt, t.drivingMin,
+            t.avgSpeed, t.avgTemp, t.chargeCount, t.chargeKwh, sessions);
+        ov.chargeCost = t.chargeCost;
+        ov.energySource = t.daySource;
 
-        // Trivial point lookup against raw telemetry_sample -- works for both
-        // today and already-frozen days, since freezing only summarizes into
-        // daily_stat, it never deletes the raw rows (pruning is 90 days out,
-        // see TelemetryRollup, far past the 14-day window this screen shows).
-        // Runs even for an already-frozen day (unlike everything above,
-        // which foundInStat skips), so this was the one full-scan Week/Month
-        // paid on every single day of its window even after that skip.
-        // The highest height that is not a GPS jump (AltitudeGate): a plain
-        // MAX showed a 933 m spike, taken at 0 km/h, as the day's top.
-        long[] altBounds = dayBoundsMs(dateStr);
+        populateDayExtras(db, dateStr, bounds, t, ov);
+        if (frozen) DAY_CACHE.put(dateStr, ov);
+        return ov;
+    }
+
+    private static boolean loadFrozenDayTotals(SQLiteDatabase db, String dateStr, DayTotals t) {
+        Cursor c = db.rawQuery(
+            "SELECT first_odo_km, last_odo_km, first_battery_pct, last_battery_pct, "
+          + "       min_battery_pct, max_battery_pct, avg_speed_kmh, avg_temp_c, "
+          + "       ascent_m, descent_m, driving_minutes, charge_count, charge_kwh, "
+          + "       discharge_kwh, regen_kwh, net_kwh, charge_cost, energy_source, moving_ms "
+          + "FROM daily_stat WHERE date = ?", new String[]{dateStr});
+        try {
+            if (!c.moveToFirst()) return false;
+            t.distKm = Math.max(0, c.getDouble(1) - c.getDouble(0));
+            t.firstBatt = c.isNull(2) ? -1 : c.getInt(2);
+            t.lastBatt = c.isNull(3) ? -1 : c.getInt(3);
+            t.minBatt = c.isNull(4) ? -1 : c.getInt(4);
+            t.maxBatt = c.isNull(5) ? -1 : c.getInt(5);
+            t.avgSpeed = c.getDouble(6);
+            t.avgTemp = c.getDouble(7);
+            t.ascentDPlus = c.getDouble(8);
+            t.descentDMinus = c.getDouble(9);
+            t.drivingMin = c.getDouble(10);
+            t.chargeCount = c.getInt(11);
+            t.chargeKwh = c.getDouble(12);
+            t.dischargeKwh = c.getDouble(13);
+            t.regenKwh = c.isNull(14) ? 0 : c.getDouble(14);
+            t.netKwh = c.isNull(15) ? (t.dischargeKwh - t.regenKwh) : c.getDouble(15);
+            t.chargeCost = c.getDouble(16);
+            t.daySource = parseEnergySource(c.isNull(17) ? null : c.getString(17));
+            if (!c.isNull(18)) t.movingMs = c.getLong(18);
+            return true;
+        } finally { c.close(); }
+    }
+
+    private static void computeLiveDayTotals(Context ctx, SQLiteDatabase db,
+                                             long[] bounds, boolean isToday, DayTotals t) {
+        String boundStart = String.valueOf(bounds[0]);
+        String boundEnd = String.valueOf(bounds[1]);
+
+        double firstOdo = queryDayOdoAndBattery(db, boundStart, boundEnd, t);
+        if (isToday) applyLiveOdoAndBattery(ctx, firstOdo, t);
+        queryDayBatteryRangeAndTemp(db, boundStart, boundEnd, t);
+        if (isToday) applyLiveBatteryBoundsAndTemp(ctx, t);
+        queryDayTripsAndDriving(db, boundStart, boundEnd, isToday, t);
+        t.avgSpeed = t.drivingMin > 0 ? t.distKm / (t.drivingMin / 60.0) : 0;
+        queryDayCharges(db, boundStart, boundEnd, isToday, t);
+
+        DrivingConsumption energy = queryDrivingConsumption(db,
+            "ts_ms >= ? AND ts_ms < ?", new String[]{boundStart, boundEnd});
+        t.dischargeKwh = energy.totalSpent;
+        t.regenKwh = energy.totalRegen;
+        t.netKwh = t.dischargeKwh - t.regenKwh;
+        t.daySource = energy.energySource();
+    }
+
+    private static double queryDayOdoAndBattery(SQLiteDatabase db, String boundStart,
+                                                String boundEnd, DayTotals t) {
+        double firstOdo = -1;
+        Cursor odoC = db.rawQuery(
+            "SELECT first.odo_km, last.odo_km, first.battery_pct, last.battery_pct FROM "
+          + "(SELECT MIN(id) as first_id, MAX(id) as last_id FROM telemetry_sample "
+          + " WHERE ts_ms >= ? AND ts_ms < ? AND odo_km > 0) grp "
+          + "JOIN telemetry_sample first ON first.id = grp.first_id "
+          + "JOIN telemetry_sample last ON last.id = grp.last_id",
+            new String[]{boundStart, boundEnd});
+        try {
+            if (odoC.moveToFirst()) {
+                firstOdo = odoC.isNull(0) ? -1 : odoC.getDouble(0);
+                t.distKm = Math.max(0, odoC.getDouble(1) - odoC.getDouble(0));
+                t.firstBatt = odoC.isNull(2) ? -1 : odoC.getInt(2);
+                t.lastBatt = odoC.isNull(3) ? -1 : odoC.getInt(3);
+            }
+        } finally { odoC.close(); }
+        return firstOdo;
+    }
+
+    private static void applyLiveOdoAndBattery(Context ctx, double firstOdo, DayTotals t) {
+        com.geely.drivemem.car.CarActor.Reading odoR =
+            com.geely.drivemem.car.CarActor.get(ctx).get("telemetry.odometer");
+        if (odoR.status == com.geely.drivemem.car.CarActor.Reading.Status.OK
+                && odoR.value instanceof Number) {
+            double liveOdo = ((Number) odoR.value).doubleValue();
+            if (firstOdo >= 0 && liveOdo >= firstOdo) t.distKm = liveOdo - firstOdo;
+        }
+        com.geely.drivemem.car.CarActor.Reading battR =
+            com.geely.drivemem.car.CarActor.get(ctx).get("telemetry.battery");
+        if (battR.status == com.geely.drivemem.car.CarActor.Reading.Status.OK
+                && battR.value instanceof Integer) {
+            int liveBatt = (Integer) battR.value;
+            if (t.firstBatt < 0) t.firstBatt = liveBatt;
+            t.lastBatt = liveBatt;
+        }
+    }
+
+    private static void queryDayBatteryRangeAndTemp(SQLiteDatabase db, String boundStart,
+                                                    String boundEnd, DayTotals t) {
+        Cursor minMaxC = db.rawQuery(
+            "SELECT MIN(battery_pct), MAX(battery_pct), AVG(outside_temp_c) "
+          + "FROM telemetry_sample WHERE ts_ms >= ? AND ts_ms < ?",
+            new String[]{boundStart, boundEnd});
+        try {
+            if (minMaxC.moveToFirst()) {
+                t.minBatt = minMaxC.isNull(0) ? -1 : minMaxC.getInt(0);
+                t.maxBatt = minMaxC.isNull(1) ? -1 : minMaxC.getInt(1);
+                t.avgTemp = minMaxC.isNull(2) ? 0 : minMaxC.getDouble(2);
+            }
+        } finally { minMaxC.close(); }
+    }
+
+    private static void applyLiveBatteryBoundsAndTemp(Context ctx, DayTotals t) {
+        if (t.lastBatt >= 0) {
+            if (t.minBatt < 0 || t.lastBatt < t.minBatt) t.minBatt = t.lastBatt;
+            if (t.maxBatt < 0 || t.lastBatt > t.maxBatt) t.maxBatt = t.lastBatt;
+        }
+        com.geely.drivemem.car.CarActor.Reading tempR =
+            com.geely.drivemem.car.CarActor.get(ctx).get("telemetry.outside_temp");
+        if (tempR.status == com.geely.drivemem.car.CarActor.Reading.Status.OK
+                && tempR.value instanceof Number) {
+            double liveTemp = ((Number) tempR.value).doubleValue();
+            if (t.avgTemp == 0) t.avgTemp = liveTemp;
+        }
+    }
+
+    private static void queryDayTripsAndDriving(SQLiteDatabase db, String boundStart,
+                                                String boundEnd, boolean isToday, DayTotals t) {
+        Cursor tripC = db.rawQuery(
+            "SELECT COALESCE(SUM(ascent_m),0), COALESCE(SUM(descent_m),0), "
+          + "       COALESCE(SUM(end_ms - start_ms),0) FROM trip "
+          + "WHERE start_ms >= ? AND start_ms < ? AND end_ms IS NOT NULL",
+            new String[]{boundStart, boundEnd});
+        try {
+            if (tripC.moveToFirst()) {
+                t.ascentDPlus = tripC.getDouble(0);
+                t.descentDMinus = tripC.getDouble(1);
+                t.drivingMin = tripC.getDouble(2) / 60000.0;
+            }
+        } finally { tripC.close(); }
+
+        if (isToday && com.geely.drivemem.state.TripSession.isTripActive()) {
+            t.ascentDPlus += com.geely.drivemem.state.TripSession.getActiveTripAscentM();
+            t.descentDMinus += com.geely.drivemem.state.TripSession.getActiveTripDescentM();
+            long activeTripMs = System.currentTimeMillis()
+                - com.geely.drivemem.state.TripSession.getActiveTripStartMs();
+            if (activeTripMs > 0) t.drivingMin += (activeTripMs / 60000.0);
+        }
+    }
+
+    private static void queryDayCharges(SQLiteDatabase db, String boundStart,
+                                        String boundEnd, boolean isToday, DayTotals t) {
+        long activeId = com.geely.drivemem.state.ChargeSession.activeRowId();
+        boolean excludeActive = activeId > 0 && com.geely.drivemem.state.ChargeSession.isCharging();
+        String activeFilter = excludeActive ? " AND id != ?" : "";
+        String[] chArgs = excludeActive
+            ? new String[]{boundStart, boundEnd, String.valueOf(activeId)}
+            : new String[]{boundStart, boundEnd};
+        Cursor chC = db.rawQuery(TelemetryRollup.DAY_CHARGE_TOTALS_SQL + activeFilter, chArgs);
+        try {
+            if (chC.moveToFirst()) {
+                t.chargeCount = chC.getInt(0);
+                t.chargeKwh = chC.getDouble(1);
+                t.chargeCost = chC.getDouble(2);
+            }
+        } finally { chC.close(); }
+
+        if (isToday && com.geely.drivemem.state.ChargeSession.isCharging()) {
+            t.chargeCount += 1;
+            t.chargeKwh += com.geely.drivemem.state.ChargeSession.currentKwh();
+        }
+    }
+
+    private static void populateDayExtras(SQLiteDatabase db, String dateStr,
+                                          long[] altBounds, DayTotals t, DayOverview ov) {
         Cursor altC = db.rawQuery(
             "SELECT altitude_m, odo_km FROM telemetry_sample "
           + "WHERE ts_ms >= ? AND ts_ms < ? AND altitude_m IS NOT NULL ORDER BY ts_ms",
@@ -1171,17 +1173,14 @@ public final class DailyStatsProvider {
             if (!Double.isNaN(top)) ov.maxAltitudeM = top;
         } finally { altC.close(); }
 
-        // Not stored yet (today, a day frozen before v35): from the samples,
-        // which are indexed on ts_ms. -1 when they are gone too.
+        long movingMs = t.movingMs;
         if (movingMs < 0) movingMs = MovingTime.ofRange(db, altBounds[0], altBounds[1]);
         if (movingMs >= 0) {
             ov.movingMinutes = movingMs / 60000.0;
-            ov.movingKm = distKm;
+            ov.movingKm = t.distKm;
         }
-        ov.usedPct = BatteryUse.ofDay(db, dateStr, altBounds[0], altBounds[1], firstBatt, lastBatt);
-
-        if (frozen) DAY_CACHE.put(dateStr, ov);
-        return ov;
+        ov.usedPct = BatteryUse.ofDay(db, dateStr, altBounds[0], altBounds[1],
+            t.firstBatt, t.lastBatt);
     }
 
     /** The still-open trip's live stats right now, or null if not currently driving

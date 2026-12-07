@@ -26,7 +26,8 @@ import android.util.Log;
 public class WifiGuardReceiver extends BroadcastReceiver {
     static final String TAG = "ModeHelper";
     static final String PREF_TRUSTED_SSID = "trusted_ssid";
-    static final String DEFAULT_TRUSTED_SSID = "car";
+    /** Opt-in: empty by default so no generic Wi-Fi name automatically opens root ADB. */
+    static final String DEFAULT_TRUSTED_SSID = "";
     public static final String ACTION_SET_TRUSTED = "com.geely.modehelper.SET_TRUSTED_WIFI";
     static final String ACTION_CHECK = "com.geely.modehelper.WIFI_GUARD_CHECK";
     static final long INTERVAL_MS = 2 * 60_000L;   // 2 min: responsive yet inexpensive to poll
@@ -69,14 +70,15 @@ public class WifiGuardReceiver extends BroadcastReceiver {
         final Context app = ctx.getApplicationContext();
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_SET_TRUSTED.equals(action)) {
-            String ssid = intent.getStringExtra("ssid");
-            if (ssid != null) ssid = ssid.trim();
-            app.getSharedPreferences("modehelper", Context.MODE_PRIVATE)
-               .edit().putString(PREF_TRUSTED_SSID, ssid != null ? ssid : "").apply();
-            Log.i(TAG, "wifiguard: trusted SSID updated to \"" + (ssid != null ? ssid : "") + "\"");
-            boolean onTrusted = isOnTrustedWifi(app);
-            if (onTrusted) activate(app);
-            else if (active) deactivate(app);
+            if (!CallerProof.fromDriveAssist(intent)) {
+                Log.w(TAG, "wifiguard: ignored unauthenticated SET_TRUSTED_WIFI");
+                return;
+            }
+            handleTrustedSsid(app, intent);
+            return;
+        }
+        if (!CallerProof.fromDriveAssistOrSelf(intent)) {
+            Log.w(TAG, "wifiguard: ignored unauthenticated check broadcast");
             return;
         }
 
@@ -87,6 +89,17 @@ public class WifiGuardReceiver extends BroadcastReceiver {
         } finally {
             scheduleNext(app);   // always reschedule, even if the check above threw
         }
+    }
+
+    static void handleTrustedSsid(Context app, Intent intent) {
+        String ssid = intent.getStringExtra("ssid");
+        if (ssid != null) ssid = ssid.trim();
+        app.getSharedPreferences("modehelper", Context.MODE_PRIVATE)
+           .edit().putString(PREF_TRUSTED_SSID, ssid != null ? ssid : "").apply();
+        Log.i(TAG, "wifiguard: trusted SSID updated to \"" + (ssid != null ? ssid : "") + "\"");
+        boolean onTrusted = isOnTrustedWifi(app);
+        if (onTrusted) activate(app);
+        else if (active) deactivate(app);
     }
 
     /** Starts the WiFi guard check loop. Called once from BootReceiver. */
@@ -108,7 +121,8 @@ public class WifiGuardReceiver extends BroadcastReceiver {
     }
 
     private static PendingIntent alarm(Context ctx) {
-        Intent i = new Intent(ctx, WifiGuardReceiver.class).setAction(ACTION_CHECK);
+        Intent i = CallerProof.attachSelf(ctx,
+            new Intent(ctx, WifiGuardReceiver.class).setAction(ACTION_CHECK));
         return PendingIntent.getBroadcast(ctx, ALARM_ID, i,
             PendingIntent.FLAG_UPDATE_CURRENT
                 | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_IMMUTABLE : 0));

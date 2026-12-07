@@ -77,7 +77,7 @@ public class SettingsFileTest {
         "backup_auto_fails", "backup_offer_done", "backup_restore_note",
         "update_last_url", "auto_update_last_check_ms", "skip_update_vc", "skip_update_vc_modehelper",
         "db_migrated_v1", "rollup_last_day_v10",
-        "panel_dismissed", "drive_card_dismissed_trip", "can_explore_until",
+        "panel_dismissed", "panel_dismissed_key", "drive_card_dismissed_trip", "can_explore_until",
         "phone_access_token", "sun_place", "sun_car_times",
     };
 

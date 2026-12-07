@@ -1,8 +1,6 @@
 package com.geely.drivemem.state;
 
 import com.geely.drivemem.car.CarAccess;
-import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.car.EntityBus;
 import com.geely.drivemem.sensors.Obd2Reader;
 
 import android.bluetooth.BluetoothAdapter;

@@ -2,20 +2,14 @@ package com.geely.drivemem.net;
 
 import com.geely.drivemem.BuildConfig;
 import com.geely.drivemem.car.CarActor;
-import com.geely.drivemem.car.CarDb;
 import com.geely.drivemem.car.EntityBus;
-import com.geely.drivemem.car.Telemetry;
-import com.geely.drivemem.hvac.ComfortRuler;
 import com.geely.drivemem.sensors.LocationHub;
 import com.geely.drivemem.sensors.CanHub;
 import com.geely.drivemem.sensors.EnergyHub;
 import com.geely.drivemem.sensors.EnergyIntegrator;
 import com.geely.drivemem.sensors.ObdHub;
 import com.geely.drivemem.sensors.SohHub;
-import com.geely.drivemem.state.CarState;
 import com.geely.drivemem.state.ChargeSession;
-import com.geely.drivemem.state.ParkSession;
-import com.geely.drivemem.state.TripSession;
 import com.geely.drivemem.util.Modes;
 import com.geely.drivemem.util.Prefs;
 
@@ -196,9 +190,13 @@ public final class AbrpUploader {
             java.io.File dir = app.getExternalFilesDir(null);
             if (dir == null) dir = app.getFilesDir();
             java.io.File f = new java.io.File(dir, "abrp-attempt.log");
-            if (f.exists() && f.length() > LOG_CAP_BYTES) f.delete(); // rotate: start over, don't grow forever
-            java.io.FileWriter w = new java.io.FileWriter(f, true);
-            try { w.write(line + "\n"); } finally { w.close(); }
+            if (f.exists() && f.length() > LOG_CAP_BYTES && !f.delete()) {
+                Log.w(TAG, "abrp: could not rotate attempt log");
+            }
+            try (java.io.Writer w = new java.io.OutputStreamWriter(
+                    new java.io.FileOutputStream(f, true), java.nio.charset.StandardCharsets.UTF_8)) {
+                w.write(line + "\n");
+            }
         } catch (Throwable t) { Log.w(TAG, "abrp: attempt log write: " + t); }
     }
 
@@ -223,7 +221,7 @@ public final class AbrpUploader {
 
     public static void testConnect(Context ctx, TestCallback cb) {
         Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        com.geely.drivemem.util.AppExecutors.runNet(() -> {
             String userToken = Prefs.getAbrpUserToken(app).trim();
             if (userToken.isEmpty()) {
                 cb.onResult(false, "missing user token");
@@ -247,7 +245,7 @@ public final class AbrpUploader {
             boolean ok = postSingle(API_KEY, userToken, tlm);
             recordAttempt(tlm, ok, "test");
             cb.onResult(ok, ok ? "sent" : "send failed -- check logcat (tag DriveMem, \"abrp:\")");
-        }, "abrp-test-connect").start();
+        });
     }
 
     public static synchronized void ensureSubscribed(Context ctx) {
@@ -334,14 +332,22 @@ public final class AbrpUploader {
                 Log.w(TAG, "abrp: sampler: " + t);
             }
             synchronized (samplerWakeLock) {
-                try { samplerWakeLock.wait(samplerDelayMs(isConfigured(ctx), lastData != null)); }
-                catch (InterruptedException ignored) {}
+                if (!wakePending) {
+                    try { samplerWakeLock.wait(samplerDelayMs(isConfigured(ctx), lastData != null)); }
+                    catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                }
+                wakePending = false;
             }
         }
     }
 
+    private static boolean wakePending;
+
     private static void wakeSampler() {
-        synchronized (samplerWakeLock) { samplerWakeLock.notifyAll(); }
+        synchronized (samplerWakeLock) {
+            wakePending = true;
+            samplerWakeLock.notifyAll();
+        }
     }
 
     // Package-visible for the pure unit test; fresh telemetry wakes the loop

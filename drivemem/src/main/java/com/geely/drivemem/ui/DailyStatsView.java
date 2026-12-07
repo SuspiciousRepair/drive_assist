@@ -31,7 +31,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -1471,7 +1470,7 @@ public class DailyStatsView extends LinearLayout {
             v.setLayoutParams(vlp);
             row.addView(v);
 
-            boolean rowEnd = (i % 2 == 1) || (i == items.size() - 1);
+            boolean rowEnd = ((i & 1) != 0) || (i == items.size() - 1);
             if (rowEnd && row.getChildCount() == 1) {
                 View spacer = new View(c);
                 spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 0, 1f));
@@ -1796,7 +1795,6 @@ public class DailyStatsView extends LinearLayout {
      * picked ends get arrows pointing in, and a blue line runs between
      * them over every row that will be joined. */
     private void renderPickList(Loaded l) {
-        Context c = getContext();
         List<DailyStatsProvider.DaySession> s = l.ov.sessions;
         int[] range = pickRange(l);
         long dayStartMs = parseDayMs(l.ov.date);
@@ -1945,6 +1943,7 @@ public class DailyStatsView extends LinearLayout {
         static final int LINE_NONE = 0, LINE_FULL = 1, LINE_DOWN = 2, LINE_UP = 3;
         private final int mark, line;
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path markPath = new android.graphics.Path();
 
         PickRail(Context c, int mark, int line) {
             super(c);
@@ -1983,19 +1982,19 @@ public class DailyStatsView extends LinearLayout {
                     p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
                     float a = Style.dp(c, 9);
                     if (mark == MARK_PICKED) {
-                        android.graphics.Path ck = new android.graphics.Path();
-                        ck.moveTo(cx - a, cy);
-                        ck.lineTo(cx - a / 3, cy + a * 0.7f);
-                        ck.lineTo(cx + a, cy - a * 0.6f);
-                        cv.drawPath(ck, p);
+                        markPath.reset();
+                        markPath.moveTo(cx - a, cy);
+                        markPath.lineTo(cx - a / 3, cy + a * 0.7f);
+                        markPath.lineTo(cx + a, cy - a * 0.6f);
+                        cv.drawPath(markPath, p);
                     } else {
                         float dir = mark == MARK_DOWN ? 1 : -1;
                         cv.drawLine(cx, cy - a * dir, cx, cy + a * dir, p);
-                        android.graphics.Path h = new android.graphics.Path();
-                        h.moveTo(cx - a * 0.7f, cy + a * dir * 0.2f);
-                        h.lineTo(cx, cy + a * dir);
-                        h.lineTo(cx + a * 0.7f, cy + a * dir * 0.2f);
-                        cv.drawPath(h, p);
+                        markPath.reset();
+                        markPath.moveTo(cx - a * 0.7f, cy + a * dir * 0.2f);
+                        markPath.lineTo(cx, cy + a * dir);
+                        markPath.lineTo(cx + a * 0.7f, cy + a * dir * 0.2f);
+                        cv.drawPath(markPath, p);
                     }
                     break;
                 default:

@@ -25,7 +25,6 @@ import com.geely.drivemem.util.DiaryClipTrimmer;
 import com.geely.drivemem.util.Prefs;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -641,7 +640,9 @@ public final class CarDiary {
                 long firstTrackedMs = java.time.LocalDate.parse(firstDateIso)
                     .atStartOfDay(zone).toInstant().toEpochMilli();
                 if (allTime || firstTrackedMs > start) start = firstTrackedMs;
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                Log.w(CarAccess.TAG, "diary prorationStartMs parse failed: " + t);
+            }
         }
         if (start <= 0) start = Math.max(0L, winEndMs - (long) (30 * MS_PER_DAY));
         return start;
@@ -1655,7 +1656,9 @@ public final class CarDiary {
                     return new LastFullCharge(ts, days, km);
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(CarAccess.TAG, "diary lastFullCharge failed: " + t);
+        }
         return null;
     }
 
@@ -2210,7 +2213,9 @@ public final class CarDiary {
                     }
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(CarAccess.TAG, "diary avgDailyKm failed: " + t);
+        }
         return DEFAULT_AVG_DAILY_KM;
     }
 
