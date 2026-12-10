@@ -183,13 +183,21 @@ public final class Prefs {
             .putBoolean(KEY_DASHCAM_ON, !"off".equals(m))
             .apply();
     }
-    /** Symmetric pre/post clip buffer in Events mode: hardcoded presets 6 s or 10 s. */
+    /** Symmetric pre/post clip buffer in Events mode: hardcoded presets 6, 10 or 30 s.
+     * Same presets as modehelper's RecordPolicy. */
     public static final String KEY_DASHCAM_BUFFER_S = "dashcam_buffer_s";
+    public static final int[] DASHCAM_BUFFER_PRESETS_S = {6, 10, 30};
+    /** Rounds any value down to a preset (below the smallest: the smallest). */
+    public static int normalizeDashcamBufferSec(int sec) {
+        int best = DASHCAM_BUFFER_PRESETS_S[0];
+        for (int p : DASHCAM_BUFFER_PRESETS_S) if (sec >= p) best = p;
+        return best;
+    }
     public static int getDashcamBufferSec(Context ctx) {
-        return file(ctx).getInt(KEY_DASHCAM_BUFFER_S, 6) >= 10 ? 10 : 6;
+        return normalizeDashcamBufferSec(file(ctx).getInt(KEY_DASHCAM_BUFFER_S, 6));
     }
     public static void setDashcamBufferSec(Context ctx, int sec) {
-        file(ctx).edit().putInt(KEY_DASHCAM_BUFFER_S, sec >= 10 ? 10 : 6).apply();
+        file(ctx).edit().putInt(KEY_DASHCAM_BUFFER_S, normalizeDashcamBufferSec(sec)).apply();
     }
     /** Emergency braking event trigger (IMU + CAN brake / ESC hazard). On by default. */
     public static final String KEY_DASHCAM_BRAKE_TRIGGER = "dashcam_brake_trigger";

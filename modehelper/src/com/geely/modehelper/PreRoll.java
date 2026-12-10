@@ -32,7 +32,7 @@ final class PreRoll {
         }
     }
 
-    private long spanMs;
+    private final long spanMs;
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
 
     // Frames come 40 ms apart. Both clocks are checked: uptime stands still
@@ -42,16 +42,6 @@ final class PreRoll {
     PreRoll(long spanMs) { this.spanMs = Math.max(1_000L, spanMs); }
 
     long spanMs() { return spanMs; }
-
-    /** Updates the target pre-roll window (e.g. 6 s <-> 10 s). Trims older GOPs
-     * immediately when shrinking. Encoder thread only. */
-    void setSpanMs(long spanMs) {
-        long clamped = Math.max(1_000L, spanMs);
-        if (clamped == this.spanMs) return;
-        this.spanMs = clamped;
-        Frame last = frames.peekLast();
-        if (last != null) trim(last.uptimeMs);
-    }
 
     /** Copies one access unit (the encoder releases its buffer right after). */
     void add(ByteBuffer buf, int offset, int size, boolean key, long uptimeMs, long wallMs, String tele) {
@@ -87,5 +77,19 @@ final class PreRoll {
     long firstUptimeMs() { return frames.peekFirst().uptimeMs; }
     long firstWallMs() { return frames.peekFirst().wallMs; }
     List<Frame> frames() { return new ArrayList<>(frames); }
+
+    /** The frames that cover the last `wantMs` before `nowMs`: from the
+     * newest key frame at least wantMs back (so at most one GOP more), or
+     * all of them when the buffer holds less. Always starts on a key frame.
+     * Empty only when the buffer is empty. */
+    List<Frame> framesFrom(long nowMs, long wantMs) {
+        List<Frame> all = new ArrayList<>(frames);
+        int start = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Frame f = all.get(i);
+            if (f.key && nowMs - f.uptimeMs >= wantMs) start = i;
+        }
+        return start == 0 ? all : new ArrayList<>(all.subList(start, all.size()));
+    }
     void clear() { frames.clear(); }
 }
