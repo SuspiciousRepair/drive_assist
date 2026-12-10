@@ -12,6 +12,11 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.7 — 2026-12-10
+
+- Changed: a manual dashcam recording now starts 30 seconds before you tap Record.
+- Changed: the dashcam Clip window can now be 30 seconds, as well as 6 or 10.
+
 ## v0.13.6 — 2026-12-07
 
 - New: Events list in Car Diary and Dashcam. Review motion and braking events with a 3-second graph, tap to confirm or correct what happened so detection adapts to your roads, or save any event to Car Diary with its clip.
