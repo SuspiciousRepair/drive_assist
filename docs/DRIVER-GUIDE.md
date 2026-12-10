@@ -330,7 +330,7 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
 **(i)** for a quick summary):
 
 - **Off**: cameras stay off.
-- **Events**: keeps the last **6 s or 10 s** in RAM with no flash wear, and
+- **Events**: keeps the last **6, 10 or 30 s** in RAM with no flash wear, and
   writes a clip (before and after) only when an event triggers — hard impact
   (tagged with Front, Rear, Left, Right, or Underbody direction), emergency
   braking, parked motion, or a manual recording. An impact counts above

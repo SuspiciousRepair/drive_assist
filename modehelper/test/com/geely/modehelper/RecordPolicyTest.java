@@ -25,9 +25,12 @@ public final class RecordPolicyTest {
         check(RecordPolicy.normalizeBufferSec(6) == 6, "6 -> 6");
         check(RecordPolicy.normalizeBufferSec(9) == 6, "9 -> 6");
         check(RecordPolicy.normalizeBufferSec(10) == 10, "10 -> 10");
-        check(RecordPolicy.normalizeBufferSec(30) == 10, "30 -> 10");
+        check(RecordPolicy.normalizeBufferSec(29) == 10, "29 -> 10");
+        check(RecordPolicy.normalizeBufferSec(30) == 30, "30 -> 30");
+        check(RecordPolicy.normalizeBufferSec(120) == 30, "120 -> 30");
         check(RecordPolicy.postWindowMs(6) == 7_000L, "post 6s + 1s margin");
         check(RecordPolicy.postWindowMs(10) == 11_000L, "post 10s + 1s margin");
+        check(RecordPolicy.postWindowMs(30) == 31_000L, "post 30s + 1s margin");
 
         // Tag validation & suffixes
         check("jolt_front".equals(RecordPolicy.sanitizeTag("jolt_front")), "valid tag");

@@ -48,7 +48,7 @@ import java.util.Locale;
  * and can close or evict segments at any moment. */
 public final class TelemetryClipsSection extends LinearLayout {
     private static final int[] LIMIT_PRESETS_GB = {1, 2, 5, 10, 15, 20, 30, 50};
-    private static final int[] BUFFER_PRESETS_S = {6, 10};
+    private static final int[] BUFFER_PRESETS_S = Prefs.DASHCAM_BUFFER_PRESETS_S;
     private static final String[] JOLT_KEYS = {
         ImuHub.JOLT_OFF, ImuHub.JOLT_LOW, ImuHub.JOLT_MEDIUM, ImuHub.JOLT_HIGH
     };
@@ -377,12 +377,13 @@ public final class TelemetryClipsSection extends LinearLayout {
         return card;
     }
 
-    /** Clip window (Events mode): ±6 s or ±10 s around each automatic event. */
+    /** Clip window (Events mode): ±6, ±10 or ±30 s around each automatic event. */
     private void addBufferRows(LinearLayout card, String mode) {
         Context c = activity;
         if ("events".equals(mode)) {
             int bufS = Prefs.getDashcamBufferSec(c);
-            int idx = bufS >= 10 ? 1 : 0;
+            int idx = 0;
+            for (int i = 0; i < BUFFER_PRESETS_S.length; i++) if (BUFFER_PRESETS_S[i] == bufS) idx = i;
             CharSequence valText = Style.valueWithUnit("± " + BUFFER_PRESETS_S[idx],
                 Style.TEXT, "s", Style.UNIT_SCALE_ROW);
             TextView valBox = ConfigCards.valueBox(c, valText, false);

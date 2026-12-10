@@ -43,7 +43,7 @@ final class PreRoll {
 
     long spanMs() { return spanMs; }
 
-    /** Updates the target pre-roll window (e.g. 6 s <-> 10 s). Trims older GOPs
+    /** Updates the target pre-roll window (6, 10 or 30 s). Trims older GOPs
      * immediately when shrinking. Encoder thread only. */
     void setSpanMs(long spanMs) {
         long clamped = Math.max(1_000L, spanMs);
