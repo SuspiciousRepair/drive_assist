@@ -79,11 +79,11 @@ public final class DashEvents {
         notifyListeners();
     }
 
-    /** Updates the Events-mode pre/post clip buffer (6 s or 10 s). */
+    /** Updates the Events-mode pre/post clip buffer (6, 10 or 30 s). */
     public static void setBufferSec(Context ctx, int sec) {
         if (ctx == null) return;
         Context app = ctx.getApplicationContext();
-        int norm = sec >= 10 ? 10 : 6;
+        int norm = Prefs.normalizeDashcamBufferSec(sec);
         Prefs.setDashcamBufferSec(app, norm);
         try {
             app.sendBroadcast(com.geely.drivemem.controls.HelperProof.attach(app,

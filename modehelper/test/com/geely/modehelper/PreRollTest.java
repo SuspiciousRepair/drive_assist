@@ -68,16 +68,28 @@ public final class PreRollTest {
         frame(n, PreRoll.HOLE_MS, false);
         check(n.frames().size() == 2, "frames HOLE_MS apart are still one piece");
 
-        // Dynamic buffer resizing (6 s <-> 10 s): growing keeps more GOPs,
-        // shrinking immediately drops older GOPs.
-        PreRoll r = new PreRoll(6_000);
-        r.setSpanMs(10_000);
-        for (long ms = 0; ms < 16_000; ms += 40) frame(r, ms, ms % 1000 == 0);
-        long longSpan = 15_960 - r.firstUptimeMs();
-        check(longSpan >= 10_000 && longSpan < 11_000, "10 s buffer span: " + longSpan);
-        r.setSpanMs(6_000);
-        long shrunkSpan = 15_960 - r.firstUptimeMs();
-        check(shrunkSpan >= 6_000 && shrunkSpan < 7_000, "shrunk to 6 s immediately: " + shrunkSpan);
+        // RAM holds 30 s; a clip takes only its window from it.
+        PreRoll r = new PreRoll(30_000);
+        for (long ms = 0; ms < 40_000; ms += 40) frame(r, ms, ms % 1000 == 0);
+        long held = 39_960 - r.firstUptimeMs();
+        check(held >= 30_000 && held < 31_000, "30 s held: " + held);
+        long now = 39_980;
+        List<PreRoll.Frame> six = r.framesFrom(now, 6_000);
+        long sixSpan = now - six.get(0).uptimeMs;
+        check(six.get(0).key, "window starts on a key frame");
+        check(sixSpan >= 6_000 && sixSpan < 7_000, "6 s window: " + sixSpan);
+        check(six.get(six.size() - 1).uptimeMs == 39_960, "window runs to the newest frame");
+        long tenSpan = now - r.framesFrom(now, 10_000).get(0).uptimeMs;
+        check(tenSpan >= 10_000 && tenSpan < 11_000, "10 s window: " + tenSpan);
+        List<PreRoll.Frame> all = r.framesFrom(now, Long.MAX_VALUE);
+        check(all.size() == r.frames().size(), "manual takes everything held");
+        check(r.frames().size() == all.size(), "taking a window does not drop frames");
+
+        // Less held than wanted (the recorder just started): all of it.
+        PreRoll y = new PreRoll(30_000);
+        for (long ms = 0; ms < 3_000; ms += 40) frame(y, ms, ms % 1000 == 0);
+        check(y.framesFrom(2_980, 6_000).size() == y.frames().size(), "short buffer gives all it has");
+        check(new PreRoll(30_000).framesFrom(0, 6_000).isEmpty(), "empty buffer gives nothing");
         System.out.println("PreRollTest OK");
     }
 }

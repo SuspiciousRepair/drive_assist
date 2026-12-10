@@ -9,9 +9,11 @@ final class RecordPolicy {
     static final String MODE_EVENTS = "events";
     static final String MODE_CONTINUOUS = "continuous";
 
-    /** Hardcoded acceptable pre/post buffer presets in seconds. */
+    /** Hardcoded acceptable pre/post buffer presets in seconds. 30 s holds
+     * about 60 MB of video in RAM (~2 MB a second, see PreRoll). */
     static final int BUFFER_SHORT_S = 6;
     static final int BUFFER_LONG_S = 10;
+    static final int BUFFER_LONGEST_S = 30;
     static final int DEFAULT_BUFFER_S = BUFFER_SHORT_S;
 
     /** Extra post-trigger tail margin (ms) to absorb 1 s IMU window + IPC latency. */
@@ -52,9 +54,16 @@ final class RecordPolicy {
         return null;
     }
 
-    /** Clamps any requested buffer duration to one of the two hardcoded presets (6 s or 10 s). */
+    /** Clamps any requested buffer duration down to a hardcoded preset (6, 10 or 30 s). */
     static int normalizeBufferSec(int sec) {
+        if (sec >= BUFFER_LONGEST_S) return BUFFER_LONGEST_S;
         return sec >= BUFFER_LONG_S ? BUFFER_LONG_S : BUFFER_SHORT_S;
+    }
+
+    /** How much of the RAM pre-roll opens a clip: all of it (PRE_ROLL_MS) for
+     * a manual recording, the driver's clip window for anything else. */
+    static long preRollWantMs(boolean manual, int bufferSec) {
+        return manual ? Long.MAX_VALUE : normalizeBufferSec(bufferSec) * 1000L;
     }
 
     /** Post-trigger recording window in ms for an automatic event. */

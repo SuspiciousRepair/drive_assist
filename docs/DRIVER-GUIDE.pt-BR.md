@@ -347,8 +347,9 @@ inclusive nos clipes recortados do Diário do carro. Escolha um dos três modos
 em **Config → Dashcam** (toque em **(i)** para ver o resumo):
 
 - **Desligada**: câmeras desligadas.
-- **Eventos**: mantém os últimos **6 s ou 10 s** na memória RAM sem gravar no
-  armazenamento e só salva um clipe (antes e depois) quando acontece um evento
+- **Eventos**: mantém os últimos **30 s** na memória RAM sem gravar no
+  armazenamento e só salva um clipe quando acontece um evento. O clipe cobre a
+  sua **Janela do clipe** (6, 10 ou 30 s) antes e depois do evento
   — impacto forte (com direção: Frente, Traseira, Esquerda, Direita ou
   Embaixo), frenagem de emergência, movimento estacionado ou gravação manual.
   Um impacto conta acima de 10 km/h. A frenagem de emergência precisa de
@@ -374,8 +375,8 @@ em **Config → Dashcam** (toque em **(i)** para ver o resumo):
 **Config → Gestos** para um botão do cartão Clima ou um gesto ("Clipe da
 dashcam"); o botão do cartão mostra o tempo enquanto grava. Toque em
 **Gravar** para iniciar uma **gravação manual longa** a qualquer momento — por
-exemplo, logo após uma batida, antes de sair do carro. Ela inclui o buffer da
-RAM, continua gravando em P (até 30 minutos) e protege todos os segmentos em
+exemplo, logo após uma batida, antes de sair do carro. Ela começa com os 30 s
+inteiros da RAM (quando o gravador já estava ligado antes do toque), continua gravando em P (até 30 minutos) e protege todos os segmentos em
 **Protegidos**; toque de novo para parar. Ela também para quando o carro
 desliga. O botão não aparece no Modo Valet. Um pequeno ícone de câmera na área de
 status no topo da barra lateral indica quando a dashcam está armada (pálido) ou gravando

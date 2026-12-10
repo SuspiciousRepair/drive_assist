@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [v0.13.7] — 2026-12-10
+
+### Changed
+- **Dashcam keeps 30 s in RAM, and the Clip window gains 30 s.** In Events
+  mode the recorder now always keeps the last 30 s in RAM (about 60 MB), with
+  no flash writes. A manual recording (the camera button or the Dashcam clip
+  gesture) starts with all 30 s from before the tap. An automatic event clip
+  still takes only the picked **Clip window**, now 6, 10 or 30 s, before and
+  after the event. Needs the updated ModeHelper. Not car-tested.
+
 ## [v0.13.6] — 2026-12-07
 
 ### Added
