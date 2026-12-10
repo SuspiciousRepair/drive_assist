@@ -46,6 +46,9 @@ public final class ClusterText {
     static final long MIN_GAP_MS = 2_000L;
     /** Most characters one line carries (5 bits of length). */
     static final int MAX_CHARS = 31;
+    /** Most 8-byte CAN frames across all three blocks (18 * 8 = 144 payload
+     * bytes, matching every captured OEM media packet of 147 bytes). */
+    static final int MAX_FRAMES = 18;
 
     private static volatile Context app;
     private static boolean subscribed;
@@ -197,10 +200,28 @@ public final class ClusterText {
     /** {@code first}: the first byte of each block; the car's app sends 0x07,
      * and 0x08 once in a while (meaning not known). */
     static byte[] mediaMessage(int first, String title, String artist, String album) {
+        String t = fitField(title, MAX_CHARS);
+        String a = fitField(artist, MAX_CHARS);
+        String al = fitField(album, MAX_CHARS);
+        int ft = framesFor(t.length());
+        int fa = framesFor(a.length());
+        int fal = framesFor(al.length());
+        if (ft + fa + fal > MAX_FRAMES) {
+            // The cluster does not show the album: trim it first, then the singer.
+            int keepAl = Math.max(1, MAX_FRAMES - ft - fa);
+            if (fal > keepAl) {
+                al = fitField(al, maxCharsForFrames(keepAl));
+                fal = framesFor(al.length());
+            }
+            if (ft + fa + fal > MAX_FRAMES) {
+                int keepA = Math.max(1, MAX_FRAMES - ft - fal);
+                a = fitField(a, maxCharsForFrames(keepA));
+            }
+        }
         ByteArrayOutputStream payload = new ByteArrayOutputStream();
-        block(payload, title, 0, first);
-        block(payload, artist, 1, first);
-        block(payload, album, 2, first);
+        block(payload, t, 0, first);
+        block(payload, a, 1, first);
+        block(payload, al, 2, first);
         int n = payload.size();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(0x01);
@@ -211,9 +232,34 @@ public final class ClusterText {
         return out.toByteArray();
     }
 
+    /** Normalizes one cluster field: never empty (a 0-length block was never
+     * accepted by the cluster, so null/empty becomes a single space), capped
+     * at {@code maxChars}, and never ending on an unpaired high surrogate. */
+    static String fitField(String text, int maxChars) {
+        if (text == null || text.isEmpty()) return " ";
+        int cap = Math.max(1, Math.min(MAX_CHARS, maxChars));
+        if (text.length() <= cap) return text;
+        int end = cap;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+        return end == 0 ? " " : text.substring(0, end);
+    }
+
+    /** Number of 8-byte CAN frames a non-empty block of {@code chars} UTF-16
+     * code units occupies (2 header + 2*chars text + 1 checksum, 6 text bytes
+     * in frame 0 and 7 payload bytes in each continuation frame). */
+    static int framesFor(int chars) {
+        int n = Math.max(1, Math.min(MAX_CHARS, chars));
+        return 1 + (2 * n + 1) / 7;
+    }
+
+    /** Most UTF-16 code units that fit in {@code frames} 8-byte CAN frames. */
+    static int maxCharsForFrames(int frames) {
+        if (frames <= 1) return 2;
+        return Math.min(MAX_CHARS, (7 * frames - 2) / 2);
+    }
+
     static void block(ByteArrayOutputStream out, String text, int kind, int first) {
-        String s = text == null ? "" : text;
-        if (s.length() > MAX_CHARS) s = s.substring(0, MAX_CHARS);
+        String s = fitField(text, MAX_CHARS);
         byte[] t = s.getBytes(StandardCharsets.UTF_16LE);
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         b.write(first);

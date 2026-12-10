@@ -12,6 +12,10 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.8 — 2026-12-10
+
+- Fixed: the speed limit on the cluster now shows when the song has no singer or album, or very long names.
+
 ## v0.13.7 — 2026-12-10
 
 - Changed: a manual dashcam recording now starts 30 seconds before you tap Record.

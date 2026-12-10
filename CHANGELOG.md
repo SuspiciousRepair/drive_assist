@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [v0.13.8] — 2026-12-10
+
+### Fixed
+- **Speed limit on the cluster shows reliably.** The cluster never accepted a
+  song text field with zero length, so a song with no singer or album could
+  stop the limit from showing. An empty field is now sent as one space. The
+  three fields together also stay within 18 CAN frames (the size of the car's
+  own media messages): the album is cut first, then the singer, and the limit
+  line stays whole. A cut never splits an emoji. Not car-tested.
+
 ## [v0.13.7] — 2026-12-10
 
 ### Changed
