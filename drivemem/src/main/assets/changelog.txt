@@ -1,2 +1,1 @@
-- Changed: a manual dashcam recording now starts 30 seconds before you tap Record.
-- Changed: the dashcam Clip window can now be 30 seconds, as well as 6 or 10.
+- Fixed: the speed limit on the cluster now shows when the song has no singer or album, or very long names.
