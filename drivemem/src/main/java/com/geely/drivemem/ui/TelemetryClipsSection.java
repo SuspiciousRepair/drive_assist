@@ -377,13 +377,18 @@ public final class TelemetryClipsSection extends LinearLayout {
         return card;
     }
 
+    /** Position of `sec` in BUFFER_PRESETS_S, or 0 when it is not a preset. */
+    private static int presetIndex(int sec) {
+        for (int i = 0; i < BUFFER_PRESETS_S.length; i++) if (BUFFER_PRESETS_S[i] == sec) return i;
+        return 0;
+    }
+
     /** Clip window (Events mode): ±6, ±10 or ±30 s around each automatic event. */
     private void addBufferRows(LinearLayout card, String mode) {
         Context c = activity;
         if ("events".equals(mode)) {
             int bufS = Prefs.getDashcamBufferSec(c);
-            int idx = 0;
-            for (int i = 0; i < BUFFER_PRESETS_S.length; i++) if (BUFFER_PRESETS_S[i] == bufS) idx = i;
+            final int idx = presetIndex(bufS);
             CharSequence valText = Style.valueWithUnit("± " + BUFFER_PRESETS_S[idx],
                 Style.TEXT, "s", Style.UNIT_SCALE_ROW);
             TextView valBox = ConfigCards.valueBox(c, valText, false);
