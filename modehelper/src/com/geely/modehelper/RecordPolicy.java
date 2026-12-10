@@ -60,6 +60,12 @@ final class RecordPolicy {
         return sec >= BUFFER_LONG_S ? BUFFER_LONG_S : BUFFER_SHORT_S;
     }
 
+    /** How much of the RAM pre-roll opens a clip: all of it (PRE_ROLL_MS) for
+     * a manual recording, the driver's clip window for anything else. */
+    static long preRollWantMs(boolean manual, int bufferSec) {
+        return manual ? Long.MAX_VALUE : normalizeBufferSec(bufferSec) * 1000L;
+    }
+
     /** Post-trigger recording window in ms for an automatic event. */
     static long postWindowMs(int bufferSec) {
         return normalizeBufferSec(bufferSec) * 1000L + POST_MARGIN_MS;

@@ -219,8 +219,9 @@ public final class DashRecorder {
     // monitoring on), nothing is written until something moves. The encoder
     // keeps running -- its key frames are what KeyframeMotion watches -- and
     // the last PRE_ROLL_MS of frames wait in memory. When an event starts,
-    // a `_park` segment opens with that pre-roll, so the clip shows what led
-    // up to the motion; it closes when the event ends. These are ordinary
+    // a `_park` segment opens with the driver's clip window of that pre-roll
+    // (all of it for a manual recording), so the clip shows what led up to
+    // the motion; it closes when the event ends. These are ordinary
     // clips: the ring buffer ages them out like any other, and nothing is
     // held automatically (holding every clip with motion kept EVERY parked
     // clip at home, 600 MB each, 2026-09-27).
@@ -241,7 +242,11 @@ public final class DashRecorder {
     // (MotionStall), is given up until the car leaves Park: the recorder
     // then writes all the time, as with the switch off. Writing nothing
     // because the detector died is the one failure not allowed here.
-    static final long PRE_ROLL_MS = 6_000L;
+    //
+    // RAM always holds the longest clip window (30 s, about 60 MB), whatever
+    // the driver picked: a manual recording then starts 30 s back, and an
+    // event clip takes only the picked window from it (RecordPolicy.preRollWantMs).
+    static final long PRE_ROLL_MS = RecordPolicy.BUFFER_LONGEST_S * 1000L;
     static final String PARK_SUFFIX = "_park";
 
     private volatile boolean motionWanted;
@@ -524,7 +529,6 @@ public final class DashRecorder {
                 if (config || buf == null || outFmt == null) { codec.releaseOutputBuffer(idx, false); continue; }
                 long nowUp = SystemClock.uptimeMillis();
                 lastFrameUpMs = nowUp;
-                preRoll.setSpanMs(bufferSec * 1000L);
                 if (manualActive && manualStartUpMs > 0
                         && nowUp - manualStartUpMs >= RecordPolicy.MANUAL_MAX_MS) {
                     Log.i(TAG, "dashcam: manual recording hit 30 min safety cap");
@@ -574,11 +578,16 @@ public final class DashRecorder {
 
                 // An event/manual recording just started, or the watch just ended:
                 // open the clip with the RAM pre-roll and its synchronized VTT cues.
+                // RAM always holds PRE_ROLL_MS; a manual recording takes all of
+                // it, anything else only the driver's clip window.
                 if (seg == null && !preRoll.isEmpty()) {
-                    seg = new Seg(outFmt, preRoll.firstUptimeMs(), preRoll.firstWallMs(), valet, manual, segTag, isParkMotion);
+                    java.util.List<PreRoll.Frame> pre = preRoll.framesFrom(nowUp,
+                        RecordPolicy.preRollWantMs(manual, bufferSec));
+                    PreRoll.Frame first = pre.get(0);
+                    seg = new Seg(outFmt, first.uptimeMs, first.wallMs, valet, manual, segTag, isParkMotion);
                     activeSegment = seg;
                     lastCue = -1;
-                    for (PreRoll.Frame f : preRoll.frames()) {
+                    for (PreRoll.Frame f : pre) {
                         long p = seg.ptsUs(f.uptimeMs);
                         seg.write(f.data, p, f.key);
                         long sec = (p / CUE_US) * CUE_US;

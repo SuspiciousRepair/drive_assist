@@ -31,6 +31,10 @@ public final class RecordPolicyTest {
         check(RecordPolicy.postWindowMs(6) == 7_000L, "post 6s + 1s margin");
         check(RecordPolicy.postWindowMs(10) == 11_000L, "post 10s + 1s margin");
         check(RecordPolicy.postWindowMs(30) == 31_000L, "post 30s + 1s margin");
+        check(RecordPolicy.preRollWantMs(true, 6) == Long.MAX_VALUE, "manual takes all the pre-roll");
+        check(RecordPolicy.preRollWantMs(false, 6) == 6_000L, "event takes the 6 s window");
+        check(RecordPolicy.preRollWantMs(false, 10) == 10_000L, "event takes the 10 s window");
+        check(RecordPolicy.preRollWantMs(false, 30) == 30_000L, "event takes the 30 s window");
 
         // Tag validation & suffixes
         check("jolt_front".equals(RecordPolicy.sanitizeTag("jolt_front")), "valid tag");

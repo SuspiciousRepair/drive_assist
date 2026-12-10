@@ -330,8 +330,9 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
 **(i)** for a quick summary):
 
 - **Off**: cameras stay off.
-- **Events**: keeps the last **6, 10 or 30 s** in RAM with no flash wear, and
-  writes a clip (before and after) only when an event triggers — hard impact
+- **Events**: keeps the last **30 s** in RAM with no flash wear, and
+  writes a clip only when an event triggers. The clip covers your **Clip
+  window** (6, 10 or 30 s) before and after the event — hard impact
   (tagged with Front, Rear, Left, Right, or Underbody direction), emergency
   braking, parked motion, or a manual recording. An impact counts above
   10 km/h. Emergency braking needs 15 km/h and active braking (pedal, strong
@@ -352,7 +353,8 @@ trimmed Car Diary clips. Pick one of three modes in **Config → Dashcam** (tap
   adds a tag to the subtitles.
 
 Tap **Record** to start a **manual long recording** at any time — including after a
-bump before stepping out of the car. It pulls in the RAM buffer, stays
+bump before stepping out of the car. It starts with the whole 30 s RAM buffer
+(when the recorder was running before the tap), stays
 recording in Park (up to 30 minutes), and holds every segment in **Held** so
 the rolling quota cannot overwrite it; tap again to stop. It also stops when
 the car goes off. **Record** is a button on the floating panel, and an action
