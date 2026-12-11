@@ -77,6 +77,10 @@ jobs:
           ./modehelper/build-modehelper.sh
 
       - name: Build Drive Assist APK
+        env:
+          # ABRP developer key (drivemem/build.gradle reads it). Without it
+          # the apk carries an empty key and ABRP answers "unauthorized key".
+          ABRP_API_KEY: ${{ secrets.ABRP_API_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew :drivemem:assembleRelease --no-daemon
