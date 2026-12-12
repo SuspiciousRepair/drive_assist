@@ -214,7 +214,11 @@ recarga.
 Ligue **Detectar pedágios via OpenStreetMap** em **Config → Integrações →
 OpenStreetMap** (desligado de fábrica). O carro passa a marcar cada praça de pedágio e
 pórtico Free Flow por onde passa. Ele baixa os pedágios de áreas largas
-(cerca de 55 km), nunca a sua rota.
+(cerca de 55 km), nunca a sua rota, com as vias onde eles ficam. Um
+pedágio conta só no sentido da sua via, e só com o carro nessa via: uma
+cabine de alça ao lado da rodovia não é cobrada de quem segue na
+rodovia. Depois desta atualização, o carro baixa cada área de novo uma
+vez, na primeira vez em que estiver parado com internet.
 
 A mesma chave também baixa os limites de velocidade das vias principais
 dessas áreas, do OpenStreetMap, e o carro calcula o limite de onde está.

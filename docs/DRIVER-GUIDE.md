@@ -204,7 +204,11 @@ needed). Without a dongle, the charge screen still shows the outside temperature
 Turn on **Detect tolls via OpenStreetMap** under **Config → Integrations →
 OpenStreetMap** (off by default). The car then marks each toll plaza and Free Flow gantry it
 drives through. It downloads the toll places for wide areas (about 55 km
-across), never your route.
+across), never your route, with the roads they sit on. A toll counts only
+in the direction of travel of its road, and only when the car is on that
+road: a ramp booth beside the motorway is not charged to cars that stay
+on the motorway. After this update, the car downloads each area again
+once, the first time it is parked with internet.
 
 The same switch also downloads the speed limits of the main roads in those
 areas, from OpenStreetMap, and the car works out the limit where it is.
