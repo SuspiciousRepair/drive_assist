@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.13.9] — 2026-12-12
+
 ### Fixed
 - **Tolls go to the right booth.** OpenStreetMap booths carry a compass
   direction, but mappers draw it both ways: on the AutoBAn and the Washington

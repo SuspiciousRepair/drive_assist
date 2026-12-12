@@ -1,1 +1,1 @@
-- Fixed: the speed limit on the cluster now shows when the song has no singer or album, or very long names.
+- Fixed: each toll now shows the right booth and direction, and a toll on a road beside yours is no longer counted.

@@ -12,6 +12,10 @@ stale the way the raw-copied changelog did.
 Rules for entries: one line per bullet, plain words, no code names, no
 issue numbers, no markdown emphasis (the update dialog is plain text).
 
+## v0.13.9 — 2026-12-12
+
+- Fixed: each toll now shows the right booth and direction, and a toll on a road beside yours is no longer counted.
+
 ## v0.13.8 — 2026-12-10
 
 - Fixed: the speed limit on the cluster now shows when the song has no singer or album, or very long names.
