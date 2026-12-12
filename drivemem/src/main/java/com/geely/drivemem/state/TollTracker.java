@@ -291,13 +291,22 @@ public final class TollTracker {
                 new String[]{String.valueOf(afterTripId)})) {
             while (c.moveToNext()) tripIds.add(c.getLong(0));
         }
-        if (tripIds.isEmpty()) {
+        // Tiles cached before the roads were kept (or whose road file is
+        // gone): fetch them again, so the direction of travel and the road
+        // check reach the booths already in the database.
+        Set<String> noRoads = new LinkedHashSet<>();
+        try (Cursor c = db.rawQuery("SELECT tile_key FROM toll_region", null)) {
+            while (c.moveToNext()) {
+                if (!roadsFile(app, c.getString(0)).isFile()) noRoads.add(c.getString(0));
+            }
+        }
+        if (tripIds.isEmpty() && noRoads.isEmpty()) {
             int booths = countRows(db, "toll_booth");
             return new ScanResult(true, false, 0, 0, booths, 0, 0);
         }
 
         // Collect coarse 0.5 deg (~55 km) privacy tiles touched by these trips.
-        Set<String> neededTiles = new LinkedHashSet<>();
+        Set<String> neededTiles = new LinkedHashSet<>(noRoads);
         for (long tid : tripIds) {
             try (Cursor c = db.rawQuery(
                     "SELECT lat, lon FROM trip_point WHERE trip_id = ?",
@@ -313,7 +322,9 @@ public final class TollTracker {
         try (Cursor c = db.rawQuery(
                 "SELECT tile_key FROM toll_region WHERE fetched_ms >= ?",
                 new String[]{String.valueOf(now - TILE_TTL_MS)})) {
-            while (c.moveToNext()) freshTiles.add(c.getString(0));
+            while (c.moveToNext()) {
+                if (!noRoads.contains(c.getString(0))) freshTiles.add(c.getString(0));
+            }
         }
 
         List<String> missingTiles = new ArrayList<>();
@@ -349,6 +360,9 @@ public final class TollTracker {
                     continue;
                 }
                 List<TollMatcher.Booth> booths = TollMatcher.parseOverpassJson(json);
+                // Roads first: the region row says "fetched", and a tile marked
+                // fetched without its road file would only be fetched again.
+                writeRoads(app, tk, TollMatcher.parseOverpassRoads(json));
                 upsertBoothsAndRegion(app, tk, booths, System.currentTimeMillis());
                 tilesFetched++;
             }
@@ -370,13 +384,58 @@ public final class TollTracker {
         return new ScanResult(true, false, tilesFetched, tilesFailed, totalBooths, tripIds.size(), passagesAdded);
     }
 
+    /** The roads near one tile's booths (TollMatcher.Road), a cache next to
+     * the toll_booth rows: no sync, no backup value, fetched again if missing. */
+    static java.io.File roadsFile(Context app, String tileKey) {
+        return new java.io.File(new java.io.File(app.getFilesDir(), "toll-roads"), tileKey + ".json");
+    }
+
+    private static void writeRoads(Context app, String tileKey, List<TollMatcher.Road> roads) {
+        java.io.File f = roadsFile(app, tileKey);
+        java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+        try {
+            java.io.File dir = f.getParentFile();
+            if (dir != null && !dir.isDirectory() && !dir.mkdirs()) return;
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                out.write(TollMatcher.roadsToJson(roads).getBytes(StandardCharsets.UTF_8));
+            }
+            if (!tmp.renameTo(f)) tmp.delete();
+        } catch (Throwable t) {
+            tmp.delete();
+            Log.w(TAG, "tolls: roads tile=" + tileKey + ": " + t);
+        }
+    }
+
+    private static List<TollMatcher.Road> readAllRoads(Context app) {
+        List<TollMatcher.Road> all = new ArrayList<>();
+        java.io.File[] files = new java.io.File(app.getFilesDir(), "toll-roads").listFiles();
+        if (files == null) return all;
+        for (java.io.File f : files) {
+            if (!f.getName().endsWith(".json")) continue;
+            try {
+                byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                all.addAll(TollMatcher.roadsFromJson(new String(b, StandardCharsets.UTF_8)));
+            } catch (Throwable t) {
+                Log.w(TAG, "tolls: read " + f.getName() + ": " + t);
+            }
+        }
+        return all;
+    }
+
     private static String fetchOverpassTile(String tileKey) {
         final StringBuilder sb = new StringBuilder();
-        String err = com.geely.drivemem.net.Overpass.post(TollMatcher.overpassQueryForTile(tileKey), 20_000, in -> {
+        String err = com.geely.drivemem.net.Overpass.post(TollMatcher.overpassQueryForTile(tileKey), 45_000, in -> {
             sb.setLength(0);   // a server that failed half-way left a part
             try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = br.readLine()) != null) sb.append(line);
+            }
+            // A busy server can answer 200 with an error page, or with a
+            // "remark" that the query timed out and only part of the data.
+            // Taken as a reply, it marked the tile fetched with no booths for
+            // 30 days. Throwing makes Overpass.post ask the next server.
+            if (!TollMatcher.isCompleteReply(sb.toString())) {
+                throw new java.io.IOException("overpass: incomplete reply");
             }
         });
         if (err != null) {
@@ -524,7 +583,7 @@ public final class TollTracker {
         }
         // Cross-tile dedupe in memory so overlapping tile border fetches never double-match.
         List<TollMatcher.Booth> deduped = TollMatcher.dedupeBooths(all);
-        liveIndex = new TollMatcher.SpatialIndex(deduped);
+        liveIndex = new TollMatcher.SpatialIndex(deduped, readAllRoads(ctx.getApplicationContext()));
         liveRunner = new TollMatcher.Runner(liveIndex, ZoneId.systemDefault());
     }
 

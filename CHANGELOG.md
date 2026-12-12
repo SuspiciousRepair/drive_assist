@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Tolls go to the right booth.** OpenStreetMap booths carry a compass
+  direction, but mappers draw it both ways: on the AutoBAn and the Washington
+  Luís it pointed against traffic, so each toll was saved with the booth of
+  the other carriageway (the right price, but "sentido Sul" on a north-bound
+  trip, and up to 3 min off where the two plazas are apart). The direction now
+  comes from the one-way road the booth sits on. A toll also counts only when
+  the car is on that road: a Rodoanel ramp booth 30 m beside the Bandeirantes
+  is no longer charged to cars that stay on the Bandeirantes. Each toll area is
+  downloaded again once, at the first stop with internet. A map server that
+  answers with an error page no longer leaves an area with no tolls for 30
+  days. Tolls already saved are not changed. Not car-tested.
+
 ## [v0.13.8] — 2026-12-10
 
 ### Fixed
