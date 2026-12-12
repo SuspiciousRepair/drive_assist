@@ -227,20 +227,36 @@ public final class TollMatcher {
         return new ArrayList<>(set);
     }
 
-    /** Builds a fast indexed Overpass QL query for one coarse tile (no regex). */
+    /** Builds an Overpass QL query for one coarse tile: the booths, then the
+     * roads they sit on ({@code way(bn)}) and the main roads within 100 m of
+     * them. The roads give the direction of travel ({@link #parseOverpassJson})
+     * and the road check ({@link SpatialIndex#onBoothRoad}). */
     public static String overpassQueryForTile(String tileKey) {
         double[] b = tileBounds(tileKey);
         return String.format(Locale.US,
-            "[out:json][timeout:15];("
+            "[out:json][timeout:30];("
             + "nw[\"barrier\"=\"toll_booth\"](%.4f,%.4f,%.4f,%.4f);"
             + "nw[\"highway\"=\"toll_gantry\"](%.4f,%.4f,%.4f,%.4f);"
-            + ");out body center;",
+            + ")->.t;.t out body center;"
+            + "(way(bn.t)[\"highway\"];"
+            + "way(around.t:100)[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary)(_link)?$\"];"
+            + ");out body geom;",
             b[0], b[1], b[2], b[3],
             b[0], b[1], b[2], b[3]);
     }
 
     // ---- OSM JSON parsing, name resolution, charge parsing & deduplication ----
 
+    /** Parses booths and gantries from an Overpass reply.
+     *
+     * Direction of travel: the road the booth node sits on, when that road is
+     * one-way, wins over the booth's own {@code direction} tag. Mappers use
+     * that tag both ways: some give the way traffic goes, some the way the
+     * booth faces (the opposite). On the AutoBAn (SP-348, SP-330) and the
+     * Rodoanel ramps, every tag pointed against traffic, so each passage went
+     * to the booth on the other carriageway, and a ramp booth beside the
+     * motorway was charged to cars that never took the ramp. The tag is used
+     * only when no one-way road gives a direction. */
     public static List<Booth> parseOverpassJson(String json) {
         List<Booth> raw = new ArrayList<>();
         if (json == null || json.isEmpty()) return raw;
@@ -248,12 +264,15 @@ public final class TollMatcher {
             JSONObject root = new JSONObject(json);
             JSONArray els = root.optJSONArray("elements");
             if (els == null) return raw;
+            Map<Long, Double> roadBearing = roadBearingsByNode(els);
             for (int i = 0; i < els.length(); i++) {
                 JSONObject el = els.optJSONObject(i);
                 if (el == null) continue;
                 String type = el.optString("type", "node");
                 long osmId = el.optLong("id", 0);
                 if (osmId <= 0) continue;
+                JSONObject elTags = el.optJSONObject("tags");
+                if (elTags != null && !isTollElement(elTags)) continue;   // a road from way(bn)
                 double lat = el.optDouble("lat", Double.NaN);
                 double lon = el.optDouble("lon", Double.NaN);
                 if (Double.isNaN(lat) || Double.isNaN(lon)) {
@@ -275,7 +294,8 @@ public final class TollMatcher {
                     optNull(tags, "name"), optNull(tags, "note"),
                     optNull(tags, "ref"), optNull(tags, "operator"));
                 String operator = optNull(tags, "operator");
-                Double bearing = parseDirection(optNull(tags, "direction"));
+                Double bearing = "node".equals(type) ? roadBearing.get(osmId) : null;
+                if (bearing == null) bearing = parseDirection(optNull(tags, "direction"));
                 String chargeRaw = optNull(tags, "charge");
                 Double catalogPrice = chargeRaw != null ? parseMotorcarCharge(chargeRaw, false) : null;
                 String checkDate = optNull(tags, "check_date");
@@ -286,6 +306,256 @@ public final class TollMatcher {
             }
         } catch (Throwable ignored) {}
         return dedupeBooths(raw);
+    }
+
+    /** True for a whole Overpass JSON reply: an "elements" list and no
+     * remark of an error or a timeout (Overpass then sends what it got so far). */
+    public static boolean isCompleteReply(String json) {
+        if (json == null) return false;
+        try {
+            JSONObject o = new JSONObject(json);
+            if (o.optJSONArray("elements") == null) return false;
+            String remark = o.optString("remark", "").toLowerCase(Locale.ROOT);
+            return !remark.contains("error") && !remark.contains("timed out") && !remark.contains("timeout");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean isTollElement(JSONObject tags) {
+        return "toll_booth".equals(tags.optString("barrier", ""))
+            || "toll_gantry".equals(tags.optString("highway", ""));
+    }
+
+    /** Direction of travel at each node that lies on a one-way road in the
+     * reply ({@code out body geom}: a way's "nodes" and "geometry" line up).
+     * A node on roads that disagree (more than the bearing tolerance) gets
+     * none. Two-way roads give none. */
+    static Map<Long, Double> roadBearingsByNode(JSONArray els) {
+        Map<Long, Double> out = new HashMap<>();
+        Set<Long> conflict = new java.util.HashSet<>();
+        for (int i = 0; i < els.length(); i++) {
+            JSONObject w = els.optJSONObject(i);
+            if (w == null || !"way".equals(w.optString("type", ""))) continue;
+            JSONObject tags = w.optJSONObject("tags");
+            if (tags == null || isTollElement(tags)) continue;
+            int sense = onewaySense(tags);
+            if (sense == 0) continue;
+            JSONArray nodes = w.optJSONArray("nodes");
+            JSONArray geom = w.optJSONArray("geometry");
+            if (nodes == null || geom == null || nodes.length() != geom.length() || nodes.length() < 2) continue;
+            int n = nodes.length();
+            for (int k = 0; k < n; k++) {
+                JSONObject a = geom.optJSONObject(Math.max(0, k - 1));
+                JSONObject b = geom.optJSONObject(Math.min(n - 1, k + 1));
+                if (a == null || b == null) continue;
+                double brg = bearingDeg(a.optDouble("lat"), a.optDouble("lon"),
+                                        b.optDouble("lat"), b.optDouble("lon"));
+                if (!Double.isFinite(brg)) continue;
+                if (sense < 0) brg = (brg + 180.0) % 360.0;
+                long id = nodes.optLong(k, 0);
+                Double had = out.get(id);
+                if (had == null) {
+                    if (!conflict.contains(id)) out.put(id, brg);
+                } else if (angularDiff(had, brg) > DEFAULT_BEARING_TOL_DEG) {
+                    out.remove(id);
+                    conflict.add(id);
+                }
+            }
+        }
+        return out;
+    }
+
+    // ---- Roads near booths: which road the car is on ----
+
+    /** Roads farther than this from every booth are not kept. */
+    public static final double ROAD_KEEP_M = 500.0;
+    /** The road check looks for the car's road this far from the crossing. */
+    public static final double ROAD_SEARCH_M = 120.0;
+
+    /** A road near a booth, as much as the road check needs. */
+    public static final class Road {
+        public final long id;
+        /** +1 one-way as drawn, -1 one-way against, 0 both ways. */
+        public final int sense;
+        /** "id:123", "ref:SP348", "name:rodovia dos bandeirantes". Two roads
+         * that share one key are the same road. */
+        public final Set<String> keys;
+        /** lat0, lon0, lat1, lon1, ... */
+        public final double[] pts;
+        /** Toll elements that lie on this road: "node/123". */
+        public final List<String> tollIds;
+        /** Their positions: lat, lon, ... (same order as tollIds). */
+        public final double[] tollPts;
+
+        public Road(long id, int sense, Set<String> keys, double[] pts,
+                    List<String> tollIds, double[] tollPts) {
+            this.id = id;
+            this.sense = sense;
+            this.keys = keys;
+            this.pts = pts;
+            this.tollIds = tollIds;
+            this.tollPts = tollPts;
+        }
+    }
+
+    /** The roads of an Overpass reply ({@link #overpassQueryForTile}), cut to
+     * the stretches within {@link #ROAD_KEEP_M} of a booth. */
+    public static List<Road> parseOverpassRoads(String json) {
+        List<Road> out = new ArrayList<>();
+        if (json == null || json.isEmpty()) return out;
+        try {
+            JSONArray els = new JSONObject(json).optJSONArray("elements");
+            if (els == null) return out;
+            Map<Long, double[]> tollNodes = new HashMap<>();
+            for (int i = 0; i < els.length(); i++) {
+                JSONObject el = els.optJSONObject(i);
+                if (el == null || !"node".equals(el.optString("type", ""))) continue;
+                JSONObject tags = el.optJSONObject("tags");
+                if (tags == null || !isTollElement(tags)) continue;
+                double lat = el.optDouble("lat", Double.NaN), lon = el.optDouble("lon", Double.NaN);
+                if (Double.isFinite(lat) && Double.isFinite(lon)) tollNodes.put(el.optLong("id"), new double[]{lat, lon});
+            }
+            if (tollNodes.isEmpty()) return out;
+            List<double[]> tollList = new ArrayList<>(tollNodes.values());
+            Set<Long> seen = new java.util.HashSet<>();
+            for (int i = 0; i < els.length(); i++) {
+                JSONObject w = els.optJSONObject(i);
+                if (w == null || !"way".equals(w.optString("type", ""))) continue;
+                JSONObject tags = w.optJSONObject("tags");
+                if (tags == null || isTollElement(tags) || !tags.has("highway")) continue;
+                long id = w.optLong("id", 0);
+                if (id <= 0 || !seen.add(id)) continue;
+                JSONArray nodes = w.optJSONArray("nodes");
+                JSONArray geom = w.optJSONArray("geometry");
+                if (geom == null || geom.length() < 2) continue;
+                int n = geom.length();
+                double[] lat = new double[n], lon = new double[n];
+                for (int k = 0; k < n; k++) {
+                    JSONObject g = geom.optJSONObject(k);
+                    lat[k] = g == null ? Double.NaN : g.optDouble("lat", Double.NaN);
+                    lon[k] = g == null ? Double.NaN : g.optDouble("lon", Double.NaN);
+                }
+                // Keep the segments near a booth only; a long road would weigh
+                // the file down and is never asked about far from a booth.
+                List<Double> kept = new ArrayList<>();
+                for (int k = 0; k + 1 < n; k++) {
+                    if (!Double.isFinite(lat[k]) || !Double.isFinite(lat[k + 1])) continue;
+                    boolean near = false;
+                    for (double[] t : tollList) {
+                        if (pointToSegment(t[0], t[1], lat[k], lon[k], lat[k + 1], lon[k + 1])[0] <= ROAD_KEEP_M) {
+                            near = true;
+                            break;
+                        }
+                    }
+                    if (!near) continue;
+                    int sz = kept.size();
+                    if (sz >= 2 && kept.get(sz - 2) == lat[k] && kept.get(sz - 1) == lon[k]) {
+                        kept.add(lat[k + 1]); kept.add(lon[k + 1]);
+                    } else {
+                        if (sz > 0) { kept.add(Double.NaN); kept.add(Double.NaN); }   // a gap
+                        kept.add(lat[k]); kept.add(lon[k]); kept.add(lat[k + 1]); kept.add(lon[k + 1]);
+                    }
+                }
+                if (kept.isEmpty()) continue;
+                double[] pts = new double[kept.size()];
+                for (int k = 0; k < pts.length; k++) pts[k] = kept.get(k);
+                List<String> tollIds = new ArrayList<>();
+                List<Double> tp = new ArrayList<>();
+                if (nodes != null) {
+                    for (int k = 0; k < nodes.length(); k++) {
+                        double[] t = tollNodes.get(nodes.optLong(k));
+                        if (t == null) continue;
+                        tollIds.add("node/" + nodes.optLong(k));
+                        tp.add(t[0]); tp.add(t[1]);
+                    }
+                }
+                double[] tollPts = new double[tp.size()];
+                for (int k = 0; k < tollPts.length; k++) tollPts[k] = tp.get(k);
+                out.add(new Road(id, onewaySense(tags), roadKeys(id, tags), pts, tollIds, tollPts));
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    /** "SP-310;BR-364" and "SP-310; BR-364" are the same refs. */
+    static Set<String> roadKeys(long id, JSONObject tags) {
+        Set<String> k = new java.util.HashSet<>();
+        k.add("id:" + id);
+        String ref = optNull(tags, "ref");
+        if (ref != null) {
+            for (String r : ref.split(";")) {
+                String norm = r.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
+                if (!norm.isEmpty()) k.add("ref:" + norm);
+            }
+        }
+        String name = optNull(tags, "name");
+        if (name != null) k.add("name:" + name.toLowerCase(Locale.ROOT));
+        return k;
+    }
+
+    /** The roads as a small JSON file (the tile's road cache). */
+    public static String roadsToJson(List<Road> roads) {
+        JSONArray arr = new JSONArray();
+        try {
+            for (Road r : roads) {
+                JSONObject o = new JSONObject();
+                o.put("id", r.id);
+                o.put("s", r.sense);
+                o.put("k", new JSONArray(r.keys));
+                JSONArray p = new JSONArray();
+                for (double v : r.pts) p.put(Double.isNaN(v) ? JSONObject.NULL : (Object) v);
+                o.put("p", p);
+                o.put("ti", new JSONArray(r.tollIds));
+                JSONArray tp = new JSONArray();
+                for (double v : r.tollPts) tp.put(v);
+                o.put("tp", tp);
+                arr.put(o);
+            }
+            return new JSONObject().put("v", 1).put("roads", arr).toString();
+        } catch (Throwable t) {
+            return "{\"v\":1,\"roads\":[]}";
+        }
+    }
+
+    public static List<Road> roadsFromJson(String json) {
+        List<Road> out = new ArrayList<>();
+        if (json == null || json.isEmpty()) return out;
+        try {
+            JSONArray arr = new JSONObject(json).optJSONArray("roads");
+            if (arr == null) return out;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Set<String> keys = new java.util.HashSet<>();
+                JSONArray k = o.optJSONArray("k");
+                for (int j = 0; k != null && j < k.length(); j++) keys.add(k.optString(j));
+                JSONArray p = o.optJSONArray("p");
+                double[] pts = new double[p == null ? 0 : p.length()];
+                for (int j = 0; j < pts.length; j++) pts[j] = p.isNull(j) ? Double.NaN : p.optDouble(j, Double.NaN);
+                List<String> tollIds = new ArrayList<>();
+                JSONArray ti = o.optJSONArray("ti");
+                for (int j = 0; ti != null && j < ti.length(); j++) tollIds.add(ti.optString(j));
+                JSONArray tp = o.optJSONArray("tp");
+                double[] tollPts = new double[tp == null ? 0 : tp.length()];
+                for (int j = 0; j < tollPts.length; j++) tollPts[j] = tp.optDouble(j, Double.NaN);
+                if (pts.length >= 4) out.add(new Road(o.optLong("id"), o.optInt("s"), keys, pts, tollIds, tollPts));
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    /** +1 traffic goes the way the road is drawn, -1 against it, 0 both ways.
+     * A motorway and a roundabout are one-way without the tag (OSM rule). */
+    static int onewaySense(JSONObject tags) {
+        String ow = tags.optString("oneway", "").trim().toLowerCase(Locale.ROOT);
+        if (ow.equals("yes") || ow.equals("true") || ow.equals("1")) return 1;
+        if (ow.equals("-1") || ow.equals("reverse")) return -1;
+        if (!ow.isEmpty()) return 0;   // "no", "reversible", "alternating"
+        String hw = tags.optString("highway", "");
+        String junction = tags.optString("junction", "");
+        if (hw.equals("motorway") || junction.equals("roundabout") || junction.equals("circular")) return 1;
+        return 0;
     }
 
     private static String optNull(JSONObject o, String k) {
@@ -425,17 +695,97 @@ public final class TollMatcher {
     // ---- Spatial-grid segment-to-point track matcher ----
 
     public static final class SpatialIndex {
+        private static final double ROAD_CELL_DEG = 0.01;
         private final Map<Long, List<Booth>> cells = new HashMap<>();
+        /** Road segments per ROAD_CELL_DEG cell: {road, index of the segment's first lat in pts}. */
+        private final Map<Long, List<Object[]>> roadCells = new HashMap<>();
+        /** Keys of the roads each booth lies on, by its external id. */
+        private final Map<String, Set<String>> boothRoadKeys = new HashMap<>();
 
         public SpatialIndex(List<Booth> booths) {
+            this(booths, null);
+        }
+
+        public SpatialIndex(List<Booth> booths, List<Road> roads) {
             if (booths == null) return;
             for (Booth b : booths) {
                 long k = cellKey((int) Math.floor(b.lat / GRID_DEG), (int) Math.floor(b.lon / GRID_DEG));
                 cells.computeIfAbsent(k, x -> new ArrayList<>()).add(b);
             }
+            if (roads == null) return;
+            for (Road r : roads) {
+                for (String tid : r.tollIds) {
+                    boothRoadKeys.computeIfAbsent(tid, x -> new java.util.HashSet<>()).addAll(r.keys);
+                }
+                for (int i = 0; i + 3 < r.pts.length; i += 2) {
+                    double la1 = r.pts[i], lo1 = r.pts[i + 1], la2 = r.pts[i + 2], lo2 = r.pts[i + 3];
+                    if (Double.isNaN(la1) || Double.isNaN(la2)) continue;   // a gap
+                    int r0 = (int) Math.floor(Math.min(la1, la2) / ROAD_CELL_DEG);
+                    int r1 = (int) Math.floor(Math.max(la1, la2) / ROAD_CELL_DEG);
+                    int c0 = (int) Math.floor(Math.min(lo1, lo2) / ROAD_CELL_DEG);
+                    int c1 = (int) Math.floor(Math.max(lo1, lo2) / ROAD_CELL_DEG);
+                    if ((r1 - r0 + 1) * (c1 - c0 + 1) > 64) continue;   // a broken segment
+                    for (int a = r0; a <= r1; a++) {
+                        for (int c = c0; c <= c1; c++) {
+                            roadCells.computeIfAbsent(cellKey(a, c), x -> new ArrayList<>()).add(new Object[]{r, i});
+                        }
+                    }
+                }
+            }
         }
 
         public boolean isEmpty() { return cells.isEmpty(); }
+
+        /** False when the car was plainly on another road than the booth's:
+         * the nearest road going the car's way is not the booth's road, and
+         * no toll of any lane of the same plaza lies on it. Example: a
+         * Rodoanel ramp booth 30 m beside the Bandeirantes, which a car on the
+         * Bandeirantes passes but never pays. True when we lack the data to
+         * tell (no roads for this tile, a booth on no road, a manual booth). */
+        public boolean onBoothRoad(Booth b, double lat, double lon, double carBearing) {
+            if (roadCells.isEmpty() || b.externalId == null) return true;
+            Set<String> own = boothRoadKeys.get(b.externalId);
+            if (own == null) return true;
+            Road near = nearestRoad(lat, lon, carBearing);
+            if (near == null) return true;
+            if (!Collections.disjoint(own, near.keys)) return true;
+            // A plaza is often drawn as several lane ways, one booth node each;
+            // a car on any lane of the plaza pays it.
+            for (int i = 0; i + 1 < near.tollPts.length; i += 2) {
+                if (distanceM(lat, lon, near.tollPts[i], near.tollPts[i + 1]) <= DEDUPE_RADIUS_M) return true;
+            }
+            return false;
+        }
+
+        /** The nearest road within ROAD_SEARCH_M whose traffic may go the car's way. */
+        Road nearestRoad(double lat, double lon, double carBearing) {
+            double pad = ROAD_SEARCH_M / 111_000.0 / Math.max(0.2, Math.cos(Math.toRadians(lat)));
+            int r0 = (int) Math.floor((lat - pad) / ROAD_CELL_DEG), r1 = (int) Math.floor((lat + pad) / ROAD_CELL_DEG);
+            int c0 = (int) Math.floor((lon - pad) / ROAD_CELL_DEG), c1 = (int) Math.floor((lon + pad) / ROAD_CELL_DEG);
+            Road best = null;
+            double bestD = ROAD_SEARCH_M;
+            for (int a = r0; a <= r1; a++) {
+                for (int c = c0; c <= c1; c++) {
+                    List<Object[]> bucket = roadCells.get(cellKey(a, c));
+                    if (bucket == null) continue;
+                    for (Object[] e : bucket) {
+                        Road r = (Road) e[0];
+                        int i = (Integer) e[1];
+                        double la1 = r.pts[i], lo1 = r.pts[i + 1], la2 = r.pts[i + 2], lo2 = r.pts[i + 3];
+                        double d = pointToSegment(lat, lon, la1, lo1, la2, lo2)[0];
+                        if (d >= bestD) continue;
+                        double segB = bearingDeg(la1, lo1, la2, lo2);
+                        if (r.sense < 0) segB = (segB + 180.0) % 360.0;
+                        double diff = angularDiff(segB, carBearing);
+                        if (r.sense == 0) diff = Math.min(diff, 180.0 - diff);
+                        if (diff > DEFAULT_BEARING_TOL_DEG) continue;
+                        best = r;
+                        bestD = d;
+                    }
+                }
+            }
+            return best;
+        }
 
         public List<Booth> query(double minLat, double minLon, double maxLat, double maxLon) {
             int r0 = (int) Math.floor((minLat - 0.002) / GRID_DEG);
@@ -535,6 +885,7 @@ public final class TollMatcher {
                 double crossLat = prevLat + proj[1] * (lat - prevLat);
                 double crossLon = prevLon + proj[1] * (lon - prevLon);
                 double crossSpd = (prevSpeed + speedKmh) / 2.0;
+                if (!index.onBoothRoad(b, crossLat, crossLon, segBearing)) continue;
 
                 // Collapse closely spaced duplicate nodes at the same physical plaza.
                 if (lastAcceptedHit != null

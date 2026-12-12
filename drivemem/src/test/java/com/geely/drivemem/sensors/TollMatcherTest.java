@@ -204,4 +204,173 @@ public class TollMatcherTest {
         TollMatcher.Hit again = new TollMatcher.Hit(a, t0 + 60_000, a.lat, a.lon, 90, 5, 1.05);
         assertTrue(TollMatcher.isDuplicate(again, saved));
     }
+
+    // ---- Direction of travel from the road, and the road check ----
+
+    private static String node(long id, double lat, double lon, String tags) {
+        return String.format(java.util.Locale.US,
+            "{\"type\":\"node\",\"id\":%d,\"lat\":%.7f,\"lon\":%.7f,\"tags\":{%s}}", id, lat, lon, tags);
+    }
+
+    private static String way(long id, String tags, long[] nodes, double[][] geom) {
+        StringBuilder n = new StringBuilder(), g = new StringBuilder();
+        for (int i = 0; i < nodes.length; i++) {
+            if (i > 0) { n.append(','); g.append(','); }
+            n.append(nodes[i]);
+            g.append(String.format(java.util.Locale.US, "{\"lat\":%.7f,\"lon\":%.7f}", geom[i][0], geom[i][1]));
+        }
+        return "{\"type\":\"way\",\"id\":" + id + ",\"tags\":{" + tags + "},\"nodes\":[" + n
+            + "],\"geometry\":[" + g + "]}";
+    }
+
+    private static String reply(String... els) {
+        return "{\"elements\":[" + String.join(",", els) + "]}";
+    }
+
+    /** lat/lon moved north and east by metres (flat, fine for a few km). */
+    private static double[] move(double lat, double lon, double northM, double eastM) {
+        return new double[]{lat + northM / 111_320.0,
+            lon + eastM / (111_320.0 * Math.cos(Math.toRadians(lat)))};
+    }
+
+    private static List<TollMatcher.Booth> withIds(List<TollMatcher.Booth> in) {
+        List<TollMatcher.Booth> out = new java.util.ArrayList<>();
+        for (int i = 0; i < in.size(); i++) {
+            TollMatcher.Booth b = in.get(i);
+            out.add(new TollMatcher.Booth(i + 1, b.externalId, b.name, b.operator, b.kind, b.lat, b.lon,
+                b.radiusM, b.bearingDeg, b.bearingTolDeg, b.chargeRaw, b.catalogPrice, b.userPrice, b.checkDate));
+        }
+        return out;
+    }
+
+    /** Track along a straight line: from (lat, lon) going bearingDeg, n fixes 100 m and 4 s apart. */
+    private static List<TollMatcher.Hit> drive(TollMatcher.SpatialIndex idx, double[] start, double bearingDeg, int n) {
+        long t0 = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli();
+        long[] ts = new long[n];
+        double[] lat = new double[n], lon = new double[n], spd = new double[n];
+        double rad = Math.toRadians(bearingDeg);
+        for (int i = 0; i < n; i++) {
+            double[] p = move(start[0], start[1], Math.cos(rad) * 100.0 * i, Math.sin(rad) * 100.0 * i);
+            ts[i] = t0 + 4_000L * i; lat[i] = p[0]; lon[i] = p[1]; spd[i] = 90;
+        }
+        return TollMatcher.matchTrack(idx, ts, lat, lon, spd, ZoneOffset.UTC);
+    }
+
+    @Test public void queryAsksTheRoadsTheBoothsSitOnAndTheMainRoadsNearThem() {
+        String q = TollMatcher.overpassQueryForTile("-23.5,-47.0");
+        assertTrue(q.contains("way(bn.t)"));
+        assertTrue(q.contains("way(around.t:100)"));
+    }
+
+    @Test public void directionComesFromTheOneWayRoadNotTheBoothTag() {
+        // Real OSM data, Itupeva on the Bandeirantes (SP-348): each booth's
+        // direction tag points against traffic (134 on the north-bound side).
+        String json = reply(
+            node(31941072L, -23.0575877, -47.0442307,
+                "\"barrier\":\"toll_booth\",\"direction\":\"134\",\"name\":\"Pedágio Itupeva (sentido Norte)\",\"charge\":\"14.30BRL/motorcar\""),
+            node(289634458L, -23.0580855, -47.044795,
+                "\"barrier\":\"toll_booth\",\"direction\":\"315\",\"name\":\"Pedágio Itupeva (sentido Sul)\",\"charge\":\"14.30BRL/motorcar\""),
+            way(721224916L, "\"highway\":\"motorway\",\"oneway\":\"yes\",\"ref\":\"SP-348\"",
+                new long[]{1L, 31941072L, 2L},
+                new double[][]{{-23.05764, -47.04418}, {-23.0575877, -47.0442307}, {-23.05753, -47.0443}}),
+            way(721224915L, "\"highway\":\"motorway\",\"oneway\":\"yes\",\"ref\":\"SP-348\"",
+                new long[]{3L, 289634458L, 4L},
+                new double[][]{{-23.05803, -47.04485}, {-23.0580855, -47.044795}, {-23.05815, -47.04474}}));
+        List<TollMatcher.Booth> booths = withIds(TollMatcher.parseOverpassJson(json));
+        assertEquals(2, booths.size());
+        for (TollMatcher.Booth b : booths) {
+            if (b.name.contains("Norte")) assertEquals(314.0, b.bearingDeg, 3.0);
+            else assertEquals(140.0, b.bearingDeg, 3.0);
+        }
+        TollMatcher.SpatialIndex idx = new TollMatcher.SpatialIndex(booths, TollMatcher.parseOverpassRoads(json));
+
+        // North-bound car (314 deg), 25 m from the north-bound booth towards the other one.
+        double[] at = move(-23.0575877, -47.0442307, -18, -18);
+        double[] start = move(at[0], at[1], -Math.cos(Math.toRadians(314)) * 400, -Math.sin(Math.toRadians(314)) * 400);
+        List<TollMatcher.Hit> hits = drive(idx, start, 314, 9);
+        assertEquals(1, hits.size());
+        assertEquals("Pedágio Itupeva (sentido Norte)", hits.get(0).booth.name);
+    }
+
+    @Test public void reverseOneWayFlipsAndTwoWayOrNoRoadKeepsTheTag() {
+        double[] a = {-20.0, -40.0}, b = move(-20.0, -40.0, 100, 0);
+        String json = reply(
+            node(10, -20.0, -40.0, "\"barrier\":\"toll_booth\",\"direction\":\"90\",\"note\":\"Reverse\""),
+            way(11, "\"highway\":\"primary\",\"oneway\":\"-1\"", new long[]{10, 12}, new double[][]{a, b}),
+            node(20, -21.0, -40.0, "\"barrier\":\"toll_booth\",\"direction\":\"90\",\"note\":\"TwoWay\""),
+            way(21, "\"highway\":\"primary\"", new long[]{20, 22},
+                new double[][]{{-21.0, -40.0}, move(-21.0, -40.0, 100, 0)}),
+            node(30, -22.0, -40.0, "\"barrier\":\"toll_booth\",\"direction\":\"90\",\"note\":\"Alone\""));
+        for (TollMatcher.Booth x : TollMatcher.parseOverpassJson(json)) {
+            if (x.name.equals("Reverse")) assertEquals(180.0, x.bearingDeg, 1.0);
+            else assertEquals(x.name, 90.0, x.bearingDeg, 1e-6);
+        }
+    }
+
+    /** A ramp 30 m east of a north-bound motorway, with a booth on the ramp. */
+    private static String rampReply(double[] o) {
+        double[] m0 = move(o[0], o[1], -1500, 0), m1 = move(o[0], o[1], 1500, 0);
+        double[] r0 = move(o[0], o[1], -200, 30), r1 = move(o[0], o[1], 200, 30), booth = move(o[0], o[1], 0, 30);
+        return reply(
+            node(1, booth[0], booth[1], "\"barrier\":\"toll_booth\",\"note\":\"P3 - ramp\",\"charge\":\"3.65BRL/motorcar\""),
+            way(100, "\"highway\":\"motorway\",\"oneway\":\"yes\",\"ref\":\"SP-348\",\"name\":\"Rodovia dos Bandeirantes\"",
+                new long[]{50, 51}, new double[][]{m0, m1}),
+            way(200, "\"highway\":\"motorway_link\",\"oneway\":\"yes\",\"name\":\"Ramo E\"",
+                new long[]{60, 1, 61}, new double[][]{r0, booth, r1}));
+    }
+
+    @Test public void rampBoothBesideTheMotorwayIsNotChargedToCarsOnTheMotorway() {
+        double[] o = {-23.43, -46.76};
+        String json = rampReply(o);
+        TollMatcher.SpatialIndex idx = new TollMatcher.SpatialIndex(
+            withIds(TollMatcher.parseOverpassJson(json)), TollMatcher.parseOverpassRoads(json));
+        assertTrue(drive(idx, move(o[0], o[1], -600, 0), 0, 13).isEmpty());
+        // On the ramp itself, it is charged.
+        assertEquals(1, drive(idx, move(o[0], o[1], -190, 30), 0, 5).size());
+        // Without roads (an old cache) the old rule stands: 30 m is a hit.
+        TollMatcher.SpatialIndex noRoads = new TollMatcher.SpatialIndex(withIds(TollMatcher.parseOverpassJson(json)));
+        assertEquals(1, drive(noRoads, move(o[0], o[1], -600, 0), 0, 13).size());
+    }
+
+    @Test public void carOnAnotherLaneOfThePlazaStillPays() {
+        // Two lane ways, no ref or name, one booth node each, 25 m apart. The
+        // two booths dedupe to one; the car drives the other lane.
+        double[] o = {-22.37, -47.62};
+        double[] a0 = move(o[0], o[1], -150, 0), a1 = move(o[0], o[1], 150, 0);
+        double[] b0 = move(o[0], o[1], -150, -25), b1 = move(o[0], o[1], 150, -25), bb = move(o[0], o[1], 0, -25);
+        String json = reply(
+            node(1, o[0], o[1], "\"barrier\":\"toll_booth\",\"note\":\"Lane A\",\"charge\":\"11.02BRL/motorcar\""),
+            node(2, bb[0], bb[1], "\"barrier\":\"toll_booth\",\"note\":\"Lane B\",\"charge\":\"11.02BRL/motorcar\""),
+            way(10, "\"highway\":\"motorway\",\"oneway\":\"yes\"", new long[]{5, 1, 6}, new double[][]{a0, o, a1}),
+            way(20, "\"highway\":\"motorway\",\"oneway\":\"yes\"", new long[]{7, 2, 8}, new double[][]{b0, bb, b1}));
+        List<TollMatcher.Booth> booths = withIds(TollMatcher.parseOverpassJson(json));
+        assertEquals(1, booths.size());
+        TollMatcher.SpatialIndex idx = new TollMatcher.SpatialIndex(booths, TollMatcher.parseOverpassRoads(json));
+        assertEquals(1, drive(idx, move(o[0], o[1], -140, -25), 0, 4).size());
+    }
+
+    @Test public void roadCacheSurvivesTheFileRoundTrip() {
+        String json = rampReply(new double[]{-23.43, -46.76});
+        List<TollMatcher.Road> roads = TollMatcher.parseOverpassRoads(json);
+        assertEquals(2, roads.size());
+        List<TollMatcher.Road> back = TollMatcher.roadsFromJson(TollMatcher.roadsToJson(roads));
+        assertEquals(2, back.size());
+        for (int i = 0; i < roads.size(); i++) {
+            assertEquals(roads.get(i).id, back.get(i).id);
+            assertEquals(roads.get(i).sense, back.get(i).sense);
+            assertEquals(roads.get(i).keys, back.get(i).keys);
+            assertEquals(roads.get(i).tollIds, back.get(i).tollIds);
+            assertEquals(roads.get(i).pts.length, back.get(i).pts.length);
+        }
+        assertTrue(roads.get(0).keys.contains("ref:SP348"));
+    }
+
+    @Test public void errorPagesAndTimedOutRepliesAreNotTakenAsATile() {
+        assertTrue(TollMatcher.isCompleteReply("{\"elements\":[]}"));
+        assertFalse(TollMatcher.isCompleteReply("<?xml version=\"1.0\"?><html>runtime error</html>"));
+        assertFalse(TollMatcher.isCompleteReply(
+            "{\"elements\":[],\"remark\":\"runtime error: Query timed out in \\\"query\\\" at line 1 after 31 seconds.\"}"));
+        assertFalse(TollMatcher.isCompleteReply("{\"version\":0.6}"));
+        assertFalse(TollMatcher.isCompleteReply(""));
+    }
 }
