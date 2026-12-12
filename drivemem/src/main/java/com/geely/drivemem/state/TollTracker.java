@@ -399,9 +399,9 @@ public final class TollTracker {
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
                 out.write(TollMatcher.roadsToJson(roads).getBytes(StandardCharsets.UTF_8));
             }
-            if (!tmp.renameTo(f)) tmp.delete();
+            if (!tmp.renameTo(f)) com.geely.drivemem.util.FileOps.deleteQuietly(tmp);
         } catch (Throwable t) {
-            tmp.delete();
+            com.geely.drivemem.util.FileOps.deleteQuietly(tmp);
             Log.w(TAG, "tolls: roads tile=" + tileKey + ": " + t);
         }
     }
